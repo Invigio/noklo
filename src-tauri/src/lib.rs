@@ -1,0 +1,583 @@
+//! Token Tracker: native shell (Tauri 2). The engine runs in Rust; the UI (renderer/) talks to it through commands.
+
+mod collectors;
+mod engine;
+mod fx;
+mod i18n;
+mod limits;
+mod prices;
+mod protobuf;
+
+use engine::Engine;
+use serde_json::{json, Value};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
+use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
+use tauri::{AppHandle, Emitter, Manager, State, WebviewUrl, WindowEvent};
+use tauri_plugin_autostart::ManagerExt as _;
+use tauri_plugin_dialog::DialogExt as _;
+use tauri_plugin_notification::NotificationExt as _;
+use tauri_plugin_opener::OpenerExt as _;
+
+/// No GPU process: a dashboard doesn't need it and it costs ~250 MB on Windows.
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu --disable-gpu-compositing";
+const DEFAULT_RULES: &str = include_str!("../pricing-defaults.json");
+const TOOL: [(&str, &str); 3] = [("antigravity", "Antigravity"), ("claude", "Claude Code"), ("codex", "Codex")];
+
+struct Shell {
+    engine: Arc<Engine>,
+    prefs: Mutex<Value>,
+    prefs_file: PathBuf,
+}
+
+impl Shell {
+    fn save_prefs(&self) {
+        let _ = std::fs::write(&self.prefs_file, self.prefs.lock().unwrap().to_string());
+    }
+    fn lang(&self, app: &AppHandle) -> String {
+        let s = self.engine.settings().language;
+        if s == "pl" || s == "en" {
+            return s;
+        }
+        let _ = app;
+        system_lang().to_string()
+    }
+}
+
+/// System UI language ("pl" or "en"), read once from the OS API (no child process, so no console window).
+fn system_lang() -> &'static str {
+    static LANG: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
+    LANG.get_or_init(|| {
+        let loc = sys_locale::get_locale().unwrap_or_default().to_lowercase();
+        if loc.starts_with("pl") { "pl" } else { "en" }
+    })
+}
+
+/// Data folder: TT_DATA_DIR, else "TokenTracker-data" next to the executable (portable), else the OS app-data folder.
+fn data_dir(app: &AppHandle) -> PathBuf {
+    if let Ok(d) = std::env::var("TT_DATA_DIR") {
+        return PathBuf::from(d);
+    }
+    if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from)) {
+        let portable = dir.join("TokenTracker-data");
+        if portable.is_dir() || dir.join("portable").exists() {
+            return portable;
+        }
+    }
+    app.path().app_data_dir().unwrap_or_else(|_| PathBuf::from(".")).join("data")
+}
+
+fn money(engine: &Engine, usd: f64) -> String {
+    let s = engine.settings();
+    let (v, c) = match engine.usd_rate() {
+        Some(r) => (usd * r, s.currency),
+        None => (usd, "USD".into()),
+    };
+    let n = format!("{v:.2}");
+    match c.as_str() {
+        "USD" => format!("${n}"),
+        "EUR" => format!("{} €", n.replace('.', ",")),
+        "GBP" => format!("£{n}"),
+        "PLN" => format!("{} zł", n.replace('.', ",")),
+        other => format!("{n} {other}"),
+    }
+}
+
+fn day_start_ms() -> i64 {
+    use chrono::{Local, TimeZone};
+    let now = Local::now().date_naive();
+    Local.from_local_datetime(&now.and_hms_opt(0, 0, 0).unwrap()).earliest().map(|d| d.timestamp_millis()).unwrap_or(0)
+}
+fn month_bounds_ms() -> (i64, i64) {
+    use chrono::{Datelike, Local, NaiveDate, TimeZone};
+    let d = Local::now().date_naive();
+    let start = NaiveDate::from_ymd_opt(d.year(), d.month(), 1).unwrap();
+    let next = if d.month() == 12 { NaiveDate::from_ymd_opt(d.year() + 1, 1, 1) } else { NaiveDate::from_ymd_opt(d.year(), d.month() + 1, 1) }.unwrap();
+    let ms = |x: NaiveDate| Local.from_local_datetime(&x.and_hms_opt(0, 0, 0).unwrap()).earliest().map(|d| d.timestamp_millis()).unwrap_or(0);
+    (ms(start), ms(next))
+}
+
+// ---------------------------------------------------------------- tray
+fn build_menu(app: &AppHandle, shell: &Shell) -> tauri::Result<Menu<tauri::Wry>> {
+    let l = shell.lang(app);
+    let mini_open = app.get_webview_window("mini").is_some();
+    let auto = app.autolaunch().is_enabled().unwrap_or(false);
+    let show = MenuItem::with_id(app, "show", i18n::t(&l, "tray.show"), true, None::<&str>)?;
+    let mini = CheckMenuItem::with_id(app, "mini", i18n::t(&l, "tray.mini"), true, mini_open, None::<&str>)?;
+    let autostart = CheckMenuItem::with_id(app, "autostart", i18n::t(&l, "tray.autostart"), true, auto, None::<&str>)?;
+    let quit = MenuItem::with_id(app, "quit", i18n::t(&l, "tray.quit"), true, None::<&str>)?;
+    Menu::with_items(app, &[&show, &mini, &PredefinedMenuItem::separator(app)?, &autostart, &PredefinedMenuItem::separator(app)?, &quit])
+}
+
+fn refresh_tray_menu(app: &AppHandle) {
+    let shell = app.state::<Shell>();
+    if let (Some(tray), Ok(menu)) = (app.tray_by_id("main"), build_menu(app, &shell)) {
+        let _ = tray.set_menu(Some(menu));
+    }
+}
+
+fn update_tray(app: &AppHandle) {
+    let shell = app.state::<Shell>();
+    let e = &shell.engine;
+    let l = shell.lang(app);
+    let from = day_start_ms();
+    let (tok, cost) = e.totals(from, from + 86_400_000);
+    let tok_s = if tok >= 1_000_000 { format!("{:.1}M", tok as f64 / 1e6) } else { format!("{}K", tok / 1000) };
+    let mut lines = vec![format!("Token Tracker\n{}: {}, {} {}", i18n::t(&l, "tray.today"), money(e, cost), tok_s, i18n::t(&l, "tokens"))];
+    // Tightest limit per tool, e.g. "Claude Code: 96% weekly limit"
+    let now = prices::now_ms();
+    for (tool, l2) in e.limits.get() {
+        let mut ws: Vec<_> = l2.windows.unwrap_or_default().into_iter().filter(|w| !w.paused && !w.resets_at.is_some_and(|r| r < now)).collect();
+        ws.sort_by(|a, b| b.used_pct.total_cmp(&a.used_pct));
+        if let Some(w) = ws.first() {
+            let name = TOOL.iter().find(|t| t.0 == tool).map(|t| t.1).unwrap_or("");
+            lines.push(format!("{name}: {}% {}", w.used_pct.round(), i18n::t(&l, &format!("kind.{}", w.kind))));
+        }
+    }
+    let text: String = lines.join("\n").chars().take(127).collect(); // Windows caps tray tooltips at 127 chars
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_tooltip(Some(&text));
+    }
+    check_budgets(app, cost, from);
+}
+
+// ---------------------------------------------------------------- notifications
+fn notify(app: &AppHandle, title: &str, body: &str) {
+    if std::env::var("TT_NO_NOTIFY").is_ok() {
+        return;
+    }
+    let _ = app.notification().builder().title(title).body(body).show();
+}
+
+fn check_budgets(app: &AppHandle, today_usd: f64, day_start: i64) {
+    let shell = app.state::<Shell>();
+    let e = &shell.engine;
+    let s = e.settings();
+    if !s.alerts {
+        return;
+    }
+    let l = shell.lang(app);
+    let rate = e.usd_rate().unwrap_or(1.0);
+    let (m0, m1) = month_bounds_ms();
+    for (k, budget, period) in [("day", s.daily_budget, day_start), ("month", s.monthly_budget, m0)] {
+        if budget <= 0.0 || shell.prefs.lock().unwrap()[format!("budget-{k}")].as_i64() == Some(period) {
+            continue;
+        }
+        let usd = if k == "day" { today_usd } else { e.totals(m0, m1).1 };
+        if usd * rate >= budget {
+            shell.prefs.lock().unwrap()[format!("budget-{k}")] = json!(period);
+            shell.save_prefs();
+            notify(app, i18n::t(&l, &format!("notify.budget.{k}")), &format!("{} {} {} {}", i18n::t(&l, "notify.spent"), money(e, usd), i18n::t(&l, "notify.budget"), money(e, budget / rate)));
+        }
+    }
+}
+
+fn on_limits(app: &AppHandle) {
+    let shell = app.state::<Shell>();
+    let e = &shell.engine;
+    let l = shell.lang(app);
+    let alerts = e.settings().alerts;
+    let mut prefs = shell.prefs.lock().unwrap();
+    if !prefs["alertSeen"].is_object() {
+        prefs["alertSeen"] = json!({});
+    }
+    for (tool, lim) in e.limits.get() {
+        if lim.status != "ok" {
+            continue;
+        }
+        for w in lim.windows.unwrap_or_default().iter().filter(|w| !w.paused) {
+            let kind = i18n::t(&l, &format!("kind.{}", w.kind));
+            let name = match &w.scope { Some(s) => format!("{s}: {kind}"), None => kind.to_string() };
+            let key = format!("{tool}|{}|{}", w.kind, w.scope.clone().unwrap_or_default());
+            let prev = prefs["alertSeen"][&key].clone();
+            let level = if w.used_pct >= 95.0 { 95 } else if w.used_pct >= 80.0 { 80 } else { 0 };
+            let period = w.resets_at.map(|r| r.to_string()).unwrap_or_default();
+            let tool_name = TOOL.iter().find(|t| t.0 == tool).map(|t| t.1).unwrap_or("");
+            if alerts {
+                let prev_level = prev["level"].as_i64().unwrap_or(0);
+                if level > 0 && (prev["period"].as_str() != Some(&period) || prev_level < level) {
+                    let when = w.resets_at.and_then(chrono::DateTime::from_timestamp_millis).map(|d| d.with_timezone(&chrono::Local).format("%a %H:%M").to_string()).unwrap_or_default();
+                    notify(app, &format!("{tool_name}: {name} {} {}%", i18n::t(&l, "notify.used"), w.used_pct.round()), &format!("{} {when}.", i18n::t(&l, "notify.renews")));
+                } else if level == 0 && prev_level >= 95 && w.used_pct < 50.0 {
+                    notify(app, &format!("{tool_name}: {name} {}", i18n::t(&l, "notify.renewed")), i18n::t(&l, "notify.renewedBody"));
+                }
+            }
+            prefs["alertSeen"][&key] = json!({ "level": level, "period": period });
+        }
+    }
+    drop(prefs);
+    shell.save_prefs();
+}
+
+// ---------------------------------------------------------------- windows
+/// The main window is created on demand and destroyed when closed to the tray, so the
+/// background footprint is only the Rust engine (WebView2/WebKit shut down with it).
+fn show_main(app: &AppHandle) {
+    if app.get_webview_window("main").is_none() {
+        if let Some(cfg) = app.config().app.windows.iter().find(|w| w.label == "main").cloned() {
+            if let Ok(w) = tauri::WebviewWindowBuilder::from_config(app, &cfg).and_then(|b| b.build()) {
+                let _ = w.set_theme(theme_of(app));
+            }
+        }
+    }
+    if let Some(w) = app.get_webview_window("main") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+    }
+}
+
+fn set_mini(app: &AppHandle, open: bool) {
+    let shell = app.state::<Shell>();
+    shell.prefs.lock().unwrap()["miniOpen"] = json!(open);
+    shell.save_prefs();
+    if !open {
+        if let Some(m) = app.get_webview_window("mini") {
+            let _ = m.destroy();
+        }
+        show_main(app);
+        refresh_tray_menu(app);
+        return;
+    }
+    if app.get_webview_window("mini").is_none() {
+        let (w, h) = (300.0, 292.0);
+        let saved = shell.prefs.lock().unwrap()["miniBounds"].clone();
+        let mut b = tauri::WebviewWindowBuilder::new(app, "mini", WebviewUrl::App("index.html".into()))
+            .initialization_script("window.__TT_MINI__ = true;")
+            .additional_browser_args(BROWSER_ARGS) // must match the main window (shared WebView2 environment)
+            .title("Token Tracker")
+            .inner_size(w, h)
+            .resizable(false)
+            .decorations(false)
+            .always_on_top(true)
+            .skip_taskbar(true)
+            .visible_on_all_workspaces(true);
+        if let (Some(x), Some(y)) = (saved["x"].as_f64(), saved["y"].as_f64()) {
+            b = b.position(x, y);
+        } else if let Some(m) = app.get_webview_window("main").and_then(|m| m.primary_monitor().ok().flatten()) {
+            let sf = m.scale_factor();
+            let size = m.size().to_logical::<f64>(sf);
+            let pos = m.position().to_logical::<f64>(sf);
+            b = b.position(pos.x + size.width - w - 16.0, pos.y + 48.0);
+        }
+        if let Ok(win) = b.build() {
+            let app2 = app.clone();
+            win.on_window_event(move |ev| {
+                if let WindowEvent::Moved(p) = ev {
+                    if let Some(m) = app2.get_webview_window("mini") {
+                        let sf = m.scale_factor().unwrap_or(1.0);
+                        let l = p.to_logical::<f64>(sf);
+                        let shell = app2.state::<Shell>();
+                        shell.prefs.lock().unwrap()["miniBounds"] = json!({ "x": l.x, "y": l.y });
+                    }
+                }
+            });
+        }
+    }
+    if let Some(m) = app.get_webview_window("mini") {
+        let _ = m.show();
+    }
+    if let Some(main) = app.get_webview_window("main") {
+        let _ = main.destroy();
+    }
+    refresh_tray_menu(app);
+}
+
+fn theme_of(app: &AppHandle) -> Option<tauri::Theme> {
+    match app.state::<Shell>().engine.settings().theme.as_str() {
+        "dark" => Some(tauri::Theme::Dark),
+        "light" => Some(tauri::Theme::Light),
+        _ => None,
+    }
+}
+
+fn apply_theme(app: &AppHandle) {
+    let theme = theme_of(app);
+    for w in app.webview_windows().values() {
+        let _ = w.set_theme(theme);
+    }
+}
+
+fn push(app: &AppHandle) {
+    let _ = app.emit("tt:update", ());
+}
+
+// ---------------------------------------------------------------- commands (the UI's only way in)
+#[tauri::command]
+fn get_state(shell: State<Shell>) -> Value {
+    shell.engine.state()
+}
+#[tauri::command]
+fn get_rules(shell: State<Shell>) -> Value {
+    shell.engine.prices.rules()
+}
+#[tauri::command]
+fn set_rules(app: AppHandle, shell: State<Shell>, rules: Value) -> Result<Value, String> {
+    shell.engine.prices.set_rules(&rules)?;
+    push(&app);
+    Ok(shell.engine.price_table().1)
+}
+#[tauri::command]
+fn set_settings(app: AppHandle, shell: State<Shell>, patch: Value) -> Value {
+    let s = shell.engine.set_settings(&patch);
+    refresh_tray_menu(&app);
+    apply_theme(&app);
+    update_tray(&app);
+    push(&app);
+    serde_json::to_value(s).unwrap_or(Value::Null)
+}
+#[tauri::command(async)]
+fn refresh_limits(app: AppHandle, shell: State<Shell>) -> Value {
+    if shell.engine.limits.poll(true) {
+        on_limits(&app);
+        update_tray(&app);
+    }
+    shell.engine.limits.json()
+}
+#[tauri::command(async)]
+fn refresh_prices(shell: State<Shell>) -> Value {
+    shell.engine.prices.refresh(true);
+    shell.engine.record_prices();
+    shell.engine.price_table().1
+}
+#[tauri::command(async)]
+fn export_csv(app: AppHandle, shell: State<Shell>, from: i64, to: i64, name: String) -> Option<String> {
+    let l = shell.lang(&app);
+    let safe: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_' { c } else { '_' }).collect();
+    let mut d = app.dialog().file().set_title(i18n::t(&l, "dialog.saveCsv")).set_file_name(&safe).add_filter("CSV", &["csv"]);
+    if let Ok(dl) = app.path().download_dir() {
+        d = d.set_directory(dl);
+    }
+    let path = d.blocking_save_file()?.into_path().ok()?;
+    std::fs::write(&path, shell.engine.export_csv(from, to)).ok()?;
+    Some(path.to_string_lossy().into())
+}
+#[tauri::command]
+fn open_data_dir(app: AppHandle, shell: State<Shell>) {
+    let _ = app.opener().open_path(shell.engine.data_dir.to_string_lossy().to_string(), None::<&str>);
+}
+#[tauri::command]
+fn get_autostart(app: AppHandle) -> bool {
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+#[tauri::command]
+fn set_autostart(app: AppHandle, on: bool) -> bool {
+    let a = app.autolaunch();
+    let _ = if on { a.enable() } else { a.disable() };
+    refresh_tray_menu(&app);
+    a.is_enabled().unwrap_or(false)
+}
+// async: creating a window from a synchronous command deadlocks on Windows (WebView2 needs the main thread free)
+#[tauri::command(async)]
+fn mini(app: AppHandle, open: bool) {
+    set_mini(&app, open);
+}
+#[tauri::command]
+fn app_info(app: AppHandle) -> Value {
+    json!({ "version": app.package_info().version.to_string(), "platform": std::env::consts::OS })
+}
+#[tauri::command]
+fn win_action(window: tauri::WebviewWindow, action: String) {
+    let _ = match action.as_str() {
+        "minimize" => window.minimize(),
+        "maximize" => if window.is_maximized().unwrap_or(false) { window.unmaximize() } else { window.maximize() },
+        "close" => window.close(),
+        _ => Ok(()),
+    };
+}
+
+// ---------------------------------------------------------------- background work
+fn start_workers(app: AppHandle) {
+    let engine = app.state::<Shell>().engine.clone();
+    // Prices and exchange rates in parallel with the first scan; whichever finishes refreshes the UI.
+    {
+        let (e, a) = (engine.clone(), app.clone());
+        std::thread::spawn(move || {
+            e.prices.refresh(false);
+            e.scan();
+            e.record_prices();
+            push(&a);
+            update_tray(&a);
+        });
+    }
+    {
+        let (e, a) = (engine.clone(), app.clone());
+        std::thread::spawn(move || {
+            e.fx.refresh(false);
+            push(&a);
+        });
+    }
+    // Real time: watch the tools' log folders and rescan ~1 s after they change.
+    let dirty = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let watcher = watch_logs(dirty.clone());
+    {
+        let (e, a, d) = (engine.clone(), app.clone(), dirty.clone());
+        std::thread::spawn(move || {
+            let _keep = watcher; // the watcher lives as long as this thread
+            loop {
+                std::thread::sleep(Duration::from_millis(1200));
+                if d.swap(false, std::sync::atomic::Ordering::SeqCst) && e.scan() {
+                    push(&a);
+                    update_tray(&a);
+                }
+            }
+        });
+    }
+    std::thread::spawn(move || {
+        let mut tick: u64 = 0;
+        loop {
+            let changed = engine.scan();
+            if changed || tick == 0 {
+                push(&app);
+                update_tray(&app);
+            }
+            if tick % 3 == 0 {
+                // limits every ~60 s (each source also throttles itself)
+                let (e, a) = (engine.clone(), app.clone());
+                std::thread::spawn(move || {
+                    if e.limits.poll(false) {
+                        on_limits(&a);
+                        update_tray(&a);
+                        push(&a);
+                    }
+                });
+            }
+            if tick % 180 == 179 {
+                engine.prices.refresh(false);
+                engine.record_prices();
+                engine.fx.refresh(false);
+            }
+            tick += 1;
+            std::thread::sleep(Duration::from_secs(20));
+        }
+    });
+}
+
+/// Watches every folder the tools write their logs to. Missing folders (tool not installed) are skipped;
+/// the 20-second rescan still picks them up if they appear later.
+fn watch_logs(dirty: Arc<std::sync::atomic::AtomicBool>) -> Option<notify::RecommendedWatcher> {
+    use notify::{RecursiveMode, Watcher};
+    let mut w = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
+        if let Ok(ev) = res {
+            if ev.kind.is_modify() || ev.kind.is_create() {
+                dirty.store(true, std::sync::atomic::Ordering::SeqCst);
+            }
+        }
+    })
+    .ok()?;
+    let home = collectors::home();
+    let mut dirs = vec![(home.join(".claude").join("projects"), RecursiveMode::Recursive), (home.join(".codex").join("sessions"), RecursiveMode::Recursive)];
+    for d in collectors::AG_DIRS {
+        dirs.push((home.join(".gemini").join(d).join("conversations"), RecursiveMode::NonRecursive));
+    }
+    for (d, mode) in dirs {
+        if d.is_dir() {
+            let _ = w.watch(&d, mode);
+        }
+    }
+    Some(w)
+}
+
+/// `--dump-state <file>`: scan, fetch prices, write the UI state as JSON and exit (used to compare engines).
+fn dump_state(path: &str) {
+    let dir = std::env::var("TT_DATA_DIR").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir().join("token-tracker-dump"));
+    let e = Engine::new(dir, DEFAULT_RULES, None);
+    e.prices.refresh(false);
+    e.fx.refresh(false);
+    e.scan();
+    e.record_prices();
+    let _ = std::fs::write(path, e.state().to_string());
+}
+
+#[cfg_attr(mobile, tauri::mobile_entry_point)]
+pub fn run() {
+    let args: Vec<String> = std::env::args().collect();
+    if let Some(i) = args.iter().position(|a| a == "--dump-state") {
+        dump_state(args.get(i + 1).map(String::as_str).unwrap_or("state.json"));
+        return;
+    }
+    let start_hidden = args.iter().any(|a| a == "--hidden");
+    tauri::Builder::default()
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            if app.get_webview_window("mini").is_some() {
+                set_mini(app, false);
+            } else {
+                show_main(app);
+            }
+        }))
+        .plugin(tauri_plugin_notification::init())
+        .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
+        .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_opener::init())
+        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, export_csv, open_data_dir, get_autostart, set_autostart, mini, app_info, win_action])
+        .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() != "main" {
+                    return;
+                }
+                let app = window.app_handle();
+                if app.state::<Shell>().engine.settings().close_action == "quit" {
+                    api.prevent_close();
+                    app.exit(0);
+                }
+                // otherwise the window (and its web view) is destroyed; the engine keeps running in the tray
+            }
+        })
+        .setup(move |app| {
+            let handle = app.handle().clone();
+            let dir = data_dir(&handle);
+            let engine = Arc::new(Engine::new(dir.clone(), DEFAULT_RULES, None));
+            let prefs_file = dir.join("window.json");
+            let prefs = std::fs::read_to_string(&prefs_file).ok().and_then(|s| serde_json::from_str(&s).ok()).filter(Value::is_object).unwrap_or_else(|| json!({}));
+            app.manage(Shell { engine, prefs: Mutex::new(prefs), prefs_file });
+
+            let shell = app.state::<Shell>();
+            let menu = build_menu(&handle, &shell)?;
+            TrayIconBuilder::with_id("main")
+                .icon(app.default_window_icon().cloned().expect("icon"))
+                .tooltip("Token Tracker")
+                .menu(&menu)
+                .show_menu_on_left_click(false)
+                .on_menu_event(|app, ev| match ev.id.as_ref() {
+                    "show" => {
+                        if app.get_webview_window("mini").is_some() { set_mini(app, false) } else { show_main(app) }
+                    }
+                    "mini" => set_mini(app, app.get_webview_window("mini").is_none()),
+                    "autostart" => {
+                        let a = app.autolaunch();
+                        let _ = if a.is_enabled().unwrap_or(false) { a.disable() } else { a.enable() };
+                        refresh_tray_menu(app);
+                    }
+                    "quit" => app.exit(0),
+                    _ => {}
+                })
+                .on_tray_icon_event(|tray, ev| {
+                    if let TrayIconEvent::Click { button: MouseButton::Left, button_state: MouseButtonState::Up, .. } = ev {
+                        let app = tray.app_handle();
+                        match app.get_webview_window("mini") {
+                            Some(m) => { let _ = m.show(); }
+                            None => show_main(app),
+                        }
+                    }
+                })
+                .build(app)?;
+
+            apply_theme(&handle);
+            let mini_open = shell.prefs.lock().unwrap()["miniOpen"].as_bool() == Some(true);
+            if !start_hidden {
+                if mini_open { set_mini(&handle, true) } else { show_main(&handle) }
+            }
+            start_workers(handle);
+            Ok(())
+        })
+        .build(tauri::generate_context!())
+        .expect("error while building Token Tracker")
+        .run(|_app, event| {
+            // Closing the last window must not quit: the app lives in the tray. app.exit(n) still quits.
+            if let tauri::RunEvent::ExitRequested { api, code: None, .. } = event {
+                api.prevent_exit();
+            }
+        });
+}

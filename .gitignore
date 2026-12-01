@@ -1,0 +1,10 @@
+node_modules/
+src-tauri/target/
+src-tauri/gen/
+release/
+TokenTracker-data/
+Token Tracker.exe
+*.log
+.DS_Store
+.claude/
+graphify-out/

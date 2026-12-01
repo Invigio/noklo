@@ -1,0 +1,46 @@
+// The UI's only door to the app: window.tt, backed by Tauri commands (src-tauri/src/lib.rs).
+// Without Tauri (plain browser) it falls back to demo data from ?mock=<file.json>, used for screenshots.
+'use strict';
+(function () {
+  const T = window.__TAURI__;
+  const ua = navigator.userAgent;
+  const platform = /Mac/.test(ua) ? 'darwin' : /Win/.test(ua) ? 'win32' : 'linux';
+
+  if (T && T.core) {
+    const call = (cmd, args) => T.core.invoke(cmd, args);
+    const tt = {
+      platform, version: '',
+      getState: () => call('get_state'),
+      getRules: () => call('get_rules'),
+      setRules: rules => call('set_rules', { rules }),
+      setSettings: patch => call('set_settings', { patch }),
+      refreshLimits: () => call('refresh_limits'),
+      refreshPrices: () => call('refresh_prices'),
+      exportCsv: (from, to, name) => call('export_csv', { from: Math.round(from), to: Math.round(to), name }),
+      openDataDir: () => call('open_data_dir'),
+      getAutostart: () => call('get_autostart'),
+      setAutostart: on => call('set_autostart', { on }),
+      openMini: () => call('mini', { open: true }),
+      closeMini: () => call('mini', { open: false }),
+      setChrome: () => { }, // window colours follow the CSS theme
+      win: action => call('win_action', { action }),
+      onUpdate: fn => { const un = T.event.listen('tt:update', () => fn()); return () => un.then(f => f()); },
+    };
+    call('app_info').then(i => { tt.version = i.version; }).catch(() => { });
+    window.tt = tt;
+    return;
+  }
+
+  // Browser preview / screenshots: read-only demo state.
+  const src = new URLSearchParams(location.search).get('mock');
+  let state = null;
+  const load = () => state ? Promise.resolve(state) : fetch(src || 'mock-state.json').then(r => r.json()).then(s => (state = s));
+  window.tt = {
+    platform: 'browser', version: 'preview',
+    getState: load, getRules: () => Promise.resolve({ models: [] }), setRules: () => load().then(s => s.prices),
+    setSettings: p => load().then(s => (Object.assign(s.settings, p), s.settings)),
+    refreshLimits: () => load().then(s => s.limits), refreshPrices: () => load().then(s => s.prices),
+    exportCsv: () => Promise.resolve(null), openDataDir: () => { }, openMini: () => { }, closeMini: () => { }, setChrome: () => { },
+    win: () => { }, onUpdate: () => () => { },
+  };
+})();

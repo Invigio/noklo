@@ -1,0 +1,22 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "app": {
+    "windows": [
+      {
+        "label": "main",
+        "title": "Token Tracker",
+        "width": 1360,
+        "height": 900,
+        "minWidth": 760,
+        "minHeight": 540,
+        "center": true,
+        "decorations": true,
+        "titleBarStyle": "Overlay",
+        "hiddenTitle": true,
+        "visible": false,
+        "backgroundColor": "#15181C",
+        "create": false
+      }
+    ]
+  }
+}
