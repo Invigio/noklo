@@ -1,0 +1,12 @@
+{
+  "model": "custom:Claude-Opus-4.5-[Anthropic]-0",
+  "providerLock": "anthropic",
+  "providerLockTimestamp": "2026-11-30T09:00:00.000Z",
+  "tokenUsage": {
+    "inputTokens": 1000,
+    "outputTokens": 400,
+    "cacheCreationTokens": 200,
+    "cacheReadTokens": 3000,
+    "thinkingTokens": 60
+  }
+}

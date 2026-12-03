@@ -122,6 +122,17 @@ static TOOLS: &[Tool] = &[
         limits: None,
         login_cmd: None,
     },
+    Tool {
+        id: "droid",
+        name: "Factory Droid",
+        color: ("#5C940D", "#A9E34B"),
+        beta: true,
+        files: collectors::droid_files,
+        parse: collectors::parse_droid,
+        watch: collectors::watch_droid,
+        limits: None,
+        login_cmd: None,
+    },
 ];
 
 pub fn all() -> &'static [Tool] {

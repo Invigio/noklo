@@ -1,0 +1,6 @@
+{
+  "model": "auto",
+  "providerLock": "factory",
+  "effectiveFactoryRouterModel": { "modelId": "glm-4.6" },
+  "tokenUsage": { "inputTokens": 7, "outputTokens": 3 }
+}
