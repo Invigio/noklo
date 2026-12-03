@@ -81,6 +81,8 @@ pub struct Settings {
     pub currencies: Vec<String>,
     /// Ask GitHub now and then whether a newer version is out.
     pub update_check: bool,
+    /// Tools whose plan limits are not read (ids); empty = all on.
+    pub limits_off: Vec<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -126,6 +128,7 @@ impl Default for Settings {
             project_groups: Vec::new(),
             currencies: ["USD", "EUR", "PLN", "GBP"].iter().map(|s| s.to_string()).collect(),
             update_check: true,
+            limits_off: Vec::new(),
         }
     }
 }
@@ -578,6 +581,9 @@ fn merge_settings(base: &Settings, patch: &Value) -> Settings {
     let mut seen = HashSet::new();
     let codes: Vec<String> = s.currencies.iter().map(|c| c.trim().to_uppercase()).filter(|c| c.len() == 3 && c.chars().all(|x| x.is_ascii_alphabetic()) && seen.insert(c.clone())).take(8).collect();
     s.currencies = if codes.is_empty() { Settings::default().currencies } else { codes };
+    // limits switched off: known tools with limits only, each once
+    let mut seen = HashSet::new();
+    s.limits_off.retain(|id| crate::tools::get(id).is_some_and(|t| t.limits.is_some()) && seen.insert(id.clone()));
     s
 }
 
@@ -726,6 +732,18 @@ mod tests {
         assert_eq!(e.cost_of(&r_new, &hist, &cur), 4.0);
         let manual = HashMap::from([("claude-opus-5-5".to_string(), Price { source: "manual".into(), ..p(1.0) })]);
         assert_eq!(e.cost_of(&r_old, &hist, &manual), 1.0, "a manual price applies to every date");
+    }
+
+    #[test]
+    fn limits_off_setting() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Engine::new(dir.path().into(), "{\"models\":[]}", Some(vec![]));
+        assert!(e.settings().limits_off.is_empty(), "every tool's limits on by default");
+        assert_eq!(serde_json::to_value(e.settings()).unwrap()["limitsOff"], json!([]));
+        let s = e.set_settings(&json!({"limitsOff": ["gemini", "nope", "gemini", "copilot"]}));
+        assert_eq!(s.limits_off, vec!["gemini", "copilot"], "known tools only, once each");
+        assert_eq!(e.set_settings(&json!({"limitsOff": "gemini"})).limits_off, vec!["gemini", "copilot"], "wrong type ignored");
+        assert!(e.set_settings(&json!({"limitsOff": []})).limits_off.is_empty());
     }
 
     #[test]

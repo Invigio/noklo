@@ -408,7 +408,7 @@ fn set_settings(app: AppHandle, shell: State<Shell>, patch: Value) -> Value {
 }
 #[tauri::command(async)]
 fn refresh_limits(app: AppHandle, shell: State<Shell>) -> Value {
-    if shell.engine.limits.poll(true) {
+    if shell.engine.limits.poll(true, &shell.engine.settings().limits_off) {
         on_limits(&app);
         update_tray(&app);
     }
@@ -450,9 +450,15 @@ fn open_url(app: AppHandle, url: String) {
         let _ = app.opener().open_url(url, None::<&str>);
     }
 }
+/// Opens a terminal running the tool's own CLI to refresh its sign-in (the command comes from the registry).
+#[tauri::command]
+fn tool_login(id: String) -> bool {
+    tools::get(&id).and_then(|t| t.login_cmd).is_some_and(limits::open_login_terminal)
+}
+/// Kept for the current UI; same as `tool_login("claude")`.
 #[tauri::command]
 fn claude_login() -> bool {
-    limits::open_claude_terminal()
+    tool_login("claude".into())
 }
 #[tauri::command]
 fn open_data_dir(app: AppHandle, shell: State<Shell>) {
@@ -558,7 +564,7 @@ fn start_workers(app: AppHandle) {
                 // limits every ~60 s (each source also throttles itself)
                 let (e, a) = (engine.clone(), app.clone());
                 std::thread::spawn(move || {
-                    if e.limits.poll(false) {
+                    if e.limits.poll(false, &e.settings().limits_off) {
                         on_limits(&a);
                         update_tray(&a);
                         push(&a);
@@ -655,7 +661,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, check_update, export_csv, open_data_dir, get_autostart, set_autostart, mini, app_info, win_action])
+        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, tool_login, check_update, export_csv, open_data_dir, get_autostart, set_autostart, mini, app_info, win_action])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() != "main" {

@@ -1,4 +1,5 @@
-//! Plan limits: Antigravity (its local language server), Codex (ChatGPT usage API), Claude (Claude Code login).
+//! Plan limits: Antigravity (its local language server), Codex (ChatGPT usage API), Claude (Claude Code login),
+//! Gemini CLI (its Google sign-in), GitHub Copilot CLI (a plain-text sign-in only).
 //! Login tokens are read from each tool's own local login store and sent only to that tool's own server.
 //! They are never written to disk, logged or passed to the UI.
 
@@ -274,31 +275,47 @@ fn claude_credentials_file() -> PathBuf {
     std::env::var("CLAUDE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|_| home().join(".claude")).join(".credentials.json")
 }
 
-/// When Claude Code last wrote its login (it does so on every token refresh). None on macOS (Keychain).
-pub fn claude_credentials_changed_at() -> Option<i64> {
-    let t = std::fs::metadata(claude_credentials_file()).ok()?.modified().ok()?;
+/// The file a tool rewrites whenever its sign-in changes (Claude Code on every token refresh, Gemini CLI on
+/// sign-in and refresh). None for tools without one (or on macOS for Claude, which uses the Keychain).
+pub fn login_file(id: &str) -> Option<PathBuf> {
+    match id {
+        "claude" => Some(claude_credentials_file()),
+        "gemini" => Some(gemini_creds_file()),
+        _ => None,
+    }
+}
+
+/// When the tool last wrote its sign-in file.
+pub fn login_file_changed_at(id: &str) -> Option<i64> {
+    let t = std::fs::metadata(login_file(id)?).ok()?.modified().ok()?;
     Some(t.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as i64)
 }
 
-/// Opens a terminal running `claude`: starting it refreshes an expired login (or asks to log in again).
-/// The new login is picked up by `poll`, which re-reads Claude as soon as the login file changes.
-pub fn open_claude_terminal() -> bool {
+/// Opens a terminal running a tool's own CLI (`claude`, `gemini`): starting it refreshes an expired sign-in (or
+/// asks to sign in again). The new sign-in is picked up by `poll`, which re-reads the tool as soon as its login
+/// file changes. `cmd` comes from the tool registry only (`login_cmd`), never from the UI.
+pub fn open_login_terminal(cmd: &str) -> bool {
+    if cmd.is_empty() || !cmd.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
+        return false;
+    }
     #[cfg(target_os = "windows")]
     {
         use std::os::windows::process::CommandExt;
         const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-        return std::process::Command::new("cmd").args(["/c", "start", "Claude Code", "cmd", "/k", "claude"]).creation_flags(CREATE_NO_WINDOW).spawn().is_ok();
+        // `start` takes its first argument as the window title only when it is quoted: the space makes Rust quote it.
+        let title = format!("{cmd} sign-in");
+        return std::process::Command::new("cmd").args(["/c", "start", &title, "cmd", "/k", cmd]).creation_flags(CREATE_NO_WINDOW).spawn().is_ok();
     }
     #[cfg(target_os = "macos")]
     {
         return std::process::Command::new("osascript")
-            .args(["-e", "tell application \"Terminal\" to do script \"claude\"", "-e", "tell application \"Terminal\" to activate"])
+            .args(["-e", &format!("tell application \"Terminal\" to do script \"{cmd}\""), "-e", "tell application \"Terminal\" to activate"])
             .spawn()
             .is_ok();
     }
     #[allow(unreachable_code)]
     {
-        for (bin, args) in [("x-terminal-emulator", &["-e", "claude"][..]), ("gnome-terminal", &["--", "claude"][..]), ("konsole", &["-e", "claude"][..]), ("xterm", &["-e", "claude"][..])] {
+        for (bin, args) in [("x-terminal-emulator", &["-e", cmd][..]), ("gnome-terminal", &["--", cmd][..]), ("konsole", &["-e", cmd][..]), ("xterm", &["-e", cmd][..])] {
             if std::process::Command::new(bin).args(args).spawn().is_ok() {
                 return true;
             }
@@ -359,6 +376,228 @@ pub fn claude() -> ToolLimits {
     }
     let extra = j.get("extra_usage").filter(|e| e.get("is_enabled").and_then(Value::as_bool) == Some(true)).map(|e| json!({ "used": e.get("used_credits"), "limit": e.get("monthly_limit") }));
     ToolLimits { status: "ok".into(), plan, windows: Some(windows), extra, ..Default::default() }
+}
+
+// ---------------------------------------------------------------- shared HTTP seam (tests feed recorded JSON)
+#[derive(Debug)]
+pub enum HttpErr {
+    Status(u16),
+    Net(String),
+}
+
+fn to_http_err(e: ureq::Error) -> HttpErr {
+    match http_status(&e) {
+        Some(c) => HttpErr::Status(c),
+        None => HttpErr::Net(e.to_string()),
+    }
+}
+
+/// A failed call as a limits status, the same way Claude's is reported.
+fn http_fail(e: HttpErr, plan: Option<String>) -> ToolLimits {
+    match e {
+        HttpErr::Status(401) => ToolLimits { plan, ..status("expired") },
+        HttpErr::Status(429) => ToolLimits { plan, ..status("busy") },
+        HttpErr::Status(c) => ToolLimits { plan, detail: Some(format!("HTTP {c}")), ..status("error") },
+        HttpErr::Net(e) => ToolLimits { plan, detail: Some(e), ..status("error") },
+    }
+}
+
+// ---------------------------------------------------------------- Gemini CLI (its Google sign-in)
+// Sources: CodexBar docs/gemini.md and Sources/CodexBarCore/Providers/Gemini/GeminiStatusProbe.swift
+// (github.com/steipete/CodexBar). Login file `~/.gemini/oauth_creds.json` {access_token, refresh_token, expiry_date (ms)}.
+// Tier + project: POST cloudcode-pa.googleapis.com/v1internal:loadCodeAssist {metadata:{ideType:GEMINI_CLI,pluginType:GEMINI}}
+// -> {currentTier{id}, paidTier{name}, cloudaicompanionProject}. Quota: POST .../v1internal:retrieveUserQuota {project}
+// -> {buckets:[{modelId, tokenType, remainingFraction, resetTime}]}; per model the lowest remainingFraction counts,
+// grouped Pro / Flash / Flash Lite, 24 h windows. Unlike CodexBar, Tallyo never refreshes the token (no call to
+// oauth2.googleapis.com, no client secret): an expired token shows "expired" and running `gemini` renews it.
+const CODE_ASSIST: &str = "https://cloudcode-pa.googleapis.com/v1internal";
+
+fn gemini_creds_file() -> PathBuf {
+    // Gemini CLI's own home override (same rule as the usage reader).
+    let base = std::env::var("GEMINI_CLI_HOME").ok().filter(|s| !s.trim().is_empty()).map(PathBuf::from).unwrap_or_else(home);
+    base.join(".gemini").join("oauth_creds.json")
+}
+
+fn gemini_tier(m: &str) -> Option<&'static str> {
+    let m = m.to_lowercase();
+    if m.contains("flash-lite") {
+        Some("Flash Lite")
+    } else if m.contains("flash") {
+        Some("Flash")
+    } else if m.contains("pro") {
+        Some("Pro")
+    } else {
+        None
+    }
+}
+
+/// retrieveUserQuota response -> one daily window per model family (the most used model of the family counts).
+pub fn parse_gemini_quota(j: &Value) -> Vec<Window> {
+    let mut models: Vec<(String, f64, Option<i64>)> = Vec::new();
+    for b in j.get("buckets").and_then(Value::as_array).into_iter().flatten() {
+        let (Some(id), Some(left)) = (b.get("modelId").and_then(Value::as_str), b.get("remainingFraction").and_then(Value::as_f64)) else { continue };
+        let reset = parse_iso(b.get("resetTime"));
+        match models.iter_mut().find(|m| m.0 == id) {
+            Some(m) if left < m.1 => (m.1, m.2) = (left, reset),
+            Some(_) => {}
+            None => models.push((id.to_string(), left, reset)),
+        }
+    }
+    models.sort_by(|a, b| a.0.cmp(&b.0));
+    let mut out: Vec<Window> = Vec::new();
+    for (id, left, reset) in models {
+        let scope = gemini_tier(&id).map(str::to_string).unwrap_or_else(|| id.clone());
+        let used = ((1.0 - left.clamp(0.0, 1.0)) * 1000.0).round() / 10.0;
+        match out.iter_mut().find(|w| w.scope.as_deref() == Some(scope.as_str())) {
+            Some(w) => {
+                w.models.push(id);
+                if used > w.used_pct {
+                    (w.used_pct, w.resets_at) = (used, reset);
+                }
+            }
+            None => out.push(Window { kind: "daily".into(), hours: Some(24.0), scope: Some(scope), used_pct: used, resets_at: reset, models: vec![id], ..Default::default() }),
+        }
+    }
+    let rank = |w: &Window| ["Pro", "Flash", "Flash Lite"].iter().position(|s| w.scope.as_deref() == Some(*s)).unwrap_or(3);
+    out.sort_by_key(rank);
+    out
+}
+
+fn gemini_plan(ca: &Value) -> Option<String> {
+    if let Some(n) = ca.pointer("/paidTier/name").and_then(Value::as_str).filter(|s| !s.is_empty()) {
+        return Some(n.to_string());
+    }
+    Some(
+        match ca.pointer("/currentTier/id").and_then(Value::as_str)? {
+            "free-tier" => "Free",
+            "standard-tier" => "Paid",
+            "legacy-tier" => "Legacy",
+            other => other,
+        }
+        .to_string(),
+    )
+}
+
+/// `post(url, bearer token, body)`; the token goes to Google's Code Assist API only.
+pub fn gemini_from(creds: Option<Value>, now: i64, post: &dyn Fn(&str, &str, &Value) -> Result<Value, HttpErr>) -> ToolLimits {
+    let Some(c) = creds else { return status("login") };
+    let Some(token) = c.get("access_token").and_then(Value::as_str).filter(|t| !t.is_empty()) else { return status("login") };
+    if c.get("expiry_date").and_then(Value::as_f64).is_some_and(|t| (t as i64) < now) {
+        return status("expired");
+    }
+    // Tier and project; a failure here still lets the quota call try (CodexBar does the same).
+    let ca = match post(&format!("{CODE_ASSIST}:loadCodeAssist"), token, &json!({ "metadata": { "ideType": "GEMINI_CLI", "pluginType": "GEMINI" } })) {
+        Ok(v) => v,
+        Err(HttpErr::Status(401)) => return status("expired"),
+        Err(_) => Value::Null,
+    };
+    let plan = gemini_plan(&ca);
+    let project = ca
+        .get("cloudaicompanionProject")
+        .and_then(|p| p.as_str().or_else(|| p.get("id").and_then(Value::as_str)))
+        .map(str::to_string)
+        .or_else(|| std::env::var("GOOGLE_CLOUD_PROJECT").ok().filter(|s| !s.trim().is_empty()));
+    let body = project.map_or_else(|| json!({}), |p| json!({ "project": p }));
+    match post(&format!("{CODE_ASSIST}:retrieveUserQuota"), token, &body) {
+        Ok(j) => ToolLimits { status: "ok".into(), plan, windows: Some(parse_gemini_quota(&j)), ..Default::default() },
+        Err(e) => http_fail(e, plan),
+    }
+}
+
+fn post_json(url: &str, token: &str, body: &Value) -> Result<Value, HttpErr> {
+    agent(15).post(url).set("Authorization", &format!("Bearer {token}")).set("Content-Type", "application/json").send_json(body.clone()).map_err(to_http_err)?.into_json::<Value>().map_err(|e| HttpErr::Net(e.to_string()))
+}
+
+pub fn gemini() -> ToolLimits {
+    gemini_from(read_json(&gemini_creds_file()), now_ms(), &post_json)
+}
+
+// ---------------------------------------------------------------- GitHub Copilot CLI
+// Sources: CodexBar docs/copilot.md, Sources/CodexBarCore/Providers/Copilot/CopilotUsageFetcher.swift and
+// Sources/CodexBarCore/CopilotUsageModels.swift. GET https://api.github.com/copilot_internal/user with
+// `Authorization: token <GitHub OAuth token>` -> {copilot_plan, quota_reset_date (YYYY-MM-DD or ISO),
+// quota_snapshots:{premium_interactions|chat|completions:{entitlement, remaining, percent_remaining, unlimited}}}.
+// Token: Copilot CLI keeps its sign-in in the OS keychain; only when the user agreed to plain-text storage
+// (`storeTokenPlaintext`, github/copilot-cli changelog) is it in `~/.copilot/config.json` under `copilot_tokens`
+// ("<host>:<login>" -> token). Tallyo reads only that file, never the keychain, and never starts a device sign-in.
+// Only github.com tokens are used, and only sent to api.github.com.
+const GITHUB: &str = "https://github.com";
+
+fn copilot_config_file() -> PathBuf {
+    std::env::var("COPILOT_HOME").ok().filter(|s| !s.trim().is_empty()).map(PathBuf::from).unwrap_or_else(|| home().join(".copilot")).join("config.json")
+}
+
+/// The github.com token from Copilot CLI's config.json text (which starts with `//` comment lines), if stored there.
+pub fn copilot_token(text: &str) -> Option<String> {
+    let body: String = text.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
+    let j: Value = serde_json::from_str(&body).ok()?;
+    let tokens = j.get("copilot_tokens").or_else(|| j.get("copilotTokens"))?.as_object()?;
+    let last = j.get("last_logged_in_user").or_else(|| j.get("lastLoggedInUser"));
+    let last_key = last.and_then(|u| Some(format!("{}:{}", u.get("host")?.as_str()?, u.get("login")?.as_str()?)));
+    let ok = |k: &str| k.strip_prefix(GITHUB).is_some_and(|r| r.starts_with(':'));
+    let pick = last_key.filter(|k| ok(k)).and_then(|k| tokens.get(&k)).or_else(|| tokens.iter().find(|(k, _)| ok(k)).map(|(_, v)| v));
+    pick.and_then(Value::as_str).filter(|t| !t.is_empty()).map(str::to_string)
+}
+
+fn copilot_reset(v: Option<&Value>) -> Option<i64> {
+    let s = v?.as_str()?;
+    parse_iso(v).or_else(|| chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok()?.and_hms_opt(0, 0, 0).map(|d| d.and_utc().timestamp_millis()))
+}
+
+/// copilot_internal/user response -> monthly windows (premium requests, chat, completions).
+pub fn parse_copilot(j: &Value) -> ToolLimits {
+    let reset = copilot_reset(j.get("quota_reset_date").or_else(|| j.get("quota_reset_date_utc")));
+    // Length of the month that ends at the reset (for the pace forecast).
+    let hours = reset.and_then(|r| {
+        let end = chrono::DateTime::from_timestamp_millis(r)?;
+        let start = end.checked_sub_months(chrono::Months::new(1))?;
+        Some((end - start).num_hours() as f64)
+    });
+    let mut windows = Vec::new();
+    for (key, scope) in [("premium_interactions", "Premium requests"), ("chat", "Chat"), ("completions", "Completions")] {
+        let Some(q) = j.pointer(&format!("/quota_snapshots/{key}")).filter(|q| q.is_object()) else { continue };
+        if q.get("unlimited").and_then(Value::as_bool) == Some(true) {
+            continue;
+        }
+        let num = |k: &str| q.get(k).and_then(|v| v.as_f64().or_else(|| v.as_str()?.parse().ok()));
+        let left = match (num("percent_remaining"), num("entitlement"), num("remaining")) {
+            (_, Some(e), Some(r)) if e == 0.0 && r == 0.0 => continue, // placeholder: no quota on this seat
+            (Some(p), _, _) => p,
+            (None, Some(e), Some(r)) if e > 0.0 => r / e * 100.0,
+            _ => continue,
+        };
+        windows.push(Window { kind: "monthly".into(), hours, scope: Some(scope.into()), used_pct: ((100.0 - left).max(0.0) * 10.0).round() / 10.0, resets_at: reset, ..Default::default() });
+    }
+    ToolLimits { status: "ok".into(), plan: j.get("copilot_plan").and_then(Value::as_str).map(str::to_string), windows: Some(windows), ..Default::default() }
+}
+
+/// `get(url, token)`; the token goes to api.github.com only.
+pub fn copilot_from(token: Option<String>, get: &dyn Fn(&str, &str) -> Result<Value, HttpErr>) -> ToolLimits {
+    let Some(token) = token else { return status("login") };
+    match get("https://api.github.com/copilot_internal/user", &token) {
+        Ok(j) => parse_copilot(&j),
+        Err(e) => http_fail(e, None),
+    }
+}
+
+fn github_get(url: &str, token: &str) -> Result<Value, HttpErr> {
+    agent(15)
+        .get(url)
+        .set("Authorization", &format!("token {token}"))
+        .set("Accept", "application/json")
+        .set("Editor-Version", "vscode/1.96.2")
+        .set("Editor-Plugin-Version", "copilot-chat/0.26.7")
+        .set("User-Agent", "GitHubCopilotChat/0.26.7")
+        .set("X-Github-Api-Version", "2025-04-01")
+        .call()
+        .map_err(to_http_err)?
+        .into_json::<Value>()
+        .map_err(|e| HttpErr::Net(e.to_string()))
+}
+
+pub fn copilot() -> ToolLimits {
+    let token = std::fs::read_to_string(copilot_config_file()).ok().and_then(|t| copilot_token(&t));
+    copilot_from(token, &github_get)
 }
 
 // ---------------------------------------------------------------- history + forecast
@@ -524,19 +763,28 @@ impl Limits {
     }
 
     /// Polls each source that is due (forced refreshes: at most one per 30 s per source). Returns true if anything changed.
-    pub fn poll(&self, force: bool) -> bool {
+    /// Ids in `off` (the limitsOff setting) are not polled and their stored numbers are dropped.
+    pub fn poll(&self, force: bool, off: &[String]) -> bool {
         let now = now_ms();
+        let is_off = |k: &str| off.iter().any(|o| o == k);
+        let mut dropped = false;
+        {
+            let mut state = self.state.lock().unwrap();
+            let before = state.len();
+            state.retain(|k, _| !is_off(k));
+            if state.len() != before {
+                dropped = true;
+                let _ = std::fs::write(&self.file, serde_json::to_string(&*state).unwrap_or_default());
+            }
+        }
         let due: Vec<(&'static str, SourceFn)> = {
             let mut lr = self.last_run.lock().unwrap();
             let due: Vec<(&'static str, SourceFn)> = self
                 .sources
                 .iter()
-                // Claude also as soon as its login file changes (a refreshed login): no waiting out the 3 minutes.
-                .filter(|(k, _, every)| {
-                    lr.get(*k).map_or(true, |t| {
-                        now - t >= if force { 30_000 } else { *every } || (*k == "claude" && claude_credentials_changed_at().is_some_and(|m| m > *t))
-                    })
-                })
+                .filter(|(k, _, _)| !is_off(k))
+                // Also as soon as the tool's login file changes (a refreshed sign-in): no waiting out the 3 minutes.
+                .filter(|(k, _, every)| lr.get(*k).map_or(true, |t| now - t >= if force { 30_000 } else { *every } || login_file_changed_at(k).is_some_and(|m| m > *t)))
                 .map(|(k, f, _)| (*k, *f))
                 .collect();
             for (k, _) in &due {
@@ -545,13 +793,13 @@ impl Limits {
             due
         };
         if due.is_empty() {
-            return false;
+            return dropped;
         }
         let results: Vec<(&str, ToolLimits)> = std::thread::scope(|s| {
             let hs: Vec<_> = due.iter().map(|(k, f)| (*k, s.spawn(*f))).collect();
             hs.into_iter().map(|(k, h)| (k, h.join().unwrap_or_else(|_| ToolLimits { detail: Some("crashed".into()), ..status("error") }))).collect()
         });
-        let mut changed = false;
+        let mut changed = dropped;
         let mut state = self.state.lock().unwrap();
         for (k, mut r) in results {
             let now = now_ms();
@@ -702,16 +950,170 @@ mod tests {
         std::fs::write(dir.path().join("limits.json"), r#"{"codex":{"status":"ok","windows":[{"name":"x","usedPct":1}]}}"#).unwrap();
         let l = Limits::new(dir.path(), Some(vec![("claude", fake as SourceFn, 0)]));
         assert!(!l.get().contains_key("codex"), "old format dropped");
-        l.poll(false);
+        l.poll(false, &[]);
         assert_eq!(l.get()["claude"].windows.as_ref().unwrap()[0].used_pct, 40.0);
         unsafe { NEXT = 1 };
-        l.poll(false);
+        l.poll(false, &[]);
         assert_eq!(l.get()["claude"].status, "ok");
         unsafe { NEXT = 2 };
-        l.poll(false);
+        l.poll(false, &[]);
         let c = &l.get()["claude"];
         assert_eq!(c.status, "expired");
         assert_eq!(c.windows.as_ref().unwrap()[0].used_pct, 40.0);
         assert!(c.last_ok_at.is_some());
+    }
+
+    // ---------------------------------------------------------------- Gemini CLI / Copilot (recorded responses, no network)
+    use std::cell::RefCell;
+
+    fn gemini_creds(expiry: i64) -> Value {
+        json!({ "access_token": "ya29.test", "refresh_token": "1//refresh", "expiry_date": expiry, "token_type": "Bearer" })
+    }
+
+    // Shape from CodexBar Tests/CodexBarTests/GeminiAPITestHelpers.swift (sampleQuotaResponse) + docs/gemini.md.
+    fn gemini_quota() -> Value {
+        json!({ "buckets": [
+            { "modelId": "gemini-2.5-pro", "tokenType": "REQUESTS", "remainingFraction": 0.6, "resetTime": "2026-12-04T00:00:00Z" },
+            { "modelId": "gemini-2.5-flash", "tokenType": "REQUESTS", "remainingFraction": 0.9, "resetTime": "2026-12-04T00:00:00Z" },
+            { "modelId": "gemini-2.5-flash", "tokenType": "INPUT_TOKENS", "remainingFraction": 0.75, "resetTime": "2026-12-04T01:00:00Z" },
+            { "modelId": "gemini-2.5-flash-lite", "remainingFraction": 1.0, "resetTime": "2026-12-04T00:00:00Z" },
+            { "modelId": "gemini-3-pro-preview", "remainingFraction": 0.25, "resetTime": "2026-12-04T02:00:00Z" }
+        ] })
+    }
+
+    #[test]
+    fn gemini_quota_windows() {
+        let ws = parse_gemini_quota(&gemini_quota());
+        let by = |scope: &str| ws.iter().find(|w| w.scope.as_deref() == Some(scope)).unwrap_or_else(|| panic!("no {scope} window in {ws:?}"));
+        assert_eq!(ws.len(), 3);
+        let pro = by("Pro");
+        assert_eq!((pro.kind.as_str(), pro.hours, pro.used_pct), ("daily", Some(24.0), 75.0), "lowest remaining among Pro models wins");
+        assert_eq!(pro.resets_at, Some(1_796_349_600_000)); // 2026-12-04T02:00:00Z
+        assert_eq!(pro.models, vec!["gemini-2.5-pro".to_string(), "gemini-3-pro-preview".to_string()]);
+        let flash = by("Flash");
+        assert_eq!((flash.used_pct, flash.resets_at), (25.0, Some(1_796_346_000_000)));
+        assert_eq!(by("Flash Lite").used_pct, 0.0);
+        assert!(parse_gemini_quota(&json!({})).is_empty());
+    }
+
+    #[test]
+    fn gemini_reads_plan_and_project() {
+        let calls = RefCell::new(Vec::<(String, Value)>::new());
+        let http = |url: &str, token: &str, body: &Value| -> Result<Value, HttpErr> {
+            assert_eq!(token, "ya29.test");
+            calls.borrow_mut().push((url.to_string(), body.clone()));
+            Ok(if url.ends_with(":loadCodeAssist") { json!({ "currentTier": { "id": "free-tier" }, "cloudaicompanionProject": "proj-1" }) } else { gemini_quota() })
+        };
+        let l = gemini_from(Some(gemini_creds(now_ms() + H)), now_ms(), &http);
+        assert_eq!(l.status, "ok");
+        assert_eq!(l.plan.as_deref(), Some("Free"));
+        assert_eq!(l.windows.as_ref().unwrap().len(), 3);
+        let c = calls.borrow();
+        assert_eq!(c.len(), 2);
+        assert_eq!(c[1].0, "https://cloudcode-pa.googleapis.com/v1internal:retrieveUserQuota");
+        assert_eq!(c[1].1, json!({ "project": "proj-1" }));
+        assert!(c.iter().all(|(u, _)| u.starts_with("https://cloudcode-pa.googleapis.com/")), "token only goes to Google's Code Assist API");
+    }
+
+    #[test]
+    fn gemini_expired_token_status() {
+        let calls = RefCell::new(Vec::<String>::new());
+        let http = |url: &str, _: &str, _: &Value| -> Result<Value, HttpErr> {
+            calls.borrow_mut().push(url.to_string());
+            Err(HttpErr::Status(401))
+        };
+        // token still valid on paper, server says 401
+        let l = gemini_from(Some(gemini_creds(now_ms() + H)), now_ms(), &http);
+        assert_eq!(l.status, "expired");
+        assert!(calls.borrow().iter().all(|u| !u.contains("oauth2.googleapis.com") && !u.contains("/token")), "never refreshes: {:?}", calls.borrow());
+        // expired on paper: no request at all
+        calls.borrow_mut().clear();
+        assert_eq!(gemini_from(Some(gemini_creds(now_ms() - 1000)), now_ms(), &http).status, "expired");
+        assert!(calls.borrow().is_empty());
+        // not signed in
+        assert_eq!(gemini_from(None, now_ms(), &http).status, "login");
+        assert_eq!(gemini_from(Some(json!({ "refresh_token": "x" })), now_ms(), &http).status, "login");
+        assert!(calls.borrow().is_empty());
+        assert_eq!(crate::tools::get("gemini").unwrap().login_cmd, Some("gemini"));
+        assert!(crate::tools::get("gemini").unwrap().limits.is_some());
+    }
+
+    // Shape from CodexBar Tests/CodexBarTests/CopilotUsageModelsTests.swift + docs/copilot.md.
+    #[test]
+    fn copilot_quota_windows() {
+        let j = json!({
+            "copilot_plan": "individual",
+            "quota_reset_date": "2027-01-01",
+            "quota_snapshots": {
+                "premium_interactions": { "entitlement": 300, "remaining": 255, "percent_remaining": 85, "quota_id": "premium_interactions", "unlimited": false },
+                "chat": { "entitlement": 0, "remaining": 0, "percent_remaining": 100, "quota_id": "chat", "unlimited": true },
+                "completions": { "entitlement": 0, "remaining": 0, "quota_id": "completions" }
+            }
+        });
+        let l = parse_copilot(&j);
+        assert_eq!(l.status, "ok");
+        assert_eq!(l.plan.as_deref(), Some("individual"));
+        let ws = l.windows.unwrap();
+        assert_eq!(ws.len(), 1, "unlimited and empty snapshots are not limits: {ws:?}");
+        assert_eq!((ws[0].kind.as_str(), ws[0].scope.as_deref(), ws[0].used_pct), ("monthly", Some("Premium requests"), 15.0));
+        assert_eq!(ws[0].resets_at, Some(1_798_761_600_000)); // 2027-01-01T00:00:00Z
+        assert_eq!(ws[0].hours, Some(31.0 * 24.0)); // December
+        // percent derived from entitlement/remaining when percent_remaining is missing; ISO reset date
+        let j2 = json!({ "quota_reset_date": "2027-01-01T00:00:00Z", "quota_snapshots": { "chat": { "entitlement": 50, "remaining": 10 } } });
+        let w = &parse_copilot(&j2).windows.unwrap()[0];
+        assert_eq!((w.scope.as_deref(), w.used_pct, w.resets_at), (Some("Chat"), 80.0, Some(1_798_761_600_000)));
+    }
+
+    #[test]
+    fn copilot_token_only_from_plaintext_config() {
+        // Copilot CLI writes config.json with // comment lines at the top.
+        let cfg = "// User settings belong in settings.json.\n// This file is managed automatically.\n{\n  \"firstLaunchAt\": \"2026-09-08T14:44:00.000Z\"\n}\n";
+        assert_eq!(copilot_token(cfg), None);
+        let cfg = r#"// managed
+{ "last_logged_in_user": { "host": "https://github.com", "login": "b" },
+  "copilot_tokens": { "https://github.com:a": "gho_a", "https://github.com:b": "gho_b", "https://ghe.example.com:b": "ghu_x" } }"#;
+        assert_eq!(copilot_token(cfg).as_deref(), Some("gho_b"));
+        // only GitHub.com tokens: an enterprise-only sign-in gets no limits
+        assert_eq!(copilot_token(r#"{ "copilot_tokens": { "https://ghe.example.com:b": "ghu_x" } }"#), None);
+        assert_eq!(copilot_token(r#"{ "copilot_tokens": { "https://github.com:a": "gho_a" } }"#).as_deref(), Some("gho_a"));
+        let http = |_: &str, _: &str| -> Result<Value, HttpErr> { panic!("no token, no request") };
+        assert_eq!(copilot_from(None, &http).status, "login");
+        let http = |url: &str, tok: &str| -> Result<Value, HttpErr> {
+            assert_eq!((url, tok), ("https://api.github.com/copilot_internal/user", "gho_a"));
+            Err(HttpErr::Status(401))
+        };
+        assert_eq!(copilot_from(Some("gho_a".into()), &http).status, "expired");
+    }
+
+    static GEMINI_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    fn fake_gemini() -> ToolLimits {
+        GEMINI_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        ToolLimits { status: "ok".into(), windows: Some(vec![]), ..Default::default() }
+    }
+    fn fake_ok() -> ToolLimits {
+        ToolLimits { status: "ok".into(), windows: Some(vec![]), ..Default::default() }
+    }
+
+    #[test]
+    fn limits_off_skips_poll() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("limits.json"), r#"{"gemini":{"status":"ok","windows":[]}}"#).unwrap();
+        let l = Limits::new(dir.path(), Some(vec![("gemini", fake_gemini as SourceFn, 0), ("codex", fake_ok as SourceFn, 0)]));
+        let off = vec!["gemini".to_string()];
+        l.poll(false, &off);
+        assert_eq!(GEMINI_CALLS.load(std::sync::atomic::Ordering::SeqCst), 0, "switched-off source is not called");
+        assert!(l.get().contains_key("codex"));
+        assert!(!l.get().contains_key("gemini"), "its old numbers are dropped too");
+        l.poll(true, &off);
+        assert_eq!(GEMINI_CALLS.load(std::sync::atomic::Ordering::SeqCst), 0, "not even on a forced refresh");
+        l.poll(false, &[]);
+        assert_eq!(GEMINI_CALLS.load(std::sync::atomic::Ordering::SeqCst), 1, "back on: polled again");
+    }
+
+    #[test]
+    fn login_file_fast_path_ids() {
+        assert!(login_file("claude").is_some());
+        assert!(login_file("gemini").is_some_and(|p| p.ends_with("oauth_creds.json")));
+        assert!(login_file("codex").is_none());
     }
 }

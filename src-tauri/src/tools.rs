@@ -75,8 +75,8 @@ static TOOLS: &[Tool] = &[
         files: collectors::gemini_files,
         parse: collectors::parse_gemini,
         watch: collectors::watch_gemini,
-        limits: None,
-        login_cmd: None,
+        limits: Some((limits::gemini, 180_000)),
+        login_cmd: Some("gemini"),
     },
     Tool {
         id: "qwen",
@@ -163,7 +163,7 @@ static TOOLS: &[Tool] = &[
         files: collectors::copilot_files,
         parse: collectors::parse_copilot,
         watch: collectors::watch_copilot,
-        limits: None,
+        limits: Some((limits::copilot, 180_000)),
         login_cmd: None,
     },
     Tool {
