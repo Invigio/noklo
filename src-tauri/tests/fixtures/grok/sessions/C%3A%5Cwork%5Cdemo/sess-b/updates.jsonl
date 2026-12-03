@@ -1,0 +1,6 @@
+{"timestamp":1796032800,"params":{"sessionId":"sess-b","update":{"sessionUpdate":"user_message_chunk"}}}
+{"params":{"sessionId":"sess-b","_meta":{"agentTimestampMs":1796032802000,"totalTokens":1500}}}
+{"params":{"sessionId":"sess-b","_meta":{"agentTimestampMs":1796032805000,"eventId":"e1","promptId":"p1"},"update":{"sessionUpdate":"turn_completed","usage":{"inputTokens":500,"outputTokens":100,"totalTokens":600}}}}
+{"params":{"sessionId":"sess-b","_meta":{"agentTimestampMs":1796032809000,"eventId":"e1","promptId":"p1"},"update":{"sessionUpdate":"turn_completed","usage":{"inputTokens":1000,"outputTokens":200,"cachedReadTokens":600,"cacheCreationTokens":100,"reasoningTokens":50,"totalTokens":1200,"costUsdTicks":123456,"modelUsage":{"grok-4":{"inputTokens":700,"outputTokens":150,"cachedReadTokens":400,"cacheCreationTokens":100,"reasoningTokens":50},"grok-code-fast-1":{"inputTokens":300,"outputTokens":50,"cachedReadTokens":200}}}}}}
+{"timestamp":1796032860,"params":{"sessionId":"sess-b","update":{"sessionUpdate":"user_message_chunk"}}}
+{"params":{"sessionId":"sess-b","_meta":{"agentTimestampMs":1796032870000,"eventId":"e1","promptId":"p2"},"update":{"sessionUpdate":"turn_completed","usage":{"inputTokens":50,"outputTokens":10,"totalTokens":60}}}}

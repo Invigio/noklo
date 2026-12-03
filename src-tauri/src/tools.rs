@@ -133,6 +133,17 @@ static TOOLS: &[Tool] = &[
         limits: None,
         login_cmd: None,
     },
+    Tool {
+        id: "grok",
+        name: "Grok CLI",
+        color: ("#343A40", "#DEE2E6"),
+        beta: true,
+        files: collectors::grok_files,
+        parse: collectors::parse_grok,
+        watch: collectors::watch_grok,
+        limits: None,
+        login_cmd: None,
+    },
 ];
 
 pub fn all() -> &'static [Tool] {

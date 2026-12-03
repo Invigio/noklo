@@ -1,0 +1,9 @@
+{"timestamp":1796029200,"params":{"sessionId":"sess-a","update":{"sessionUpdate":"user_message_chunk"}}}
+{"params":{"sessionId":"sess-a","_meta":{"agentTimestampMs":1796029210000,"totalTokens":100}}}
+{"params":{"sessionId":"sess-a","_meta":{"agentTimestampMs":1796029220000,"totalTokens":250}}}
+{"params":{"sessionId":"sess-a","_meta":{"agentTimestampMs":1796029225000,"totalTokens":250}}}
+{"timestamp":1796029260,"params":{"sessionId":"sess-a","update":{"sessionUpdate":"user_message_chunk"}}}
+{"params":{"sessionId":"sess-a","_meta":{"agentTimestampMs":1796029270000,"totalTokens":400}}}
+{"params":{"sessionId":"sess-a","_meta":{"agentTimestampMs":1796029280000,"totalTokens":50}}}
+{"params":{"sessionId":"sess-a","_meta":{"agentTimestampMs":1796029290000,"totalTokens":120}}}
+{"params":{"sessionId":"sess-a","_meta":{"agentTimestampMs":1796029295000,"totalTok
