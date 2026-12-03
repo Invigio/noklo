@@ -232,6 +232,17 @@ static TOOLS: &[Tool] = &[
         limits: None,
         login_cmd: None,
     },
+    Tool {
+        id: "kiro",
+        name: "Kiro",
+        color: ("#5F3DC4", "#9775FA"),
+        beta: true,
+        files: collectors::kiro_files,
+        parse: collectors::parse_kiro,
+        watch: collectors::watch_kiro,
+        limits: None,
+        login_cmd: None,
+    },
 ];
 
 pub fn all() -> &'static [Tool] {

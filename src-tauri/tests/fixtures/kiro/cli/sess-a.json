@@ -1,0 +1,73 @@
+{
+ "session_id": "kiro-a",
+ "cwd": "/home/u/kproj",
+ "session_state": {
+  "rts_model_state": {
+   "model_info": {
+    "model_id": "claude-sonnet-4-5",
+    "context_window_tokens": 200000
+   }
+  },
+  "conversation_metadata": {
+   "user_turn_metadatas": [
+    {
+     "input_token_count": 100,
+     "output_token_count": 50,
+     "cache_read_input_token_count": 400,
+     "cache_write_input_token_count": 20,
+     "end_timestamp": 1764496800,
+     "total_request_count": 1,
+     "message_ids": [
+      "x"
+     ],
+     "context_usage_percentage": 12.5,
+     "assistant_response_length": 4000,
+     "metering_usage": [
+      {
+       "value": 0.5,
+       "unit": "credit"
+      }
+     ]
+    },
+    {
+     "input_token_count": 0,
+     "output_token_count": 0,
+     "cache_read_input_token_count": 0,
+     "cache_write_input_token_count": 0,
+     "end_timestamp": 1764497000,
+     "total_request_count": 1,
+     "message_ids": [
+      "x"
+     ],
+     "context_usage_percentage": 12.5,
+     "assistant_response_length": 4000,
+     "metering_usage": [
+      {
+       "value": 0.5,
+       "unit": "credit"
+      }
+     ]
+    },
+    {
+     "input_token_count": 200,
+     "output_token_count": 80,
+     "cache_read_input_token_count": 0,
+     "cache_write_input_token_count": 0,
+     "end_timestamp": "2025-11-30T10:05:00Z",
+     "total_request_count": 1,
+     "message_ids": [
+      "x"
+     ],
+     "context_usage_percentage": 12.5,
+     "assistant_response_length": 4000,
+     "metering_usage": [
+      {
+       "value": 0.5,
+       "unit": "credit"
+      }
+     ]
+    }
+   ]
+  }
+ }
+}
