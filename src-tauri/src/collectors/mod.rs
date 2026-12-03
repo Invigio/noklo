@@ -12,6 +12,7 @@ pub mod common;
 mod claude;
 mod gemini;
 mod opencode;
+mod pi;
 mod qwen;
 mod codex;
 
@@ -20,6 +21,7 @@ pub use claude::{claude_files, parse_claude};
 pub use codex::{codex_files, parse_codex};
 pub use gemini::{files as gemini_files, parse as parse_gemini, watch as watch_gemini};
 pub use opencode::{files as opencode_files, parse as parse_opencode, watch as watch_opencode};
+pub use pi::{files as pi_files, parse as parse_pi, watch as watch_pi};
 pub use qwen::{files as qwen_files, parse as parse_qwen, watch as watch_qwen};
 
 /// [tsMs, model, input, output, cacheRead, cacheWrite5m, cacheWrite1h, reasoning, dedupeKey, project]

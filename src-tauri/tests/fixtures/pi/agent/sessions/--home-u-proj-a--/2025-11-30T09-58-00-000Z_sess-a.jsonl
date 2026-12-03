@@ -1,0 +1,6 @@
+{"type":"session","version":3,"id":"sess-a","timestamp":"2025-11-30T09:58:00.000Z","cwd":"/home/u/proj-a","title":"Refactor"}
+{"type":"message","id":"u1","parentId":null,"timestamp":"2025-11-30T09:59:00.000Z","message":{"role":"user","content":"hi"}}
+{"type":"message","id":"e1","parentId":null,"timestamp":"2025-11-30T10:00:00.000Z","message":{"role":"assistant","model":"claude-sonnet-4-5","provider":"anthropic","usage":{"input":100,"output":50,"cacheRead":400,"cacheWrite":20,"reasoning":10,"totalTokens":570,"cost":{"total":1.23}},"responseId":"resp_1","stopReason":"stop"}}
+{"type":"message","id":"e2","parentId":"e1","timestamp":"2025-11-30T10:05:00.000Z","message":{"role":"assistant","model":"gpt-5","provider":"openai","usage":{"input":200,"output":80,"cacheRead":0,"cacheWrite":0,"reasoning":0,"totalTokens":280,"cost":{"total":1.23}}}}
+{"type":"message","id":"e3","parentId":"e2","timestamp":"2025-11-30T10:06:00.000Z","message":{"role":"assistant","model":"gpt-5","provider":"openai","usage":{"input":30,"output":3,"cacheRead":0,"cacheWrite":0,"reasoning":0,"totalTokens":33,"cost":{"total":1.23}},"responseId":"resp_3","stopReason":"aborted"}}
+{"type":"message","id":"e9","message":{"role":"assistant","usage":{"input":9

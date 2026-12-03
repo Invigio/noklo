@@ -100,6 +100,17 @@ static TOOLS: &[Tool] = &[
         limits: None,
         login_cmd: None,
     },
+    Tool {
+        id: "pi",
+        name: "Pi",
+        color: ("#D9480F", "#FF8A4C"),
+        beta: true,
+        files: collectors::pi_files,
+        parse: collectors::parse_pi,
+        watch: collectors::watch_pi,
+        limits: None,
+        login_cmd: None,
+    },
 ];
 
 pub fn all() -> &'static [Tool] {

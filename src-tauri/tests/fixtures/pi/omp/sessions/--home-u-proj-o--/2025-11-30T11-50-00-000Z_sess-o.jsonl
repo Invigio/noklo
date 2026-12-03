@@ -1,0 +1,3 @@
+{"type":"title","title":"Omp title","v":1}
+{"type":"session","version":3,"id":"sess-o","timestamp":"2025-11-30T11:50:00.000Z","cwd":"/home/u/proj-o"}
+{"type":"message","id":"o1","parentId":null,"timestamp":"2025-11-30T12:00:00.000Z","message":{"role":"assistant","model":"glm-5","provider":"openrouter","usage":{"input":11,"output":2,"cacheRead":3,"cacheWrite":4,"reasoning":1,"totalTokens":20,"cost":{"total":1.23}},"stopReason":"stop"}}
