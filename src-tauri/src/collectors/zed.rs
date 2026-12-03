@@ -12,8 +12,9 @@
 //!   so it can fall short in an agent loop), `cumulative_token_usage` (same fields, the thread total). tokscale prefers the sum of the
 //!   requests, and the cumulative total for ChatGPT-subscribed threads; here the larger of the two (by total) is used for every thread, since
 //!   the requests are a subset of the cumulative total. Cache write = `cache_creation_input_tokens` (5 minute bucket). No reasoning field.
-//! - Differs from tokscale, which only counts providers `zed.dev` and `openai-subscribed`: Tallyo prices tokens itself, so a thread on any
-//!   provider counts, under its `model.model`.
+//! - Only threads whose `model.provider` is `zed.dev` (Zed-hosted) or `openai-subscribed` (ChatGPT subscription) count, as in tokscale
+//!   ("external ACP agents have their own usage sources"). Neither source says how other providers (own API key, Copilot, Ollama...) split
+//!   input and cache, and other Tallyo readers may already cover them, so they are skipped.
 //! - One event per thread, at `created_at` (else `updated_at`), so a long thread is dated by its start. Dedupe key `zed:<thread id>`.
 //!   Project = last folder of the chosen `folder_paths` entry; title = thread `title`, else `summary`.
 
@@ -158,6 +159,10 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
         if t.get("imported").and_then(Value::as_bool) == Some(true) {
             continue;
         }
+        let provider = t.get("model").and_then(|m| m.get("provider")).and_then(Value::as_str).map(|p| p.trim().to_ascii_lowercase());
+        if !matches!(provider.as_deref(), Some("zed.dev" | "openai-subscribed")) {
+            continue;
+        }
         let Some(model) = t.get("model").and_then(|m| m.get("model")).and_then(Value::as_str).map(str::trim).filter(|m| !m.is_empty()) else { continue };
         let Some((u, calls)) = thread_usage(&t) else { continue };
         let Some(ts) = created.as_deref().and_then(time).or_else(|| updated.as_deref().and_then(time)).or_else(|| t.get("updated_at").and_then(Value::as_str).and_then(time)) else { continue };
@@ -208,12 +213,14 @@ mod tests {
         );
         ins("t1", "One", "2025-11-30T10:30:00Z", Some("2025-11-30T10:00:00Z"), "json", t1.into_bytes(), Some("/home/u/zp\n/home/u/other"), Some("1,0"));
         // zstd: only the last request survived, the cumulative total is larger; no created_at
-        let t2 = thread("anthropic", "claude-opus-4-5", json!({"m1":{"input_tokens":10,"output_tokens":5}}), json!({"input_tokens":50,"output_tokens":25,"cache_read_input_tokens":5}));
+        let t2 = thread("openai-subscribed", "claude-opus-4-5", json!({"m1":{"input_tokens":10,"output_tokens":5}}), json!({"input_tokens":50,"output_tokens":25,"cache_read_input_tokens":5}));
         ins("t2", "Two", "2025-11-30T11:00:00+00:00", None, "zstd", zstd::encode_all(t2.as_bytes(), 3).unwrap(), None, None);
         // imported, empty, undecodable
         let t3 = thread("zed.dev", "gpt-5", json!({}), json!({"input_tokens":9,"output_tokens":9})).replace("\"imported\":false", "\"imported\":true");
         ins("t3", "Three", "2025-11-30T11:00:00Z", None, "json", t3.into_bytes(), None, None);
         ins("t4", "Four", "2025-11-30T11:00:00Z", None, "json", thread("zed.dev", "gpt-5", json!({}), json!({})).into_bytes(), None, None);
+        let t6 = thread("anthropic", "claude-opus-4-5", json!({}), json!({"input_tokens":77,"output_tokens":7}));
+        ins("t6", "Six", "2025-11-30T11:00:00Z", None, "json", t6.into_bytes(), None, None);
         ins("t5", "Five", "2025-11-30T11:00:00Z", None, "zstd", b"not zstd".to_vec(), None, None);
         drop(c);
         dir
@@ -228,7 +235,7 @@ mod tests {
     #[test]
     fn zed_totals() {
         let p = parsed(&db());
-        assert_eq!(p.events.len(), 2, "imported, empty and undecodable threads add nothing");
+        assert_eq!(p.events.len(), 2, "imported, empty, undecodable and non-hosted (anthropic) threads add nothing");
         let s = p.events.iter().fold((0, 0, 0, 0, 0), |a, e| (a.0 + e.2, a.1 + e.3, a.2 + e.4, a.3 + e.5, a.4 + e.7));
         assert_eq!(s, (350, 155, 405, 20, 0));
     }

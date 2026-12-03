@@ -6,7 +6,7 @@
 //! - `ui_messages.json` is one JSON array. An entry with `type == "say"`, `say == "api_req_started"` and a `text` that is itself a JSON string
 //!   `{tokensIn, tokensOut, cacheReads, cacheWrites, cost, apiProtocol}` is one model call. `ts` is epoch milliseconds (tokscale also accepts an
 //!   RFC 3339 string). `partial: true` (ccusage) is a call still being written and is skipped; so is an all-zero call (a request in flight).
-//!   `cost` is ignored.
+//!   `cost` is ignored. Aggregate rows such as `deleted_api_reqs` are not `api_req_started` entries and so are ignored (parity with the sources).
 //! - Model: the entry's own `modelInfo.modelId` (current Cline) wins. Without it tokscale reads the last `<model>` tag inside an
 //!   `<environment_details>` block of `api_conversation_history.json`. ccusage says that file never supplies the model and drops such calls;
 //!   the fallback is kept here because older Roo/Kilo logs have nothing else (disagreement: tokscale followed, as it is the superset).

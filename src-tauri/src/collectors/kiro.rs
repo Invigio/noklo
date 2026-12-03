@@ -15,7 +15,7 @@
 //!   `stream_end_timestamp_ms`. Read only through `common::sqlite_copy`, at most every 30 s.
 //! - Only counts the log really holds are used. tokscale also ESTIMATES a turn whose counts are zero (Kiro's Auto agent writes zeros) from
 //!   prompt/response byte sizes and the context percentage; those are guesses, not usage, so such turns are skipped here. A turn needs
-//!   input + output > 0. The reasoning field some rows carry is not used: the sources do not say whether it is inside output.
+//!   input + output > 0. The reasoning field some rows carry only fills the event's reasoning (display); it is never added to output, since the sources do not say whether it is inside output.
 //! - The IDE (`%APPDATA%\Kiro\User\globalStorage\kiro.kiroagent`, `~/.kiro/sessions/<workspace>/sess_*/`) stores no token counts at all (tokscale
 //!   estimates every number from text length), so it is not read. Credits (`metering_usage`) are ignored.
 //! - Dedupe key `kiro:<session id>:<turn index>` (the SQLite store: conversation id and history index); a session file copied elsewhere
@@ -153,12 +153,13 @@ fn parse_db(file: &Path) -> Result<Parsed, String> {
             }
             let cr = get(&["cache_read_input_tokens", "cache_read_tokens", "cache_read"]);
             let cw = get(&["cache_write_input_tokens", "cache_write_tokens", "cache_creation_input_tokens", "cache_write"]);
+            let reasoning = get(&["reasoning_tokens", "reasoning_token_count", "thinking_tokens"]);
             let ts = time_value(m.get("request_start_timestamp_ms")).or_else(|| time_value(m.get("stream_end_timestamp_ms"))).unwrap_or(fallback);
             let k = format!("kiro:{cid}:{i}");
             if !seen.insert(k.clone()) {
                 continue;
             }
-            let mut e = Event::new(ts, model.clone(), input, output, cr, cw, 0, 0, k);
+            let mut e = Event::new(ts, model.clone(), input, output, cr, cw, 0, reasoning, k);
             if let Some(p) = &project {
                 e = e.with_project(p.clone());
             }

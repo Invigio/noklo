@@ -10,7 +10,7 @@
 //! - Table `sessions`: `id`, `model_config_json` (`{"model_name": ...}`; rows without one are skipped), `created_at` (RFC 3339, `YYYY-MM-DD
 //!   HH:MM:SS` or a date, UTC), session totals `accumulated_input_tokens`/`accumulated_output_tokens` (else `input_tokens`/`output_tokens`).
 //!   Goose has no cache or reasoning column. tokscale/ccusage book `total - input - output` as reasoning/"residual"; nothing says it is
-//!   billed output, so it is dropped here (the Tallyo token convention only counts what is established).
+//!   billed output, so it is not added to output; it is only put in the event's reasoning field, for display.
 //! - Table `usage_ledger` (newer Goose): `id`, `session_id`, `created_timestamp` (epoch seconds), `model`, `input_tokens`, `output_tokens`,
 //!   `total_tokens`, `cost_source`. A row with a timestamp and `cost_source != 'carried_forward'` is one dated call (model = its `model`, else the
 //!   session's). What the ledger does not cover (carried-forward rows, sessions older than the ledger) stays on the session at `created_at`:
@@ -113,20 +113,22 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
     }
     let col = |name: &str, alt: &str| if sc.contains(name) { name.to_string() } else { alt.to_string() };
     let sql = format!(
-        "SELECT CAST(id AS TEXT), model_config_json, {}, {}, {}, {}, {}, {}, {} FROM sessions WHERE model_config_json IS NOT NULL AND TRIM(model_config_json) != ''",
+        "SELECT CAST(id AS TEXT), model_config_json, {}, {}, {}, {}, {}, {}, {}, {} FROM sessions WHERE model_config_json IS NOT NULL AND TRIM(model_config_json) != ''",
         col("created_at", "NULL"),
         col("input_tokens", "NULL"),
         col("output_tokens", "NULL"),
         col("accumulated_input_tokens", "NULL"),
         col("accumulated_output_tokens", "NULL"),
         col("working_dir", "NULL"),
-        col("name", "NULL")
+        col("name", "NULL"),
+        col("accumulated_total_tokens", &col("total_tokens", "NULL"))
     );
     struct S {
         id: String,
         model: Option<String>,
         created: i64,
         total: Sum,
+        reported_total: u64,
         project: Option<String>,
         title: Option<String>,
     }
@@ -138,11 +140,13 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
             let (i, o, ai, ao): (Option<i64>, Option<i64>, Option<i64>, Option<i64>) = (r.get(3)?, r.get(4)?, r.get(5)?, r.get(6)?);
             let dir: Option<String> = r.get(7)?;
             let name: Option<String> = r.get(8)?;
+            let tot: Option<i64> = r.get(9)?;
             Ok(S {
                 id: r.get(0)?,
                 model: model.as_deref().and_then(model_name),
                 created: created.as_deref().map(created_ms).unwrap_or(0),
                 total: Sum { input: nat(ai.or(i)), output: nat(ao.or(o)) },
+                reported_total: nat(tot),
                 project: dir.as_deref().and_then(basename),
                 title: name.map(|n| n.trim().to_string()).filter(|n| !n.is_empty()),
             })
@@ -157,15 +161,26 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
     let mut all: HashMap<String, Sum> = HashMap::new();
     let mut dated: HashMap<String, Sum> = HashMap::new();
     let mut events: Vec<Event> = Vec::new();
+    // per session: (events, newest time, its model), filled as events are pushed
+    let mut agg: HashMap<String, (usize, i64, String)> = HashMap::new();
+    let mut note = |sid: &str, ts: i64, model: &str| {
+        let a = agg.entry(sid.to_string()).or_insert((0, i64::MIN, String::new()));
+        a.0 += 1;
+        if ts >= a.1 {
+            a.1 = ts;
+            a.2 = model.to_string();
+        }
+    };
     let by_id: HashMap<&str, &S> = sessions.iter().map(|s| (s.id.as_str(), s)).collect();
     if has_ledger {
         let cost_source = if lc.contains("cost_source") { "cost_source" } else { "NULL" };
-        let sql = format!("SELECT id, CAST(session_id AS TEXT), created_timestamp, model, input_tokens, output_tokens, {cost_source} FROM usage_ledger ORDER BY id");
+        let total_col = if lc.contains("total_tokens") { "total_tokens" } else { "NULL" };
+        let sql = format!("SELECT id, CAST(session_id AS TEXT), created_timestamp, model, input_tokens, output_tokens, {cost_source}, {total_col} FROM usage_ledger ORDER BY id");
         let mut st = c.prepare(&sql).map_err(|e| e.to_string())?;
         let rows = st
-            .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, Option<i64>>(2)?, r.get::<_, Option<String>>(3)?, r.get::<_, Option<i64>>(4)?, r.get::<_, Option<i64>>(5)?, r.get::<_, Option<String>>(6)?)))
+            .query_map([], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?, r.get::<_, Option<i64>>(2)?, r.get::<_, Option<String>>(3)?, r.get::<_, Option<i64>>(4)?, r.get::<_, Option<i64>>(5)?, r.get::<_, Option<String>>(6)?, r.get::<_, Option<i64>>(7)?)))
             .map_err(|e| e.to_string())?;
-        for (id, sid, ts, model, i, o, source) in rows.flatten() {
+        for (id, sid, ts, model, i, o, source, tot) in rows.flatten() {
             let Some(s) = sid.as_deref().and_then(|sid| by_id.get(sid)) else { continue };
             let (i, o) = (nat(i), nat(o));
             if i + o == 0 {
@@ -182,7 +197,11 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
             let d = dated.entry(s.id.clone()).or_default();
             d.input += i;
             d.output += o;
-            let mut e = Event::new(secs_to_ms(ts), model, i, o, 0, 0, 0, 0, format!("goose:{}:{id}", s.id));
+            let ms = secs_to_ms(ts);
+            note(&s.id, ms, &model);
+            // the gap to the reported total is shown as reasoning, informational only (never priced or counted)
+            let gap = nat(tot).saturating_sub(i + o);
+            let mut e = Event::new(ms, model, i, o, 0, 0, 0, gap, format!("goose:{}:{id}", s.id));
             if let Some(p) = &s.project {
                 e = e.with_project(p.clone());
             }
@@ -201,7 +220,9 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
         if input + output == 0 {
             continue;
         }
-        let mut e = Event::new(s.created, model, input, output, 0, 0, 0, 0, format!("goose:{}", s.id));
+        note(&s.id, s.created, &model);
+        let gap = s.reported_total.saturating_sub(s.total.input + s.total.output);
+        let mut e = Event::new(s.created, model, input, output, 0, 0, 0, gap, format!("goose:{}", s.id));
         if let Some(p) = &s.project {
             e = e.with_project(p.clone());
         }
@@ -210,9 +231,8 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
     let mut out: Vec<Session> = sessions
         .iter()
         .filter_map(|s| {
-            let mine: Vec<&Event> = events.iter().filter(|e| e.8 == format!("goose:{}", s.id) || e.8.starts_with(&format!("goose:{}:", s.id))).collect();
-            let last = mine.iter().max_by_key(|e| e.0)?;
-            Some(Session { id: Some(s.id.clone()), project: s.project.clone(), title: s.title.clone(), last_ts: last.0, model: last.1.clone(), context: 0, context_window: None, calls: mine.len() })
+            let (calls, last_ts, model) = agg.get(&s.id)?;
+            Some(Session { id: Some(s.id.clone()), project: s.project.clone(), title: s.title.clone(), last_ts: *last_ts, model: model.clone(), context: 0, context_window: None, calls: *calls })
         })
         .collect();
     out.sort_by(|a, b| a.id.cmp(&b.id));
@@ -261,7 +281,7 @@ mod tests {
         let p = parsed(&dir);
         // s1: dated calls 400+300 in / 80+60 out, and what they do not cover (1000-700 in, 200-140 out) on the session; s2: the plain columns
         let s = p.events.iter().fold((0, 0, 0, 0, 0), |a, e| (a.0 + e.2, a.1 + e.3, a.2 + e.4, a.3 + e.5, a.4 + e.7));
-        assert_eq!(s, (1000 + 50, 200 + 10, 0, 0, 0));
+        assert_eq!(s, (1000 + 50, 200 + 10, 0, 0, 300), "the 1500 - 1000 - 200 gap is display-only reasoning, not in output");
     }
 
     #[test]
