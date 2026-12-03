@@ -188,6 +188,17 @@ static TOOLS: &[Tool] = &[
         limits: None,
         login_cmd: None,
     },
+    Tool {
+        id: "kilo",
+        name: "Kilo Code",
+        color: ("#B08900", "#FCC419"),
+        beta: true,
+        files: collectors::kilo_files,
+        parse: collectors::parse_kilo,
+        watch: collectors::watch_kilo,
+        limits: None,
+        login_cmd: None,
+    },
 ];
 
 pub fn all() -> &'static [Tool] {

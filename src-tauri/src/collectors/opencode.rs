@@ -173,6 +173,11 @@ fn read_rows(c: &rusqlite::Connection, tables: &HashSet<String>, table: &str, ty
 }
 
 fn parse_db(file: &Path) -> Result<Parsed, String> {
+    parse_db_as(file, "opencode")
+}
+
+/// The message-table reader for a database in OpenCode's schema; dedupe keys are `<app>:<embedded id>` (Kilo CLI uses it as `kilo`).
+pub(super) fn parse_db_as(file: &Path, app: &str) -> Result<Parsed, String> {
     let c = sqlite_copy(file)?;
     let tables = tables(&c)?;
     let fallback = mtime(file);
@@ -190,7 +195,7 @@ fn parse_db(file: &Path) -> Result<Parsed, String> {
         let Ok(v) = serde_json::from_str::<Value>(&data) else { continue };
         let ts_fallback = created.filter(|t| *t > 0).unwrap_or(fallback);
         let Some(m) = from_payload(&v, role_required, ts_fallback) else { continue };
-        let key = format!("opencode:{}", m.id.clone().unwrap_or(row_id));
+        let key = format!("{app}:{}", m.id.clone().unwrap_or(row_id));
         if !seen.insert(key.clone()) {
             continue;
         }

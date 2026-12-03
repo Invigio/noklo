@@ -21,6 +21,8 @@ mod qwen;
 mod codex;
 mod copilot;
 mod cline;
+mod kilo;
+mod kilocode;
 mod roocode;
 mod vscode_task;
 
@@ -34,6 +36,7 @@ pub use droid::{files as droid_files, parse as parse_droid, watch as watch_droid
 pub use gemini::{files as gemini_files, parse as parse_gemini, watch as watch_gemini};
 pub use grok::{files as grok_files, parse as parse_grok, watch as watch_grok};
 pub use kimi::{files as kimi_files, parse as parse_kimi, watch as watch_kimi};
+pub use kilo::{files as kilo_files, parse as parse_kilo, watch as watch_kilo};
 pub use opencode::{files as opencode_files, parse as parse_opencode, watch as watch_opencode};
 pub use pi::{files as pi_files, parse as parse_pi, watch as watch_pi};
 pub use roocode::{files as roo_files, parse as parse_roo, watch as watch_roo};
