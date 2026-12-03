@@ -199,6 +199,17 @@ static TOOLS: &[Tool] = &[
         limits: None,
         login_cmd: None,
     },
+    Tool {
+        id: "goose",
+        name: "Goose",
+        color: ("#2B8A3E", "#69DB7C"),
+        beta: true,
+        files: collectors::goose_files,
+        parse: collectors::parse_goose,
+        watch: collectors::watch_goose,
+        limits: None,
+        login_cmd: None,
+    },
 ];
 
 pub fn all() -> &'static [Tool] {
