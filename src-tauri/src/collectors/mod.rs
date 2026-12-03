@@ -19,11 +19,13 @@ mod opencode;
 mod pi;
 mod qwen;
 mod codex;
+mod copilot;
 
 pub use amp::{files as amp_files, parse as parse_amp, watch as watch_amp};
 pub use antigravity::{antigravity_files, parse_antigravity, AG_DIRS};
 pub use claude::{claude_files, parse_claude};
 pub use codex::{codex_files, parse_codex};
+pub use copilot::{files as copilot_files, parse as parse_copilot, watch as watch_copilot};
 pub use droid::{files as droid_files, parse as parse_droid, watch as watch_droid};
 pub use gemini::{files as gemini_files, parse as parse_gemini, watch as watch_gemini};
 pub use grok::{files as grok_files, parse as parse_grok, watch as watch_grok};

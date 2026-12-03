@@ -1,0 +1,6 @@
+{"type":"session.start","id":"ev0","timestamp":"2026-11-30T09:00:00Z","data":{"sessionId":"sess-run"}}
+{"type":"session.usage_record","id":"ev1","timestamp":"2026-11-30T09:01:00Z","data":{"usage":{"model":"claude-sonnet-4.5","inputTokens":1000,"outputTokens":200,"cacheReadTokens":600,"cacheWriteTokens":100,"reasoningTokens":50,"apiCallId":"api1","accounting":{"sourceSessionId":"sess-run","sequence":1},"copilotUsage":{"totalNanoAiu":5}}}}
+{"type":"session.usage_record","id":"ev2","timestamp":"2026-11-30T09:02:00Z","data":{"usage":{"model":"gpt-5","inputTokens":500,"outputTokens":80,"cacheReadTokens":0,"cacheWriteTokens":0,"accounting":{"sourceSessionId":"sess-run","sequence":2}}}}
+{"type":"session.usage_record","id":"ev1b","timestamp":"2026-11-30T09:01:00Z","data":{"usage":{"model":"claude-sonnet-4.5","inputTokens":1000,"outputTokens":200,"cacheReadTokens":600,"cacheWriteTokens":100,"reasoningTokens":50,"apiCallId":"api1","accounting":{"sourceSessionId":"sess-run","sequence":1}}}}
+{"type":"session.shutdown","id":"ev3","timestamp":"2026-11-30T09:10:00Z","data":{"modelMetrics":{"gpt-5":{"usage":{"inputTokens":500,"outputTokens":80,"cacheReadTokens":0,"cacheWriteTokens":0},"requests":{"count":1}}}}}
+{"type":"session.usage_record","id":"ev4","timestamp":"2026-11-30T09:11:0

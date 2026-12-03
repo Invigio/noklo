@@ -155,6 +155,17 @@ static TOOLS: &[Tool] = &[
         limits: None,
         login_cmd: None,
     },
+    Tool {
+        id: "copilot",
+        name: "GitHub Copilot CLI",
+        color: ("#1971C2", "#74C0FC"),
+        beta: true,
+        files: collectors::copilot_files,
+        parse: collectors::parse_copilot,
+        watch: collectors::watch_copilot,
+        limits: None,
+        login_cmd: None,
+    },
 ];
 
 pub fn all() -> &'static [Tool] {

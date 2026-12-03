@@ -1,0 +1,1 @@
+{"type":"session.usage_record","id":"other-id","timestamp":"2026-11-30T09:01:00Z","data":{"usage":{"model":"claude-sonnet-4.5","inputTokens":1000,"outputTokens":200,"cacheReadTokens":600,"cacheWriteTokens":100,"reasoningTokens":50,"apiCallId":"api1","accounting":{"sourceSessionId":"sess-run","sequence":1}}}}
