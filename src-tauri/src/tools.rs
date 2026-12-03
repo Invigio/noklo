@@ -111,6 +111,17 @@ static TOOLS: &[Tool] = &[
         limits: None,
         login_cmd: None,
     },
+    Tool {
+        id: "kimi",
+        name: "Kimi",
+        color: ("#0B7285", "#3BC9DB"),
+        beta: true,
+        files: collectors::kimi_files,
+        parse: collectors::parse_kimi,
+        watch: collectors::watch_kimi,
+        limits: None,
+        login_cmd: None,
+    },
 ];
 
 pub fn all() -> &'static [Tool] {
