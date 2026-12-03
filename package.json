@@ -1,11 +1,11 @@
 {
-  "name": "token-tracker",
-  "productName": "Token Tracker",
-  "version": "0.1.0",
+  "name": "tallyo",
+  "productName": "Tallyo",
+  "version": "0.2.0",
   "description": "See how many tokens you burn and what they would cost in Antigravity, Claude Code and Codex, with live plan limits. Local, private, cross-platform.",
   "author": {
-    "name": "Token Tracker contributors",
-    "email": "token-tracker@users.noreply.github.com"
+    "name": "Tallyo contributors",
+    "email": "tallyo@users.noreply.github.com"
   },
   "license": "MIT",
   "keywords": [
@@ -25,6 +25,8 @@
     "dev": "tauri dev",
     "build": "tauri build",
     "test": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "test:stress": "node tests/stress/stress.mjs",
+    "test:stress:heavy": "node tests/stress/stress.mjs --heavy",
     "tauri": "tauri"
   },
   "devDependencies": {

@@ -1,4 +1,4 @@
-//! Token Tracker: native shell (Tauri 2). The engine runs in Rust; the UI (renderer/) talks to it through commands.
+//! Tallyo (formerly Token Tracker): native shell (Tauri 2). The engine runs in Rust; the UI (renderer/) talks to it through commands.
 
 mod collectors;
 mod engine;
@@ -7,6 +7,7 @@ mod i18n;
 mod limits;
 mod prices;
 mod protobuf;
+mod updates;
 
 use engine::Engine;
 use serde_json::{json, Value};
@@ -30,6 +31,8 @@ struct Shell {
     engine: Arc<Engine>,
     prefs: Mutex<Value>,
     prefs_file: PathBuf,
+    /// Last answer about a newer version (see updates.rs).
+    update: Mutex<Value>,
 }
 
 impl Shell {
@@ -38,7 +41,7 @@ impl Shell {
     }
     fn lang(&self, app: &AppHandle) -> String {
         let s = self.engine.settings().language;
-        if s == "pl" || s == "en" {
+        if i18n::LANGS.contains(&s.as_str()) {
             return s;
         }
         let _ = app;
@@ -46,22 +49,31 @@ impl Shell {
     }
 }
 
-/// System UI language ("pl" or "en"), read once from the OS API (no child process, so no console window).
+/// System UI language (one we have, else "en"), read once from the OS API (no child process, so no console window).
 fn system_lang() -> &'static str {
     static LANG: std::sync::OnceLock<&'static str> = std::sync::OnceLock::new();
     LANG.get_or_init(|| {
-        let loc = sys_locale::get_locale().unwrap_or_default().to_lowercase();
-        if loc.starts_with("pl") { "pl" } else { "en" }
+        let loc = sys_locale::get_locale().unwrap_or_default().to_lowercase().replace('_', "-");
+        if ["zh-tw", "zh-hk", "zh-mo", "zh-hant"].iter().any(|p| loc.starts_with(p)) {
+            return "zh-TW";
+        }
+        let base = loc.split('-').next().unwrap_or("");
+        i18n::LANGS.iter().find(|l| **l == base).copied().unwrap_or("en")
     })
 }
 
-/// Data folder: TT_DATA_DIR, else "TokenTracker-data" next to the executable (portable), else the OS app-data folder.
+/// Data folder: TT_DATA_DIR, else "Tallyo-data" next to the executable (portable; "TokenTracker-data" from before
+/// the rename still works), else the OS app-data folder (named after the unchanged identifier, so it carries over).
 fn data_dir(app: &AppHandle) -> PathBuf {
     if let Ok(d) = std::env::var("TT_DATA_DIR") {
         return PathBuf::from(d);
     }
     if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from)) {
-        let portable = dir.join("TokenTracker-data");
+        let old = dir.join("TokenTracker-data");
+        if old.is_dir() {
+            return old;
+        }
+        let portable = dir.join("Tallyo-data");
         if portable.is_dir() || dir.join("portable").exists() {
             return portable;
         }
@@ -125,7 +137,7 @@ fn update_tray(app: &AppHandle) {
     let from = day_start_ms();
     let (tok, cost) = e.totals(from, from + 86_400_000);
     let tok_s = if tok >= 1_000_000 { format!("{:.1}M", tok as f64 / 1e6) } else { format!("{}K", tok / 1000) };
-    let mut lines = vec![format!("Token Tracker\n{}: {}, {} {}", i18n::t(&l, "tray.today"), money(e, cost), tok_s, i18n::t(&l, "tokens"))];
+    let mut lines = vec![format!("Tallyo\n{}: {}, {} {}", i18n::t(&l, "tray.today"), money(e, cost), tok_s, i18n::t(&l, "tokens"))];
     // Tightest limit per tool, e.g. "Claude Code: 96% weekly limit"
     let now = prices::now_ms();
     for (tool, l2) in e.limits.get() {
@@ -188,8 +200,7 @@ fn on_limits(app: &AppHandle) {
             continue;
         }
         for w in lim.windows.unwrap_or_default().iter().filter(|w| !w.paused) {
-            let kind = i18n::t(&l, &format!("kind.{}", w.kind));
-            let name = match &w.scope { Some(s) => format!("{s}: {kind}"), None => kind.to_string() };
+            let name = window_name(&l, w);
             let key = format!("{tool}|{}|{}", w.kind, w.scope.clone().unwrap_or_default());
             let prev = prefs["alertSeen"][&key].clone();
             let level = if w.used_pct >= 95.0 { 95 } else if w.used_pct >= 80.0 { 80 } else { 0 };
@@ -200,8 +211,6 @@ fn on_limits(app: &AppHandle) {
                 if level > 0 && (prev["period"].as_str() != Some(&period) || prev_level < level) {
                     let when = w.resets_at.and_then(chrono::DateTime::from_timestamp_millis).map(|d| d.with_timezone(&chrono::Local).format("%a %H:%M").to_string()).unwrap_or_default();
                     notify(app, &format!("{tool_name}: {name} {} {}%", i18n::t(&l, "notify.used"), w.used_pct.round()), &format!("{} {when}.", i18n::t(&l, "notify.renews")));
-                } else if level == 0 && prev_level >= 95 && w.used_pct < 50.0 {
-                    notify(app, &format!("{tool_name}: {name} {}", i18n::t(&l, "notify.renewed")), i18n::t(&l, "notify.renewedBody"));
                 }
             }
             prefs["alertSeen"][&key] = json!({ "level": level, "period": period });
@@ -209,6 +218,40 @@ fn on_limits(app: &AppHandle) {
     }
     drop(prefs);
     shell.save_prefs();
+    check_renewals(app);
+}
+
+fn window_name(l: &str, w: &limits::Window) -> String {
+    let kind = i18n::t(l, &format!("kind.{}", w.kind));
+    match &w.scope {
+        Some(s) => format!("{s}: {kind}"),
+        None => kind.to_string(),
+    }
+}
+
+/// "Limit renewed" notifications (opt-in). Runs after every limits read and every 20 s, so the
+/// notification comes within seconds of the renewal time even before the next read confirms it.
+fn check_renewals(app: &AppHandle) {
+    let shell = app.state::<Shell>();
+    let e = &shell.engine;
+    if !e.settings().renew_alerts {
+        return;
+    }
+    let l = shell.lang(app);
+    let mut prefs = shell.prefs.lock().unwrap();
+    let mut mem: limits::RenewMemory = serde_json::from_value(prefs["renewSeen"].clone()).unwrap_or_default();
+    let before = mem.clone();
+    let found = limits::renewals(&e.limits.get(), &mut mem, prices::now_ms());
+    if mem == before {
+        return;
+    }
+    prefs["renewSeen"] = serde_json::to_value(&mem).unwrap_or(Value::Null);
+    drop(prefs);
+    shell.save_prefs();
+    for (tool, w) in found {
+        let tool_name = TOOL.iter().find(|t| t.0 == tool).map(|t| t.1).unwrap_or("");
+        notify(app, &format!("{tool_name}: {} {}", window_name(&l, &w), i18n::t(&l, "notify.renewed")), i18n::t(&l, "notify.renewedBody"));
+    }
 }
 
 // ---------------------------------------------------------------- windows
@@ -247,7 +290,7 @@ fn set_mini(app: &AppHandle, open: bool) {
         let mut b = tauri::WebviewWindowBuilder::new(app, "mini", WebviewUrl::App("index.html".into()))
             .initialization_script("window.__TT_MINI__ = true;")
             .additional_browser_args(BROWSER_ARGS) // must match the main window (shared WebView2 environment)
-            .title("Token Tracker")
+            .title("Tallyo")
             .inner_size(w, h)
             .resizable(false)
             .decorations(false)
@@ -305,28 +348,63 @@ fn push(app: &AppHandle) {
 }
 
 // ---------------------------------------------------------------- commands (the UI's only way in)
-#[tauri::command]
-fn get_state(shell: State<Shell>) -> Value {
-    shell.engine.state()
+// Commands marked async run on a worker thread. A plain (sync) command runs on the main thread and freezes
+// the whole window (input, painting) until it returns, so anything that touches all rows or the disk is async.
+#[tauri::command(async)]
+fn get_state(shell: State<Shell>, since: Option<u64>) -> Value {
+    let mut v = shell.engine.state_since(since);
+    v["update"] = shell.update.lock().unwrap().clone();
+    v
+}
+/// Asks GitHub now for a newer version.
+#[tauri::command(async)]
+fn check_update(app: AppHandle, shell: State<Shell>) -> Value {
+    let v = updates::check(&app.package_info().version.to_string());
+    *shell.update.lock().unwrap() = v.clone();
+    v
 }
 #[tauri::command]
 fn get_rules(shell: State<Shell>) -> Value {
     shell.engine.prices.rules()
 }
-#[tauri::command]
+#[tauri::command(async)]
 fn set_rules(app: AppHandle, shell: State<Shell>, rules: Value) -> Result<Value, String> {
     shell.engine.prices.set_rules(&rules)?;
     push(&app);
     Ok(shell.engine.price_table().1)
 }
-#[tauri::command]
+/// Saves a settings patch and returns the full settings. Only what the change touches is redone, and the other
+/// windows get the new settings in a small `tt:settings` event instead of reloading the whole state.
+#[tauri::command(async)]
 fn set_settings(app: AppHandle, shell: State<Shell>, patch: Value) -> Value {
+    let before = shell.engine.settings();
     let s = shell.engine.set_settings(&patch);
-    refresh_tray_menu(&app);
-    apply_theme(&app);
-    update_tray(&app);
-    push(&app);
-    serde_json::to_value(s).unwrap_or(Value::Null)
+    if s == before {
+        return serde_json::to_value(s).unwrap_or(Value::Null);
+    }
+    if s.language != before.language {
+        refresh_tray_menu(&app);
+    }
+    if s.theme != before.theme {
+        apply_theme(&app);
+    }
+    let v = serde_json::to_value(&s).unwrap_or(Value::Null);
+    let _ = app.emit("tt:settings", v.clone());
+    if (s.language, s.currency.as_str(), s.daily_budget, s.monthly_budget, s.alerts) != (before.language.clone(), before.currency.as_str(), before.daily_budget, before.monthly_budget, before.alerts) {
+        let a = app.clone();
+        std::thread::spawn(move || update_tray(&a)); // totals over all rows: not on the caller's time
+    }
+    if s.renew_alerts && !before.renew_alerts {
+        // start from what is known now, so turning it on doesn't announce renewals from earlier today
+        let shell = app.state::<Shell>();
+        let mut mem = limits::RenewMemory::default();
+        let _ = limits::renewals(&shell.engine.limits.get(), &mut mem, prices::now_ms());
+        let mut prefs = shell.prefs.lock().unwrap();
+        prefs["renewSeen"] = serde_json::to_value(&mem).unwrap_or(Value::Null);
+        drop(prefs);
+        shell.save_prefs();
+    }
+    v
 }
 #[tauri::command(async)]
 fn refresh_limits(app: AppHandle, shell: State<Shell>) -> Value {
@@ -335,6 +413,17 @@ fn refresh_limits(app: AppHandle, shell: State<Shell>) -> Value {
         update_tray(&app);
     }
     shell.engine.limits.json()
+}
+#[tauri::command(async)]
+fn get_price_history(shell: State<Shell>) -> Value {
+    let (table, _) = shell.engine.price_table();
+    let mut used = serde_json::Map::new();
+    for m in table.keys() {
+        used.insert(m.clone(), serde_json::to_value(shell.engine.prices.segments(m)).unwrap_or(Value::Null));
+    }
+    let mut v = shell.engine.prices.history_json();
+    v["used"] = Value::Object(used);
+    v
 }
 #[tauri::command(async)]
 fn refresh_prices(shell: State<Shell>) -> Value {
@@ -353,6 +442,13 @@ fn export_csv(app: AppHandle, shell: State<Shell>, from: i64, to: i64, name: Str
     let path = d.blocking_save_file()?.into_path().ok()?;
     std::fs::write(&path, shell.engine.export_csv(from, to)).ok()?;
     Some(path.to_string_lossy().into())
+}
+/// Opens a web page in the default browser (only https, e.g. the price source).
+#[tauri::command]
+fn open_url(app: AppHandle, url: String) {
+    if url.starts_with("https://") {
+        let _ = app.opener().open_url(url, None::<&str>);
+    }
 }
 #[tauri::command]
 fn open_data_dir(app: AppHandle, shell: State<Shell>) {
@@ -409,6 +505,25 @@ fn start_workers(app: AppHandle) {
             push(&a);
         });
     }
+    // A newer version on GitHub: shortly after start, then every 6 hours (only when allowed in Settings).
+    {
+        let (e, a) = (engine.clone(), app.clone());
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_secs(20));
+            loop {
+                if e.settings().update_check {
+                    let v = updates::check(&a.package_info().version.to_string());
+                    let shell = a.state::<Shell>();
+                    let changed = *shell.update.lock().unwrap() != v;
+                    *shell.update.lock().unwrap() = v;
+                    if changed {
+                        push(&a);
+                    }
+                }
+                std::thread::sleep(Duration::from_secs(6 * 3600));
+            }
+        });
+    }
     // Real time: watch the tools' log folders and rescan ~1 s after they change.
     let dirty = Arc::new(std::sync::atomic::AtomicBool::new(true));
     let watcher = watch_logs(dirty.clone());
@@ -433,6 +548,7 @@ fn start_workers(app: AppHandle) {
                 push(&app);
                 update_tray(&app);
             }
+            check_renewals(&app);
             if tick % 3 == 0 {
                 // limits every ~60 s (each source also throttles itself)
                 let (e, a) = (engine.clone(), app.clone());
@@ -482,7 +598,7 @@ fn watch_logs(dirty: Arc<std::sync::atomic::AtomicBool>) -> Option<notify::Recom
 
 /// `--dump-state <file>`: scan, fetch prices, write the UI state as JSON and exit (used to compare engines).
 fn dump_state(path: &str) {
-    let dir = std::env::var("TT_DATA_DIR").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir().join("token-tracker-dump"));
+    let dir = std::env::var("TT_DATA_DIR").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir().join("tallyo-dump"));
     let e = Engine::new(dir, DEFAULT_RULES, None);
     e.prices.refresh(false);
     e.fx.refresh(false);
@@ -499,19 +615,24 @@ pub fn run() {
         return;
     }
     let start_hidden = args.iter().any(|a| a == "--hidden");
-    tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+    let mut builder = tauri::Builder::default();
+    // A run with its own data folder (TT_DATA_DIR: stress tests, a second profile) is its own instance and
+    // doesn't hand over to the one already open. Give it its own WEBVIEW2_USER_DATA_FOLDER too.
+    if std::env::var_os("TT_DATA_DIR").is_none() {
+        builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if app.get_webview_window("mini").is_some() {
                 set_mini(app, false);
             } else {
                 show_main(app);
             }
-        }))
+        }));
+    }
+    builder
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, export_csv, open_data_dir, get_autostart, set_autostart, mini, app_info, win_action])
+        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, check_update, export_csv, open_data_dir, get_autostart, set_autostart, mini, app_info, win_action])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() != "main" {
@@ -531,13 +652,13 @@ pub fn run() {
             let engine = Arc::new(Engine::new(dir.clone(), DEFAULT_RULES, None));
             let prefs_file = dir.join("window.json");
             let prefs = std::fs::read_to_string(&prefs_file).ok().and_then(|s| serde_json::from_str(&s).ok()).filter(Value::is_object).unwrap_or_else(|| json!({}));
-            app.manage(Shell { engine, prefs: Mutex::new(prefs), prefs_file });
+            app.manage(Shell { engine, prefs: Mutex::new(prefs), prefs_file, update: Mutex::new(Value::Null) });
 
             let shell = app.state::<Shell>();
             let menu = build_menu(&handle, &shell)?;
             TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().cloned().expect("icon"))
-                .tooltip("Token Tracker")
+                .tooltip("Tallyo")
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, ev| match ev.id.as_ref() {
@@ -573,7 +694,7 @@ pub fn run() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building Token Tracker")
+        .expect("error while building Tallyo")
         .run(|_app, event| {
             // Closing the last window must not quit: the app lives in the tray. app.exit(n) still quits.
             if let tauri::RunEvent::ExitRequested { api, code: None, .. } = event {

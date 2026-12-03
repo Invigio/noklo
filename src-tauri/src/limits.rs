@@ -330,6 +330,51 @@ fn win_key(w: &Window) -> String {
     format!("{}|{}", w.kind, w.scope.clone().unwrap_or_default())
 }
 
+/// What the renewal check remembers between runs, per "tool|kind|scope".
+#[derive(Debug, Clone, Serialize, Deserialize, Default, PartialEq)]
+pub struct RenewMemory {
+    /// Last read of the window: (resetsAt, usedPct).
+    #[serde(default)]
+    pub last: HashMap<String, (i64, f64)>,
+    /// The renewal (resetsAt) already announced.
+    #[serde(default)]
+    pub announced: HashMap<String, i64>,
+}
+
+/// Windows that renewed since the last check: their renewal time has passed and they had been used (>= 1 %).
+/// Looks at both the window as read now and as remembered from before, so a renewal is caught even when the
+/// next read (already showing the fresh period) comes in before this check runs. Renewals older than 6 h
+/// (app closed, computer asleep) are not announced.
+pub fn renewals(limits: &HashMap<String, ToolLimits>, mem: &mut RenewMemory, now: i64) -> Vec<(String, Window)> {
+    const STALE: i64 = 6 * 3_600_000;
+    let mut out = Vec::new();
+    let mut tools: Vec<_> = limits.iter().collect();
+    tools.sort_by(|a, b| a.0.cmp(b.0));
+    for (tool, l) in tools {
+        for w in l.windows.iter().flatten().filter(|w| !w.paused) {
+            let key = format!("{tool}|{}", win_key(w));
+            let mut seen = vec![];
+            if let Some(&(r, used)) = mem.last.get(&key) {
+                seen.push((r, used));
+            }
+            if let Some(r) = w.resets_at {
+                seen.push((r, w.used_pct));
+            }
+            for (r, used) in seen {
+                if r <= now && now - r <= STALE && used >= 1.0 && mem.announced.get(&key) != Some(&r) {
+                    mem.announced.insert(key.clone(), r);
+                    out.push((tool.clone(), w.clone()));
+                    break;
+                }
+            }
+            if let Some(r) = w.resets_at {
+                mem.last.insert(key, (r, w.used_pct));
+            }
+        }
+    }
+    out
+}
+
 /// Samples (ts, usedPct, resetsAt) per window, kept for the current reset period only (max 400 points).
 pub fn add_samples(history: Option<&HashMap<String, Vec<Sample>>>, windows: &[Window], now: i64) -> HashMap<String, Vec<Sample>> {
     let mut out = HashMap::new();
@@ -553,6 +598,52 @@ mod tests {
         ];
         pause_for_5h(&mut ws, now);
         assert_eq!(ws[1].runs_out_at, Some(now + 13 * H));
+    }
+
+    fn lim(windows: Vec<Window>) -> HashMap<String, ToolLimits> {
+        HashMap::from([("claude".to_string(), ToolLimits { status: "ok".into(), windows: Some(windows), ..Default::default() })])
+    }
+
+    #[test]
+    fn renewal_announced_once_when_time_passes() {
+        let now = now_ms();
+        let w = Window { kind: "5h".into(), used_pct: 70.0, resets_at: Some(now + H), ..Default::default() };
+        let mut mem = RenewMemory::default();
+        assert!(renewals(&lim(vec![w.clone()]), &mut mem, now).is_empty(), "not yet");
+        // an hour later, before the next read: the stored window's renewal time has passed
+        let got = renewals(&lim(vec![w.clone()]), &mut mem, now + H + 1000);
+        assert_eq!(got.len(), 1);
+        assert_eq!(got[0].0, "claude");
+        assert!(renewals(&lim(vec![w.clone()]), &mut mem, now + H + 20_000).is_empty(), "announced only once");
+        // the next read shows the fresh period: nothing new
+        let fresh = Window { used_pct: 0.0, resets_at: Some(now + 6 * H), ..w };
+        assert!(renewals(&lim(vec![fresh]), &mut mem, now + H + 60_000).is_empty());
+    }
+
+    #[test]
+    fn renewal_caught_when_fresh_read_comes_first() {
+        let now = now_ms();
+        let w = Window { kind: "weekly".into(), used_pct: 40.0, resets_at: Some(now + H), ..Default::default() };
+        let mut mem = RenewMemory::default();
+        renewals(&lim(vec![w.clone()]), &mut mem, now);
+        // the API already reports the new week when we look again
+        let fresh = Window { used_pct: 0.0, resets_at: Some(now + 169 * H), ..w };
+        assert_eq!(renewals(&lim(vec![fresh.clone()]), &mut mem, now + H + 5000).len(), 1);
+        assert!(renewals(&lim(vec![fresh]), &mut mem, now + H + 25_000).is_empty());
+    }
+
+    #[test]
+    fn renewal_skips_unused_paused_and_stale() {
+        let now = now_ms();
+        let unused = Window { kind: "5h".into(), used_pct: 0.0, resets_at: Some(now - 1000), ..Default::default() };
+        let paused = Window { kind: "weekly".into(), used_pct: 50.0, resets_at: Some(now - 1000), paused: true, ..Default::default() };
+        let stale = Window { kind: "daily".into(), used_pct: 50.0, resets_at: Some(now - 7 * H), ..Default::default() };
+        let no_time = Window { kind: "monthly".into(), used_pct: 50.0, resets_at: None, ..Default::default() };
+        let mut mem = RenewMemory::default();
+        assert!(renewals(&lim(vec![unused, paused, stale, no_time]), &mut mem, now).is_empty());
+        // round-trips through JSON (kept in window.json between runs)
+        let back: RenewMemory = serde_json::from_value(serde_json::to_value(&mem).unwrap()).unwrap();
+        assert_eq!(back, mem);
     }
 
     static mut NEXT: u8 = 0;

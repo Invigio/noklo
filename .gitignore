@@ -8,3 +8,7 @@ Token Tracker.exe
 .DS_Store
 .claude/
 graphify-out/
+/*.exe
+Tallyo-data/
+src-tauri/alt/
+src-tauri/src-tauri/

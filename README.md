@@ -1,68 +1,77 @@
 <p align="center"><img src="docs/icon.png" width="96" alt=""></p>
 
-<h1 align="center">Token Tracker</h1>
+<h1 align="center">Tallyo</h1>
 
 <p align="center">
   <b>How many tokens you burn in Antigravity, Claude Code and Codex, what that would cost at API prices, and how much of each plan limit is left.</b>
 </p>
 
 <p align="center">
-  <a href="https://github.com/Invigio/token-tracker/releases/latest"><img alt="Latest release" src="https://img.shields.io/github/v/release/Invigio/token-tracker?include_prereleases&label=download&color=2bb38a"></a>
+  <a href="https://github.com/Invigio/tallyo/releases"><img alt="Latest release" src="https://img.shields.io/github/v/release/Invigio/tallyo?include_prereleases&label=download&color=2bb38a"></a>
   <img alt="Windows | macOS | Linux" src="https://img.shields.io/badge/Windows%20%7C%20macOS%20%7C%20Linux-x64%20%2B%20ARM64-5b8def">
   <img alt="Rust + Tauri 2" src="https://img.shields.io/badge/Rust-Tauri%202-e8a33d">
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-lightgrey"></a>
 </p>
 
-<p align="center">Local and private · about 5 MB · English and Polish · <b>beta (0.1)</b></p>
+<p align="center">Local and private · about 5 MB · 20 languages · 24 currencies · <b>beta (0.2)</b></p>
 
-<p align="center"><img src="docs/overview.png" alt="Overview: today's tokens and cost, plan limits for each tool, hourly chart" width="900"></p>
+<p align="center"><img src="docs/overview.png" alt="Overview: today's tokens and cost, plan limits for each tool, chart" width="900"></p>
+
+> **Tallyo was called Token Tracker** until 0.2. Your settings and history carry over when you update.
 
 ## Why
 
-These tools bill you as a flat subscription, so it's hard to see what you actually use. Token Tracker reads the logs they already keep on your disk and answers three questions:
+These tools bill you as a flat subscription, so it's hard to see what you actually use. Tallyo reads the logs they already keep on your disk and answers three questions:
 
-1. **How much did I use?** Tokens and calls per tool, model and project, for today, yesterday, this week, month, year or all time.
-2. **What would it have cost?** Every request priced at public API rates (refreshed daily), in USD, EUR, PLN or GBP.
-3. **How much plan is left?** 5-hour and weekly limits with a countdown to renewal, and a warning when your pace would run a limit out before it renews.
+1. **How much did I use?** Tokens and calls per tool, model and project, for today, yesterday, this week, month, year, all time or any range you pick.
+2. **What would it have cost?** Every request priced at the public API rate of the day it happened, in the currency you choose.
+3. **How much plan is left?** 5-hour, weekly and other limits with a countdown to renewal, and a warning when your pace would run a limit out before it renews ("4 h before it renews").
 
 ## Download
 
-Get the latest build from **[Releases](https://github.com/Invigio/token-tracker/releases/latest)**. Each system has an installer and a portable build that needs no installation.
+Get the latest build from **[Releases](https://github.com/Invigio/tallyo/releases)**. Each system has an installer and a portable build that needs no installation.
 
 | System | Installer | Portable |
 |---|---|---|
-| **Windows** 10 / 11 | `…_x64-setup.exe` or `.msi` (ARM64: `…_arm64-setup.exe`) | `…-windows-x64-portable.zip`: unzip, run `Token Tracker.exe`. Data stays in `TokenTracker-data` next to it. |
-| **macOS** 11+ | `…_aarch64.dmg` (Apple Silicon) or `…_x64.dmg` (Intel) | `…-macos-arm64-portable.zip` / `x64`: the `.app` |
-| **Linux** | `.deb` (Debian, Ubuntu) or `.rpm` (Fedora, openSUSE) | `…-linux-x64-portable.AppImage`: `chmod +x`, then run |
+| **Windows** 10 / 11 | `Tallyo_…_x64-setup.exe` or `.msi` (ARM64: `…_arm64-setup.exe`) | `Tallyo-…-windows-x64-portable.zip`: unzip, run `Tallyo.exe`. Data stays in `Tallyo-data` next to it. |
+| **macOS** 11+ | `Tallyo_…_aarch64.dmg` (Apple Silicon) or `…_x64.dmg` (Intel) | `Tallyo-…-macos-arm64-portable.zip` / `x64`: the `.app` |
+| **Linux** | `.deb` (Debian, Ubuntu) or `.rpm` (Fedora, openSUSE) | `Tallyo-…-linux-x64-portable.AppImage`: `chmod +x`, then run |
 
 **What you need on the computer:** nothing extra on Windows 10/11 and macOS. The app uses the system's web engine: WebView2 (built into Windows 11 and updated Windows 10) or WebKit (built into macOS). On Linux, WebKitGTK 4.1, which desktop distributions already have.
 
 The builds are not code-signed yet, so the first launch shows a warning:
 
 - **Windows SmartScreen:** *More info → Run anyway*.
-- **macOS:** right-click the app → *Open*, or run `xattr -dr com.apple.quarantine "Token Tracker.app"`.
+- **macOS:** right-click the app → *Open*, or run `xattr -dr com.apple.quarantine "Tallyo.app"`.
+
+Tallyo checks GitHub every few hours for a newer version and tells you in the side menu (you can turn that off).
 
 ## Features
 
 | | |
 |---|---|
-| **Plan limits, live** | Antigravity 5-hour and weekly quota per model group, Claude Code 5-hour, weekly and per-model limits, Codex limits and reset credits. Shortest window first, everywhere. |
-| **Pace warning** | "At this pace it runs out tomorrow 17:21, before it renews." Weekly limits are averaged over the whole period and account for the time the 5-hour limit locks you out. |
-| **Real prices, daily** | From the [LiteLLM](https://github.com/BerriAI/litellm) and [OpenRouter](https://openrouter.ai) price lists, including cache reads and writes. Override any price. Old usage keeps the price of its day. |
-| **Projects** | Every request is tied to the folder it ran in. Each project gets its own dashboard. |
+| **Plan limits, live** | Antigravity 5-hour and weekly quota per model group, Claude Code 5-hour, weekly and per-model limits, Codex limits and reset credits. Pin the ones you want on Overview. |
+| **Pace warning** | "At this pace it runs out tomorrow 20:05, 4 h before it renews." Weekly limits are averaged over the whole period. |
+| **Renewal notification** | Optional: a system notification as soon as a limit you have used starts over. |
+| **Any period, any range** | Today to all time, or your own range picked in a calendar. Bars per hour, day, week, month or year. |
+| **Compare** | The period before drawn as outlines behind the bars: "Now 632 M · before 343 M +84 %". |
+| **Prices of the day** | Daily from the [LiteLLM](https://github.com/BerriAI/litellm) and [OpenRouter](https://openrouter.ai) price lists, including cache reads and writes. Old usage uses the list price of its day ([llm-prices.com](https://www.llm-prices.com)), even from before you installed the app. A price history shows when each model changed price. Override any price. |
+| **Projects and folders** | Every request is tied to the folder it ran in, and each project gets its own dashboard. Drag one project onto another to merge them into a folder; similar names are suggested as folders. |
 | **Sessions** | Active and recent sessions, with how full each context window is. |
-| **Budgets and forecast** | Daily and monthly budgets with notifications, month-end forecast, cache savings, spend in the last hour. |
+| **Budgets and forecast** | Daily and monthly budgets with notifications, period forecast, cache savings, spend in the last hour. |
+| **20 languages** | English, 简体中文, 繁體中文, Español, हिन्दी, Português, Русский, 日本語, Deutsch, Français, 한국어, Italiano, Türkçe, Bahasa Indonesia, Tiếng Việt, Polski, Українська, Nederlands, ไทย, Svenska. Follows your system language, else English. |
+| **24 currencies** | USD, EUR, GBP, PLN, CHF, JPY, CNY, KRW, BRL, CAD, AUD, INR, MXN, SEK, NOK, DKK, CZK, HUF, UAH, TRY, HKD, SGD, NZD, ZAR. Star your favourites in the list at the top. |
 | **Mini window** | Small, always on top: cost or tokens, for today, the week or the month, plus your tightest limits. |
-| **Your layout** | Drag to reorder tools and the side menu, pin the limits you want on Overview, light and dark themes. |
+| **Your layout** | Drag to reorder tools and the side menu, light and dark themes. |
 | **Export** | CSV of any period (hour × tool × model × project). |
 
 <table>
   <tr>
     <td><img src="docs/limits.png" alt="Limits view"></td>
-    <td><img src="docs/projects.png" alt="Projects view"></td>
+    <td><img src="docs/projects.png" alt="Projects view with folders"></td>
   </tr>
   <tr>
-    <td><img src="docs/settings.png" alt="Settings: drag to reorder"></td>
+    <td><img src="docs/settings.png" alt="Settings"></td>
     <td align="center"><img src="docs/mini.png" alt="Mini window" width="300"></td>
   </tr>
 </table>
@@ -77,23 +86,35 @@ Everything is read from files the tools already write on your computer. Nothing 
 | **Codex** | `~/.codex/sessions/**/*.jsonl(.zst)` | ChatGPT's usage endpoint, with your Codex login |
 | **Antigravity** (app, IDE, CLI) | `~/.gemini/antigravity*/conversations/*.db` | Antigravity's local language server, while Antigravity is open |
 
-The only other requests: price lists once a day, and exchange rates per 1 USD ([open.er-api.com](https://www.exchangerate-api.com), fallback: ECB via [Frankfurter](https://frankfurter.dev)) every 12 hours. Each login token goes **only** to its own provider and is never stored, logged or shown.
+The only other requests:
+
+- price lists and the price history once a day;
+- exchange rates per 1 USD every 12 hours ([open.er-api.com](https://www.exchangerate-api.com), fallback: ECB via [Frankfurter](https://frankfurter.dev));
+- the GitHub releases list every few hours, if the update check is on.
+
+Each login token goes **only** to its own provider and is never stored, logged or shown.
 
 "Cost" means what the same requests would cost on the pay-as-you-go API. It is not your subscription bill.
 
 ## FAQ
 
 **Claude limits say my sign-in expired.**
-Claude Code refreshes its login when you use it. Run `claude` once and the limits come back within 3 minutes. Token Tracker never refreshes the token itself, so it can't break your login.
+Claude Code refreshes its login when you use it. Run `claude` once and the limits come back within 3 minutes. Tallyo never refreshes the token itself, so it can't break your login.
 
 **Antigravity limits show an old state.**
-Antigravity serves its quota only while the app is open. When it's closed, Token Tracker shows the last known numbers, and marks a limit as renewed once its renewal time has passed.
+Antigravity serves its quota only while the app is open. When it's closed, Tallyo shows the last known numbers, and marks a limit as renewed once its renewal time has passed.
 
 **What does the green dot mean?**
 The app is watching the tools live. The text next to it says when your usage data last changed. Usage updates about a second after a tool writes its log, limits every 1–3 minutes.
 
 **A model shows "est." next to its cost.**
 No price list knows that model yet. Set its price under **Prices**; your value survives the daily update.
+
+**Why did old costs change after updating to 0.2?**
+Usage from before a price change is now priced at the list price of that day, not today's.
+
+**My language is missing.**
+Translations live in `renderer/i18n*.js`, one block per language. Missing keys fall back to English, so a partial translation already works. Pull requests welcome.
 
 ## Build from source
 
@@ -103,28 +124,34 @@ Rust engine, [Tauri 2](https://tauri.app) shell, plain HTML/CSS/JS UI. You need 
 npm install
 npm run dev      # run the app
 npm test         # Rust tests
+npm run test:stress        # Windows: drives the built app with real input as fast as it takes it (needs a release build)
+npm run test:stress:heavy  # the same with ~50,000 synthetic usage rows
 npm run build    # installers for this machine -> src-tauri/target/release/bundle
 ```
 
-Pushing a `v*` tag builds Windows, macOS and Linux (x64 and ARM64, installers and portable) on GitHub Actions.
+Pushing a `v*` tag builds Windows, macOS and Linux (x64 and ARM64, installers and portable) on GitHub Actions as a draft release.
 
 ```
-src-tauri/src/   Rust: collectors (one per tool), prices, exchange rates, limits, engine, tray, windows
-renderer/        UI; bridge.js is the only door to the Rust side
+src-tauri/src/   Rust: collectors (one per tool), prices and price history, exchange rates, limits, update check, engine, tray, windows
+renderer/        UI; bridge.js is the only door to the Rust side; i18n*.js are the translations
+tests/stress/    the input stress test and its synthetic data generator
 ```
 
 ## License
 
-MIT. The Archivo font is © The Archivo Project Authors, SIL Open Font License (`renderer/fonts/OFL.txt`).
+MIT. The Archivo font is © The Archivo Project Authors, SIL Open Font License (`renderer/fonts/OFL.txt`). Historical prices: [llm-prices.com](https://www.llm-prices.com) by Simon Willison (Apache-2.0).
 
 ---
 
 ### 🇵🇱 Po polsku
 
-**Token Tracker** pokazuje, ile tokenów zużywasz w Antigravity, Claude Code i Codex, ile kosztowałoby to w cenach API i ile zostało z limitów planów, z odliczaniem do odnowienia.
+**Tallyo** (wcześniej Token Tracker) pokazuje, ile tokenów zużywasz w Antigravity, Claude Code i Codex, ile kosztowałoby to w cenach API i ile zostało z limitów planów, z odliczaniem do odnowienia.
 
-- Pobierz z **[Releases](https://github.com/Invigio/token-tracker/releases/latest)**: instalator albo wersja portable (bez instalacji) na Windows, macOS i Linux.
+- Pobierz z **[Releases](https://github.com/Invigio/tallyo/releases)**: instalator albo wersja portable (bez instalacji) na Windows, macOS i Linux.
 - Na Windows 10/11 i macOS nic nie trzeba doinstalowywać.
-- Dane per narzędzie, model i projekt; okresy od dziś do całości; waluty USD, EUR, PLN, GBP (kursy od 1 USD).
-- Ostrzega, jeśli w obecnym tempie limit skończy się przed odnowieniem.
+- Dane per narzędzie, model i projekt. Okresy od dziś do całości albo własny zakres z kalendarza. Porównanie z poprzednim okresem.
+- Projekty można łączyć w foldery: przeciągnij jeden na drugi.
+- Stare zużycie liczone po cenie z tamtego dnia (historia cen).
+- 20 języków, 24 waluty z ulubionymi.
+- Ostrzega, jeśli w obecnym tempie limit skończy się przed odnowieniem, i ile wcześniej. Na życzenie powiadamia, gdy limit się odnowi.
 - Wszystko czyta z plików na Twoim komputerze. Język zmienisz w **Ustawieniach**.

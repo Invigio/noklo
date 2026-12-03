@@ -24,12 +24,36 @@ function t(key, vars) {
   if (vars) for (const [k, v] of Object.entries(vars)) s = s.split('{' + k + '}').join(v);
   return s;
 }
-const locale = () => lang === 'pl' ? 'pl-PL' : 'en-US';
+// Languages of the UI: id, own name, locale for numbers and dates. The system language picks one of these;
+// anything else gets English.
+const LANGS = [['en', 'English', 'en-US'], ['zh', '中文（简体）', 'zh-CN'], ['zh-TW', '中文（繁體）', 'zh-TW'], ['es', 'Español', 'es-ES'], ['hi', 'हिन्दी', 'hi-IN'],
+  ['pt', 'Português', 'pt-BR'], ['ru', 'Русский', 'ru-RU'], ['ja', '日本語', 'ja-JP'], ['de', 'Deutsch', 'de-DE'], ['fr', 'Français', 'fr-FR'],
+  ['ko', '한국어', 'ko-KR'], ['it', 'Italiano', 'it-IT'], ['tr', 'Türkçe', 'tr-TR'], ['id', 'Bahasa Indonesia', 'id-ID'], ['vi', 'Tiếng Việt', 'vi-VN'],
+  ['pl', 'Polski', 'pl-PL'], ['uk', 'Українська', 'uk-UA'], ['nl', 'Nederlands', 'nl-NL'], ['th', 'ไทย', 'th-TH'], ['sv', 'Svenska', 'sv-SE']];
+const locale = () => (LANGS.find(l => l[0] === lang) || LANGS[0])[2];
+function systemLang() {
+  for (const l of navigator.languages?.length ? navigator.languages : [navigator.language || 'en']) {
+    const tag = String(l).toLowerCase();
+    if (/^zh-(tw|hk|mo|hant)/.test(tag) && I18N['zh-TW']) return 'zh-TW'; // traditional characters
+    const base = tag.split('-')[0];
+    if (LANGS.some(x => x[0] === base) && I18N[base]) return base;
+  }
+  return 'en';
+}
+// Plural forms by the language's own rules (Intl.PluralRules): the word lists hold [one, few, many] (Polish, Russian,
+// Ukrainian), [one, other] (most) or a single form (Chinese, Japanese, Korean, Thai, Vietnamese, Indonesian).
+const pluralRules = new Map();
 const plural = (n, forms) => {
-  if (lang === 'en') return n === 1 ? forms[0] : forms[1];
-  return n === 1 ? forms[0] : (n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 10 || n % 100 >= 20)) ? forms[1] : forms[2];
+  if (forms.length === 1) return forms[0];
+  let r = pluralRules.get(lang); if (!r) pluralRules.set(lang, r = new Intl.PluralRules(locale()));
+  const c = r.select(n);
+  if (forms.length === 2) return c === 'one' ? forms[0] : forms[1];
+  return c === 'one' ? forms[0] : c === 'few' ? forms[1] : forms[2];
 };
-const nf = (d) => new Intl.NumberFormat(locale(), { minimumFractionDigits: d, maximumFractionDigits: d });
+// Building an Intl formatter costs ~0.1 ms; a render formats hundreds of numbers, so formatters are cached.
+const fmtCache = new Map();
+const cachedFmt = (key, make) => { let f = fmtCache.get(key); if (!f) fmtCache.set(key, f = make()); return f; };
+const nf = d => cachedFmt(`n|${locale()}|${d}`, () => new Intl.NumberFormat(locale(), { minimumFractionDigits: d, maximumFractionDigits: d }));
 function tokParts(n) {
   const u = T.units;
   if (n >= 1e9) return [nf(2).format(n / 1e9), u[2]];
@@ -46,8 +70,19 @@ const currency = () => {
   const c = state.data?.settings?.currency || 'USD';
   return c !== 'USD' && !state.data?.fx?.perUsd?.[c] ? 'USD' : c;
 };
+// Currencies you can pick (any the exchange-rate source has), with the symbol for the switch at the top.
+const CURRENCIES = ['USD', 'EUR', 'GBP', 'PLN', 'CHF', 'JPY', 'CNY', 'KRW', 'BRL', 'CAD', 'AUD', 'INR', 'MXN', 'SEK', 'NOK', 'DKK', 'CZK', 'HUF', 'UAH', 'TRY', 'HKD', 'SGD', 'NZD', 'ZAR'];
+const SYMBOLS = { USD: '$', EUR: '€', GBP: '£', PLN: 'zł', CHF: 'CHF', JPY: '¥', CNY: '元', KRW: '₩', BRL: 'R$', CAD: 'C$', AUD: 'A$', INR: '₹', MXN: 'MX$', SEK: 'SEK', NOK: 'NOK', DKK: 'DKK', CZK: 'Kč', HUF: 'Ft', UAH: '₴', TRY: '₺', HKD: 'HK$', SGD: 'S$', NZD: 'NZ$', ZAR: 'R' };
+const curSymbol = c => SYMBOLS[c] || c;
+const MAX_FAVS = 8;
+// The ones in the switch at the top (Settings → Money), in your order; only those with a rate.
+function favCurrencies() {
+  const per = state.data?.fx?.perUsd || {}, list = state.data?.settings?.currencies;
+  const fav = (Array.isArray(list) && list.length ? list : ['USD', 'EUR', 'PLN', 'GBP']).filter(c => c === 'USD' || per[c] || !state.data?.fx);
+  return fav.length ? fav : ['USD'];
+}
 const toCur = usd => currency() === 'USD' ? usd : usd * state.data.fx.perUsd[currency()];
-const moneyFmt = (v, d) => new Intl.NumberFormat(locale(), { style: 'currency', currency: currency(), minimumFractionDigits: d, maximumFractionDigits: d });
+const moneyFmt = (v, d) => cachedFmt(`m|${locale()}|${currency()}|${d}`, () => new Intl.NumberFormat(locale(), { style: 'currency', currency: currency(), minimumFractionDigits: d, maximumFractionDigits: d }));
 const fmtMoney = usd => { const v = toCur(usd); return moneyFmt(v, Math.abs(v) >= 1000 ? 0 : 2).format(v); };
 
 // ---------------------------------------------------------------- tools: order + visibility
@@ -64,6 +99,28 @@ const appList = () => appIds().map(id => [id, APPS[id]]);
 
 // ---------------------------------------------------------------- dates (local time)
 const sod = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+// Your own range: two calendar days, both included ("2026-11-24" .. "2026-12-05").
+const ymd = ts => { const d = new Date(ts); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const dayStart = (s, plus = 0) => { const [y, m, d] = String(s).split('-').map(Number); return +new Date(y, m - 1, d + plus); };
+const validYmd = s => /^\d{4}-\d{2}-\d{2}$/.test(s || '') && isFinite(dayStart(s));
+state.custom = (() => {
+  try { const c = JSON.parse(localStorage.customRange); if (validYmd(c.from) && validYmd(c.to)) return c; } catch { }
+  const t0 = +sod(new Date()); return { from: ymd(t0 - 13 * DAY), to: ymd(t0) };
+})();
+function setCustom(from, to) {
+  if (!validYmd(from) || !validYmd(to)) return false;
+  if (from > to) [from, to] = [to, from];
+  state.custom = { from, to }; localStorage.customRange = JSON.stringify(state.custom);
+  return true;
+}
+// "24 Nov – 5 Dec" (the year only when it isn't this year or the two differ)
+function customText() {
+  const a = new Date(dayStart(state.custom.from)), b = new Date(dayStart(state.custom.to)), y = new Date().getFullYear();
+  const withYear = a.getFullYear() !== b.getFullYear() || b.getFullYear() !== y;
+  const f = d => d.toLocaleDateString(locale(), withYear ? { day: 'numeric', month: 'short', year: 'numeric' } : { day: 'numeric', month: 'short' });
+  return state.custom.from === state.custom.to ? f(a) : `${f(a)} – ${f(b)}`;
+}
+const periodLabel = k => k === 'custom' ? customText() : t('period.' + k);
 function range(period, minTs) {
   const now = new Date(), t0 = sod(now);
   switch (period) {
@@ -72,23 +129,65 @@ function range(period, minTs) {
     case 'week': { const s = new Date(t0); s.setDate(s.getDate() - (now.getDay() + 6) % 7); const e = new Date(s); e.setDate(e.getDate() + 7); return { from: +s, to: +e, unit: 'day' }; }
     case 'month': return { from: +new Date(now.getFullYear(), now.getMonth(), 1), to: +new Date(now.getFullYear(), now.getMonth() + 1, 1), unit: 'day' };
     case 'year': return { from: +new Date(now.getFullYear(), 0, 1), to: +new Date(now.getFullYear() + 1, 0, 1), unit: 'month' };
+    case 'custom': { const from = dayStart(state.custom.from), to = dayStart(state.custom.to, 1), days = (to - from) / DAY; return { from, to, unit: days <= 2 ? 'hour' : days <= 62 ? 'day' : days <= 400 ? 'week' : 'month' }; }
     default: { const s = sod(new Date(isFinite(minTs) && minTs ? minTs : +t0)), to = +t0 + DAY; return { from: +s, to, unit: (to - s) / DAY <= 62 ? 'day' : 'month' }; }
   }
 }
-const bstart = (ts, u) => { const d = new Date(ts); return u === 'hour' ? +new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours()) : u === 'day' ? +sod(d) : +new Date(d.getFullYear(), d.getMonth(), 1); };
-const bnext = (ts, u) => { const d = new Date(ts); return u === 'hour' ? +new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours() + 1) : u === 'day' ? +new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1) : +new Date(d.getFullYear(), d.getMonth() + 1, 1); };
-function blabel(ts, u, long) {
+const bnext = (ts, u) => {
   const d = new Date(ts);
+  if (u === 'hour') return +new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours() + 1);
+  if (u === 'day') return +new Date(d.getFullYear(), d.getMonth(), d.getDate() + 1);
+  if (u === 'week') return +new Date(d.getFullYear(), d.getMonth(), d.getDate() + 7);
+  if (u === 'year') return +new Date(d.getFullYear() + 1, 0, 1);
+  return +new Date(d.getFullYear(), d.getMonth() + 1, 1);
+};
+// Start of the hour / day / week (Monday) / month / year a moment falls in.
+function alignTo(ts, u) {
+  const d = new Date(ts);
+  if (u === 'hour') return +new Date(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours());
+  if (u === 'day') return +sod(d);
+  if (u === 'week') return +new Date(d.getFullYear(), d.getMonth(), d.getDate() - (d.getDay() + 6) % 7);
+  if (u === 'year') return +new Date(d.getFullYear(), 0, 1);
+  return +new Date(d.getFullYear(), d.getMonth(), 1);
+}
+function blabel(ts, u, long) {
+  const d = new Date(ts), dm = x => x.toLocaleDateString(locale(), { day: 'numeric', month: 'short' });
   if (u === 'hour') return long ? `${d.getHours()}:00–${d.getHours() + 1}:00` : String(d.getHours());
   if (u === 'day') return long ? d.toLocaleDateString(locale(), { weekday: 'long', day: 'numeric', month: 'short' }) : String(d.getDate());
+  if (u === 'week') return long ? `${dm(d)} – ${dm(new Date(bnext(ts, 'week') - DAY))}` : dm(d);
+  if (u === 'year') return String(d.getFullYear());
   return d.toLocaleDateString(locale(), long ? { month: 'long', year: 'numeric' } : { month: 'short' });
 }
+// ---- chart grouping: any of these that gives 2 to 400 bars for the period
+const UNITS = ['hour', 'day', 'week', 'month', 'year'];
+function unitsFor(rg) {
+  return memo(`u|${rg.from}|${rg.to}`, () => UNITS.filter(u => { let n = 0; for (let x = alignTo(rg.from, u); x < rg.to && n <= 400; x = bnext(x, u)) n++; return n >= 2 && n <= 400; }));
+}
+state.chartUnit = localStorage.chartUnit || '';
+state.compare = localStorage.compare === '1';
+const chartUnit = rg => state.chartUnit && unitsFor(rg).includes(state.chartUnit) ? state.chartUnit : rg.unit;
+// The period before, for comparing: the day, week, month or year before, or as many days before your range.
+function prevRange(period, rg) {
+  const shift = (ts, days, months = 0, years = 0) => { const d = new Date(ts); return +new Date(d.getFullYear() - years, d.getMonth() - months, d.getDate() - days, d.getHours()); };
+  switch (period) {
+    case 'today': case 'yesterday': return { from: shift(rg.from, 1), to: rg.from };
+    case 'week': return { from: shift(rg.from, 7), to: rg.from };
+    case 'month': return { from: shift(rg.from, 0, 1), to: rg.from };
+    case 'year': return { from: shift(rg.from, 0, 0, 1), to: rg.from };
+    case 'custom': { const days = Math.round((rg.to - rg.from) / DAY); return { from: shift(rg.from, days), to: rg.from }; }
+    default: return null;
+  }
+}
 const whenText = ts => new Date(ts).toLocaleString(locale(), { weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
-function untilText(ts) {
-  let m = Math.round((ts - Date.now()) / 60000);
-  if (m <= 0) return t('limit.renewed');
+// "2 h 5 min" until a moment (no "in": languages put it before or after, see untilText)
+function leftText(ts) {
+  let m = Math.max(0, Math.round((ts - Date.now()) / 60000));
   const d = Math.floor(m / 1440); m -= d * 1440; const h = Math.floor(m / 60); m -= h * 60;
-  return t('in', { x: d ? `${d} ${t('unit.d')} ${h} ${t('unit.h')}` : h ? `${h} ${t('unit.h')} ${m} ${t('unit.min')}` : `${m} ${t('unit.min')}` });
+  return d ? `${d} ${t('unit.d')} ${h} ${t('unit.h')}` : h ? `${h} ${t('unit.h')} ${m} ${t('unit.min')}` : `${m} ${t('unit.min')}`;
+}
+function untilText(ts) {
+  if (Math.round((ts - Date.now()) / 60000) <= 0) return t('limit.renewed');
+  return t('in', { x: leftText(ts) });
 }
 function ago(ts) {
   const m = Math.round((Date.now() - ts) / 60000);
@@ -111,31 +210,69 @@ function priceOf(m, ts) {
 }
 const blank = () => ({ in: 0, out: 0, cr: 0, cw: 0, reason: 0, calls: 0, tokens: 0, cost: 0 });
 function add(a, r) { a.in += r[3]; a.out += r[4]; a.cr += r[5]; a.cw += r[6] + r[7]; a.reason += r[8]; a.calls += r[9]; a.tokens += r.tok; a.cost += r.cost; }
-const inScope = (r, project) => project == null || (r[10] || '') === project;
-function summarize(from, to, project) {
-  const total = blank(), apps = {}, models = new Map();
-  let saved = 0;
-  for (const r of state.data.rows) {
-    if (r[0] < from || r[0] >= to || !inScope(r, project)) continue;
-    const p = priceOf(r[2], r[0]); saved += r[5] * Math.max(0, p.in - p.cacheRead) / 1e6;
-    add(total, r); add(apps[r[1]] ||= blank(), r);
-    const k = r[1] + '|' + r[2];
-    let m = models.get(k); if (!m) models.set(k, m = { app: r[1], model: r[2], ...blank() });
-    add(m, r);
-  }
-  const inAll = total.in + total.cr + total.cw;
-  return { total, apps, models: [...models.values()], saved, hit: inAll ? total.cr / inAll * 100 : 0 };
+// Selection in Projects: a project name, or G + folder name for a folder that merges several projects.
+const G = '\u0000';
+const groups = () => state.data?.settings?.projectGroups || [];
+let groupIndex = { src: null, byName: new Map(), of: new Map() };
+function groupIdx() {
+  const src = groups();
+  if (groupIndex.src !== src) groupIndex = { src, byName: new Map(src.map(g => [g.name, new Set(g.members)])), of: new Map(src.flatMap(g => g.members.map(m => [m, g.name]))) };
+  return groupIndex;
 }
-let minTs = 0;
+const isGroup = sel => typeof sel === 'string' && sel[0] === G;
+const membersOf = sel => groupIdx().byName.get(sel.slice(1)) || new Set();
+const groupOf = name => groupIdx().of.get(name);
+const projOk = (name, sel) => sel == null || (isGroup(sel) ? membersOf(sel).has(name) : name === sel);
+const inScope = (r, project) => project == null || projOk(r[10] || '', project);
+const scopeName = sel => isGroup(sel) ? sel.slice(1) : (sel || t('project.none'));
+// cache key of a selection: a folder's key includes its members, so editing the folder recomputes it
+const sk = sel => isGroup(sel) ? sel + '|' + [...membersOf(sel)].join('\u0001') : sel;
+// Results that only depend on the data are kept until the data changes (prepare() clears them), so
+// switching back and forth between periods or views doesn't walk all rows again.
+const calcCache = new Map();
+const memo = (key, fn) => { let v = calcCache.get(key); if (v === undefined) calcCache.set(key, v = fn()); return v; };
+const summarize = (from, to, project) => memo(`s|${from}|${to}|${sk(project)}`, () => summarizeRows(from, to, project));
+const summarizeRows = (from, to, project) => sumRanges([{ from, to }], project)[0];
+// Totals for several periods in one walk over the rows (the numbers of all six periods are needed at once).
+function sumRanges(rgs, project) {
+  const acc = rgs.map(() => ({ total: blank(), apps: {}, models: new Map(), saved: 0 }));
+  for (const r of state.data.rows) {
+    if (!inScope(r, project)) continue;
+    for (let i = 0; i < rgs.length; i++) {
+      if (r[0] < rgs[i].from || r[0] >= rgs[i].to) continue;
+      const a = acc[i];
+      a.saved += r.saved;
+      add(a.total, r); add(a.apps[r[1]] ||= blank(), r);
+      let m = a.models.get(r.mk); if (!m) a.models.set(r.mk, m = { app: r[1], model: r[2], ...blank() });
+      add(m, r);
+    }
+  }
+  return acc.map(({ total, apps, models, saved }) => {
+    const inAll = total.in + total.cr + total.cw;
+    return { total, apps, models: [...models.values()], saved, hit: inAll ? total.cr / inAll * 100 : 0 };
+  });
+}
+// Fill the cache for all six periods of a project at once.
+function summarizeAllPeriods(project, list = PERIODS) {
+  const rgs = list.map(k => range(k, minTs)), miss = rgs.filter(g => !calcCache.has(`s|${g.from}|${g.to}|${sk(project)}`));
+  if (miss.length > 1) sumRanges(miss, project).forEach((v, i) => calcCache.set(`s|${miss[i].from}|${miss[i].to}|${sk(project)}`, v));
+}
+let minTs = 0, prepared = {};
 function prepare() {
-  minTs = Infinity;
   // Only the tools that are in use and not hidden count anywhere in the UI.
-  const vis = new Set(appIds());
+  const ids = appIds(), key = ids.join(',');
+  if (prepared.rows === state.allRows && prepared.prices === state.data.prices && prepared.hist === state.data.priceHistory && prepared.key === key && state.data.rows) return;
+  prepared = { rows: state.allRows, prices: state.data.prices, hist: state.data.priceHistory, key };
+  calcCache.clear();
+  const vis = new Set(ids);
+  minTs = Infinity;
   state.data.rows = state.allRows.filter(r => vis.has(r[1]));
   for (const r of state.data.rows) {
     const p = priceOf(r[2], r[0]);
     r.cost = (r[3] * p.in + r[4] * p.out + r[5] * p.cacheRead + r[6] * p.cacheWrite5m + r[7] * p.cacheWrite1h) / 1e6;
+    r.saved = r[5] * Math.max(0, p.in - p.cacheRead) / 1e6;
     r.tok = r[3] + r[4] + r[5] + r[6] + r[7];
+    r.mk = r[1] + '|' + r[2];
     if (r[0] < minTs) minTs = r[0];
   }
 }
@@ -143,7 +280,13 @@ function prepare() {
 // ---------------------------------------------------------------- motion
 // Numbers are rendered as <span class="num" data-k data-v data-kind>. After each render they count from the
 // value last shown under the same key to the new one. Bars and meters grow on explicit changes (animate=true).
-const motionOn = () => !matchMedia('(prefers-reduced-motion: reduce)').matches;
+const REDUCED = matchMedia('(prefers-reduced-motion: reduce)'), DARK = matchMedia('(prefers-color-scheme: dark)');
+// Clicking fast (another input within 400 ms): no entrance or count animations, each click just shows its result.
+let lastInput = 0, inputGap = Infinity;
+for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { const n = performance.now(); inputGap = n - lastInput; lastInput = n; }, true);
+const rapid = () => inputGap < 400 && performance.now() - lastInput < 400;
+let motionPaused = false;
+const motionOn = () => !motionPaused && !REDUCED.matches;
 const numCache = new Map();
 const FMT = {
   cur: v => moneyFmt(v, Math.abs(v) >= 1000 ? 0 : 2).format(v),                // display-currency value
@@ -219,74 +362,145 @@ function animateWidths(root, fromZero) {
 // ---------------------------------------------------------------- shell: theme, language, nav
 function applyPrefs() {
   const s = state.data?.settings || {};
-  const want = s.language && s.language !== 'auto' ? s.language : (navigator.language || 'en').toLowerCase().startsWith('pl') ? 'pl' : 'en';
+  const want = s.language && s.language !== 'auto' ? s.language : systemLang();
   lang = I18N[want] ? want : 'en'; T = I18N[lang];
   document.documentElement.lang = lang;
-  const dark = s.theme === 'dark' || (s.theme !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+  const dark = s.theme === 'dark' || (s.theme !== 'light' && DARK.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-  document.documentElement.classList.toggle('no-motion', !motionOn());
+  document.documentElement.classList.toggle('no-motion', REDUCED.matches);
   if (dark !== applyPrefs.dark) { applyPrefs.dark = dark; tt.setChrome?.(dark); }
+  if (applyPrefs.lang === lang) return; // static texts only change with the language
+  applyPrefs.lang = lang;
   for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = t(el.dataset.i18n);
   for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = t(el.dataset.i18nTitle);
   for (const el of document.querySelectorAll('[data-i18n-ph]')) el.placeholder = t(el.dataset.i18nPh);
 }
-matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => render());
+DARK.addEventListener('change', () => render());
 
+// Views switch inside the page, without touching the URL: Chromium stops a page that navigates (even just
+// its #hash) more than ~200 times in 10 s, so clicking the menu fast froze it for seconds.
+let here = location.hash;
+function go(hash) { here = hash; route(); }
+document.addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#"]');
+  if (!a || e.defaultPrevented || e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey) return;
+  e.preventDefault();
+  if (!wasPressed(a)) go(a.getAttribute('href'));
+});
+// Menu, period buttons, projects and period rows switch when the mouse button goes down, not up. Waiting for
+// the click lost fast clicks: a click with the mouse moving a little started dragging the link (the 🚫 cursor)
+// or selecting text, and then no click came at all. The click that follows the press is ignored.
+let pressed = null;
+const pressKey = el => (el.getAttribute('href') || '') + '|' + (el.dataset.p || '') + '|' + (el.closest('#pr-ledger') ? 'pr' : '');
+const wasPressed = el => { const hit = pressed && pressed.key === pressKey(el) && performance.now() - pressed.t < 1500; if (hit) pressed = null; return hit; };
+addEventListener('dragstart', e => e.preventDefault());
+document.addEventListener('pointerdown', e => {
+  pressed = null;
+  if (e.button !== 0 || e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) return;
+  const el = e.target.closest('.nav a[href^="#"], #periods button[data-p], tr[data-p]');
+  if (!el) return;
+  e.preventDefault(); // no text selection, no drag
+  pressed = { key: pressKey(el), t: performance.now() };
+  if (el.matches('a')) go(el.getAttribute('href'));
+  else if (el.matches('#periods button')) {
+    if (el.dataset.p !== state.period) setPeriod(el.dataset.p);
+    if (el.dataset.p === 'custom') openRangeMenu(el, 'top');
+  }
+  else pickPeriodRow(el);
+}, true);
+function pickPeriodRow(tr) {
+  const p = tr.dataset.p;
+  if (tr.closest('#pr-ledger')) {
+    state.projPeriod = localStorage.projPeriod = p; render();
+    // the redraw replaced the tile: open from the new one (the old one is gone and sits at 0,0)
+    if (p === 'custom') afterRender(() => openRangeMenu(document.querySelector('#pr-ledger tr[data-p="custom"]') || tr, 'pr'));
+  } else if (p !== state.period) setPeriod(p);
+}
 function route() {
-  const [v, ...rest] = location.hash.replace(/^#/, '').split('/');
+  const [v, ...rest] = here.replace(/^#/, '').split('/');
   state.view = VIEWS.includes(v) ? v : 'overview';
   if (state.view === 'projects') state.project = rest.length ? decodeURIComponent(rest.join('/')) : null;
   for (const el of document.querySelectorAll('.nav a')) el.setAttribute('aria-current', el.dataset.view === state.view ? 'page' : 'false');
   for (const v2 of VIEWS) $('view-' + v2).hidden = v2 !== state.view;
+  closeMoveMenu(); closeRangeMenu();
   const changed = state.lastView !== state.view;
   state.lastView = state.view;
   render(changed);
 }
-addEventListener('hashchange', route);
+addEventListener('hashchange', () => go(location.hash));
 
 function renderNav() {
   const nav = document.querySelector('.nav'), order = (state.data.settings?.nav || []).map(x => x.id).filter(v => VIEWS.includes(v));
   for (const v of VIEWS) if (!order.includes(v)) order.push(v);
+  const cur = [...nav.querySelectorAll('a[data-view]')].map(a => a.dataset.view);
+  if (cur.join() !== order.join()) for (const v of order) nav.appendChild(nav.querySelector(`[data-view="${v}"]`));
   for (const v of order) {
     const a = nav.querySelector(`[data-view="${v}"]`);
-    nav.appendChild(a);
     const hidden = (state.data.settings?.nav || []).some(x => x.id === v && !x.visible) && v !== 'overview' && v !== 'settings';
     a.hidden = hidden;
   }
 }
 function renderSwitch() {
   const sw = $('periods');
-  sw.querySelectorAll('button').forEach(b => { b.textContent = t('period.' + b.dataset.p); b.setAttribute('aria-selected', b.dataset.p === state.period); });
-  requestAnimationFrame(() => {
-    const on = sw.querySelector('[aria-selected="true"]'); if (!on) return;
-    $('thumb').style.width = on.offsetWidth + 'px'; $('thumb').style.transform = `translateX(${on.offsetLeft}px)`;
+  sw.querySelectorAll('button').forEach(b => {
+    b.textContent = b.dataset.p === 'custom' ? (state.period === 'custom' ? customText() : t('period.custom')) : t('period.' + b.dataset.p);
+    b.setAttribute('aria-selected', b.dataset.p === state.period);
   });
-  $('periods').hidden = ['limits', 'prices', 'settings', 'sessions'].includes(state.view);
+  // Projects have their own period (the tiles in a project); the list always shows all time
+  $('periods').hidden = ['limits', 'prices', 'settings', 'sessions', 'projects'].includes(state.view);
+  // render() already runs right before a frame: place the thumb now, not one frame later
+  const on = sw.querySelector('[aria-selected="true"]');
+  if (on && !sw.hidden && on.offsetWidth) { $('thumb').style.width = on.offsetWidth + 'px'; $('thumb').style.transform = `translateX(${on.offsetLeft}px)`; }
   // Only views that show converted amounts get the currency switch (Prices are always per 1M tokens in USD).
   $('curSwitch').hidden = !['overview', 'projects'].includes(state.view);
-  $('curSwitch').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.c === currency()));
+  const html = `<b>${esc(curSymbol(currency()))}</b>${curSymbol(currency()) === currency() ? '' : `<span>${currency()}</span>`}${CHEVRON}`;
+  if ($('curSwitch')._html !== html) { $('curSwitch').innerHTML = html; $('curSwitch')._html = html; $('curSwitch').title = curName(currency()); }
 }
 
 // ---------------------------------------------------------------- render
+// render() redraws at once, so a click shows in the very next frame. Asked again within the same frame
+// (fast clicks, a click plus a data update), the extra redraws merge into one just before the next frame.
+let renderQueued = false, renderAnimate = false, lastRender = -1e9;
+const afterRenderFns = [];
+const afterRender = fn => { afterRenderFns.push(fn); render(); };
+function flushRender() {
+  renderQueued = false;
+  const a = renderAnimate; renderAnimate = false;
+  try { renderNow(a); } catch (e) { console.error(e); }
+  lastRender = performance.now();
+  for (const fn of afterRenderFns.splice(0)) try { fn(); } catch (e) { console.error(e); }
+}
 function render(animate) {
+  renderAnimate ||= !!animate;
+  if (renderQueued) return;
+  if (performance.now() - lastRender > 16) return flushRender();
+  renderQueued = true;
+  requestAnimationFrame(flushRender);
+}
+function renderNow(animate) {
   if (!state.data) return;
+  motionPaused = rapid();
+  if (motionPaused) animate = false;
   applyPrefs();
   prepare();
   if (MINI) return renderMini();
   renderSwitch();
   renderNav();
-  $('pageTitle').textContent = state.view === 'projects' && state.project != null ? (state.project || t('project.none')) : t('nav.' + state.view);
+  $('pageTitle').textContent = state.view === 'projects' && state.project != null ? scopeName(state.project) : t('nav.' + state.view);
   const rg = range(state.period, minTs);
   if (state.view === 'overview') renderDashboard('ov', rg, null);
-  if (state.view === 'projects') renderProjects(rg);
+  if (state.view === 'projects') renderProjects(range('all', minTs));
   if (state.view === 'limits') renderLimits($('limitsFull'), false);
   if (state.view === 'sessions') renderSessions($('sessionsAll'), null, 30);
-  if (state.view === 'prices') renderPrices();
+  if (state.view === 'prices') { renderPrices(); renderPriceHistory(); }
   if (state.view === 'settings') renderSettings();
   runNumbers();
   animateWidths(document.body, !!animate);
-  if (animate) { const v = $('view-' + state.view); v.classList.remove('enter'); void v.offsetWidth; if (motionOn()) v.classList.add('enter'); }
+  const v = $('view-' + state.view);
+  if (animate) { v.classList.remove('enter'); void v.offsetWidth; if (motionOn()) v.classList.add('enter'); }
+  else if (motionPaused) v.classList.remove('enter');
   renderLive();
+  renderUpdate();
 }
 // "updated now" / "updated 3 min ago": when the data last changed, not a clock.
 function renderLive() {
@@ -299,50 +513,89 @@ setInterval(renderLive, 15e3);
 
 // Dashboard block used by Overview and by a single project. `p` is the id prefix.
 function renderDashboard(p, rg, project) {
+  summarizeAllPeriods(project, [...PERIODS, 'custom']); // one walk over the rows for the numbers, the period table and the hero height
   const s = summarize(rg.from, rg.to, project);
+  holdHeroHeight(p, project);
   renderHero(p, s);
   renderSplit($(p + '-split'), s);
   if (p === 'ov') renderLimits($('ov-limits'), true);
-  renderChart($(p + '-chart'), $(p + '-chartTitle'), rg, project);
+  renderChart($(p + '-chart'), $(p + '-chartTitle'), rg, project, periodFor(p), p);
   renderModels($(p + '-models'), $(p + '-modelNote'), s);
   renderLedger($(p + '-ledger'), project);
   if (p === 'ov') renderRhythm($('ov-rhythm'));
   if (p === 'pr') renderSessions($('pr-sessions'), project, 6);
 }
 
-function renderHero(p, s) {
-  const el = $(p + '-hero'), calls = s.total.calls, scope = p + '-';
-  $(p + '-lead').textContent = t('lead.' + state.period);
+// Switching the period must not move the period rows under the pointer (the next click hit another row).
+// The rows sit right below the numbers, so the numbers keep the height of their tallest period (worked out
+// once per view, project, width and data); everything that changes length comes after the rows.
+function holdHeroHeight(p, project) {
+  const st = state.data.settings || {}, col = $(p + '-hero').parentElement;
+  const base = `hh|${p}|${sk(project)}|${lang}|${currency()}|${st.dailyBudget}|${st.monthlyBudget}|${state.custom.from}|${state.custom.to}`, key = base + '|' + col.clientWidth;
+  let h = calcCache.get(key);
+  if (h === undefined) calcCache.set(key, h = measureHero(p, project, col));
+  col.style.minHeight = h + 'px';
+}
+// The tallest the numbers get over all periods, measured in a hidden copy inside the same box (same styles),
+// so the page itself is not laid out seven times.
+function measureHero(p, project, col) {
+  summarizeAllPeriods(project, [...PERIODS, 'custom']);
+  const box = document.createElement('div');
+  box.className = 'hero-measure'; box.style.width = col.clientWidth + 'px';
+  col.parentElement.appendChild(box);
+  let h = 0;
+  for (const k of [...PERIODS, 'custom']) {
+    const r = range(k, minTs), x = heroParts(p, summarize(r.from, r.to, project), k);
+    box.innerHTML = `<p class="lead">${esc(x.lead)}</p><div>${x.hero}</div><div>${x.extra}</div>`;
+    h = Math.max(h, box.offsetHeight);
+  }
+  box.remove();
+  return h;
+}
+// The project detail can show another period than the list: clicking its own "All periods" table changes
+// only the detail. The period switch at the top sets both again.
+state.projPeriod = [...PERIODS, 'custom'].includes(localStorage.projPeriod) ? localStorage.projPeriod : 'all';
+const periodFor = p => p === 'pr' ? state.projPeriod : state.period;
+const periodsOf = p => p === 'pr' ? [...PERIODS, 'custom'] : PERIODS;
+function renderHero(p, s, per = periodFor(p)) {
+  const x = heroParts(p, s, per);
+  $(p + '-lead').textContent = x.lead;
+  $(p + '-hero').innerHTML = x.hero;
+  $(p + '-extra').innerHTML = x.extra;
+}
+function heroParts(p, s, per) {
+  const calls = s.total.calls, scope = p + '-', project = p === 'pr' ? state.project : null;
+  let hero;
   if (!calls) {
-    const last = state.data.rows.reduce((m, r) => inScope(r, p === 'pr' ? state.project : null) ? Math.max(m, r[0]) : m, 0);
-    el.innerHTML = `<div class="fig-row">${num(scope + 'tok', 0, 'tokbig', 'b')}<span>${t('hero.tokens', { n: 0, calls: plural(0, T.calls) })}</span></div>
+    const last = memo(`last|${sk(project)}`, () => state.data.rows.reduce((m, r) => inScope(r, project) ? Math.max(m, r[0]) : m, 0));
+    hero = `<div class="fig-row">${num(scope + 'tok', 0, 'tokbig', 'b')}<span>${t('hero.tokens', { n: 0, calls: plural(0, T.calls) })}</span></div>
       <div class="fig-row">${num(scope + 'cost', 0, 'curbig', 'b')}<span>${t('hero.cost')}</span></div>
       <p class="note">${last ? t('hero.last', { when: whenText(last) }) : t('hero.empty')}</p>`;
   } else {
-    el.innerHTML = `<div class="fig-row">${num(scope + 'tok', s.total.tokens, 'tokbig', 'b')}<span>${t('hero.tokens', { n: num(scope + 'calls', calls, 'int'), calls: plural(calls, T.calls) })}</span></div>
+    hero = `<div class="fig-row">${num(scope + 'tok', s.total.tokens, 'tokbig', 'b')}<span>${t('hero.tokens', { n: num(scope + 'calls', calls, 'int'), calls: plural(calls, T.calls) })}</span></div>
       <div class="fig-row">${num(scope + 'cost', toCur(s.total.cost), 'curbig', 'b')}<span>${t('hero.cost')}</span></div>`;
   }
-  $(p + '-extra').innerHTML = heroExtra(s, p);
+  return { lead: per === 'custom' ? customText() : t('lead.' + per), hero, extra: heroExtra(s, p, per) };
 }
-function heroExtra(s, p) {
+function heroExtra(s, p, per) {
   const out = [];
   if (s.saved > 0.005) out.push(t('hero.saved', { money: fmtMoney(s.saved), pct: nf(0).format(s.hit) }));
-  const rg = range(state.period, minTs), now = Date.now();
-  if (state.period === 'today') { // spend over the last hour, for "how fast am I burning right now"
+  const rg = range(per, minTs), now = Date.now();
+  if (per === 'today') { // spend over the last hour, for "how fast am I burning right now"
     let hour = 0;
     for (const r of state.data.rows) if (r[0] >= now - 2 * 3600e3 && inScope(r, p === 'pr' ? state.project : null)) hour += r.cost * Math.max(0, Math.min(1, (r[0] + 3600e3 - (now - 3600e3)) / 3600e3));
     if (hour > 0.005) out.push(t('hero.rate', { money: fmtMoney(hour) }));
   }
-  if (['week', 'month', 'year'].includes(state.period) && now > rg.from && now < rg.to && s.total.cost > 0) {
+  if (['week', 'month', 'year'].includes(per) && now > rg.from && now < rg.to && s.total.cost > 0) {
     const done = (now - rg.from) / (rg.to - rg.from);
-    if (done > 0.05) out.push(t('hero.forecast.' + state.period, { money: fmtMoney(s.total.cost / done) }));
+    if (done > 0.05) out.push(t('hero.forecast.' + per, { money: fmtMoney(s.total.cost / done) }));
   }
   let bar = '';
   const st = state.data.settings || {};
-  const budget = p === 'ov' ? (state.period === 'today' ? st.dailyBudget : state.period === 'month' ? st.monthlyBudget : 0) : 0;
+  const budget = p === 'ov' ? (per === 'today' ? st.dailyBudget : per === 'month' ? st.monthlyBudget : 0) : 0;
   if (budget > 0) {
     const pct = toCur(s.total.cost) / budget * 100;
-    bar = `<div class="budget"><div class="row"><span>${t(state.period === 'today' ? 'budget.daily' : 'budget.monthly')}: ${moneyFmt(budget, 0).format(budget)}</span><b>${nf(0).format(pct)}%</b></div>
+    bar = `<div class="budget"><div class="row"><span>${t(per === 'today' ? 'budget.daily' : 'budget.monthly')}: ${moneyFmt(budget, 0).format(budget)}</span><b>${nf(0).format(pct)}%</b></div>
       ${meter(Math.min(100, pct), pct >= 100 ? 'full' : pct >= 80 ? 'hi' : '', 'budget')}</div>`;
   }
   return out.map(x => `<p class="saved">${x}</p>`).join('') + bar;
@@ -363,17 +616,22 @@ function renderSplit(el, s) {
 // ---------------------------------------------------------------- chart
 // Same buckets as last time (currency, metric or live data changed): bars morph to their new height.
 // New buckets (another period or project): the chart is rebuilt and bars grow in.
-function renderChart(el, titleEl, rg, project) {
+function renderChart(el, titleEl, period0, project, period, p) {
   const cost = state.metric === 'cost', fmt = cost ? fmtMoney : fmtTok;
-  const bs = []; for (let x = rg.from; x < rg.to; x = bnext(x, rg.unit)) bs.push({ t: x, v: {} });
-  const ix = new Map(bs.map((b, i) => [b.t, i]));
-  for (const r of state.data.rows) {
-    if (r[0] < rg.from || r[0] >= rg.to || !inScope(r, project)) continue;
-    const b = bs[ix.get(bstart(r[0], rg.unit))]; if (!b) continue;
-    b.v[r[1]] = (b.v[r[1]] || 0) + (cost ? r.cost : r.tok);
+  // bars per hour/day/week/month/year as picked; rows still only from the period itself
+  const unit = chartUnit(period0), rg = { from: alignTo(period0.from, unit), to: period0.to, lo: period0.from, unit };
+  const { bs, tot } = memo(`c|${rg.from}|${rg.lo}|${rg.to}|${unit}|${sk(project)}|${cost}`, () => chartBuckets(rg, project, cost));
+  // the period before, drawn as outlines behind the bars (same position = same day of the week, of the month...)
+  const before = state.compare ? prevRange(period, period0) : null;
+  let prevTot = null;
+  if (before) {
+    const pg = { from: alignTo(before.from, unit), to: before.to, lo: before.from, unit };
+    prevTot = memo(`c|${pg.from}|${pg.lo}|${pg.to}|${unit}|${sk(project)}|${cost}`, () => chartBuckets(pg, project, cost)).tot;
   }
-  const tot = bs.map(b => Object.values(b.v).reduce((a, x) => a + x, 0)), max = Math.max(0, ...tot);
-  titleEl.textContent = t('chart.' + rg.unit);
+  renderChartTools(p, period0, unit, period);
+  const max = Math.max(0, ...tot, ...(prevTot || []));
+  titleEl.textContent = t('chart.' + unit);
+  renderCompareNote(p, tot, prevTot, bs, unit, fmt);
   if (!max) { el.innerHTML = `<div class="empty">${t('chart.empty')}</div>`; el._sig = null; return; }
   const W = el.clientWidth, H = el.clientHeight, L = 70, B = 22, TP = 6;
   if (W < 200) return; // not laid out yet; the ResizeObserver redraws
@@ -382,10 +640,12 @@ function renderChart(el, titleEl, rg, project) {
   const apps = appIds();
   const geo = []; // [y, height] per bucket x app, stacked
   bs.forEach(b => { let acc = 0; for (const k of apps) { const v = b.v[k] || 0, y1 = y(acc + v), h = v ? Math.max(1.5, y(acc) - y1) : 0; geo.push([v ? y1 : y(acc), h]); acc += v; } });
-  const sig = [rg.from, rg.unit, n, W, H, project].join('|');
-  Object.assign(el, { _bs: bs, _tot: tot, _fmt: fmt, _unit: rg.unit });
+  const sig = [rg.from, rg.unit, n, W, H, project, apps.join(','), !!prevTot].join('|');
+  Object.assign(el, { _bs: bs, _tot: tot, _prev: prevTot, _fmt: fmt, _unit: rg.unit });
+  const ghost = i => { const v = prevTot?.[i] || 0; return [y(v), v ? Math.max(1.5, y(0) - y(v)) : 0]; };
   if (el._sig === sig && el.querySelector('svg')) {
     el.querySelectorAll('rect.seg').forEach((r, i) => { r.style.y = geo[i][0] + 'px'; r.style.height = geo[i][1] + 'px'; });
+    el.querySelectorAll('rect.prev').forEach((r, i) => { const [gy, gh] = ghost(i); r.style.y = gy + 'px'; r.style.height = gh + 'px'; });
     el.querySelectorAll('text.ax').forEach((tx, i) => { tx.textContent = fmt(top * (i + 1) / 3); });
     return;
   }
@@ -396,6 +656,7 @@ function renderChart(el, titleEl, rg, project) {
   const every = Math.max(1, Math.ceil(n / Math.floor((W - L) / 34)));
   bs.forEach((b, i) => {
     const x = L + slot * i + (slot - bw) / 2;
+    if (prevTot) { const [gy, gh] = ghost(i), gx = Math.max(L, x - Math.min(4, slot * .12)); s += `<rect class="prev" x="${gx}" width="${bw + (x - gx) * 2}" style="y:${gy}px;height:${gh}px"/>`; }
     s += `<g class="bar" style="--i:${i}">` + apps.map((k, j) => { const [gy, gh] = geo[i * apps.length + j]; return `<rect class="seg" x="${x}" width="${bw}" style="y:${gy}px;height:${gh}px" fill="${col(k)}"/>`; }).join('') + '</g>';
     if (i % every === 0) s += `<text x="${x + bw / 2}" y="${H - 5}" text-anchor="middle">${blabel(b.t, rg.unit)}</text>`;
     s += `<rect class="hit" data-i="${i}" x="${L + slot * i}" y="${TP}" width="${slot}" height="${H - TP - B}"/>`;
@@ -409,13 +670,152 @@ function renderChart(el, titleEl, rg, project) {
       const i = +h.dataset.i, b = el._bs[i], f = el._fmt;
       tip.innerHTML = `<div class="h">${blabel(b.t, el._unit, true)}</div>` + appList().filter(([k]) => b.v[k]).map(([k, a]) =>
         `<div class="r"><span><i style="background:${a.color}"></i>${a.name}</span><b>${f(b.v[k])}</b></div>`).join('') +
-        (el._tot[i] ? '' : `<div class="r"><span>${t('chart.none')}</span></div>`);
+        (el._tot[i] ? '' : `<div class="r"><span>${t('chart.none')}</span></div>`) +
+        (el._prev ? `<div class="r prev-r"><span>${t('chart.prev')}</span><b>${f(el._prev[i] || 0)}</b></div>` : '');
       tip.hidden = false;
       tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = e.clientY + 16 + 'px';
     };
     h.onmouseleave = () => { tip.hidden = true; };
   });
 }
+function chartBuckets(rg, project, cost) {
+  const bs = []; for (let x = rg.from; x < rg.to; x = bnext(x, rg.unit)) bs.push({ t: x, v: {} });
+  const starts = bs.map(b => b.t), first = rg.lo ?? rg.from;
+  for (const r of state.data.rows) {
+    if (r[0] < first || r[0] >= rg.to || !inScope(r, project)) continue;
+    let lo = 0, hi = starts.length - 1; // last bucket starting at or before the row
+    while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid] <= r[0]) lo = mid; else hi = mid - 1; }
+    const b = bs[lo];
+    b.v[r[1]] = (b.v[r[1]] || 0) + (cost ? r.cost : r.tok);
+  }
+  return { bs, tot: bs.map(b => Object.values(b.v).reduce((a, x) => a + x, 0)) };
+}
+// Above the chart: how to group the bars, and "compare with the period before".
+function renderChartTools(p, period0, unit, period) {
+  const units = unitsFor(period0), box = $(p + '-tools');
+  const segs = units.length > 1 ? `<div class="seg small" role="group" aria-label="${t('chart.group')}">` + units.map(u => `<button data-unit="${u}" aria-pressed="${u === unit}">${t('grp.' + u)}</button>`).join('') + '</div>' : '';
+  const can = !!prevRange(period, period0);
+  const html = segs + `<button class="chip" data-cmp aria-pressed="${state.compare && can}" ${can ? '' : 'disabled'} title="${t(can ? 'chart.compareTip' : 'chart.compareNo')}">${t('chart.compare')}</button>`;
+  if (box._html !== html) { box.innerHTML = html; box._html = html; }
+}
+// "This period 1.2 bn · before 0.9 bn · +33 %": the period before only up to the same point in time.
+function renderCompareNote(p, tot, prevTot, bs, unit, fmt) {
+  const el = $(p + '-cmpNote');
+  // while comparing, the line keeps its place even when there is nothing to compare ("All time"): nothing below moves
+  if (!prevTot) { el.innerHTML = '&nbsp;'; el.hidden = !state.compare; el.style.visibility = 'hidden'; return; }
+  el.style.visibility = '';
+  const now = Date.now(), nowI = bs.findIndex(b => now >= b.t && now < bnext(b.t, unit)), upto = nowI >= 0 ? nowI : tot.length - 1;
+  const a = tot.reduce((x, v) => x + v, 0), b = prevTot.slice(0, upto + 1).reduce((x, v) => x + v, 0);
+  const d = b ? (a - b) / b * 100 : null;
+  el.hidden = false;
+  el.innerHTML = t('chart.cmpNote', { a: `<b>${fmt(a)}</b>`, b: `<b>${fmt(b)}</b>` }) + (d == null ? '' : ` <span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${nf(0).format(d)}%</span>`);
+}
+document.addEventListener('click', e => {
+  const u = e.target.closest('[data-unit]');
+  if (u) { state.chartUnit = localStorage.chartUnit = u.dataset.unit; render(); return; }
+  const c = e.target.closest('[data-cmp]');
+  if (c && !c.disabled) { state.compare = !state.compare; localStorage.compare = state.compare ? '1' : '0'; render(); }
+});
+
+// ---- your own range: a calendar panel under the "Range" button (or the project's range tile).
+// Click the first day, then the last; quick picks on the left. Future days can't be picked.
+const RANGE_PRESETS = ['7', '30', '90', 'tm', 'pm', 'ty'];
+function presetRange(q) {
+  const d = new Date(), t0 = +sod(d);
+  if (q === 'tm') return [ymd(+new Date(d.getFullYear(), d.getMonth(), 1)), ymd(t0)];
+  if (q === 'pm') return [ymd(+new Date(d.getFullYear(), d.getMonth() - 1, 1)), ymd(+new Date(d.getFullYear(), d.getMonth(), 0))];
+  if (q === 'ty') return [ymd(+new Date(d.getFullYear(), 0, 1)), ymd(t0)];
+  return [ymd(+new Date(d.getFullYear(), d.getMonth(), d.getDate() - (Number(q) - 1))), ymd(t0)];
+}
+const presetLabel = q => /^\d+$/.test(q) ? t('range.last', { n: q }) : t('range.' + q);
+function openRangeMenu(anchor, target) {
+  const m = $('rangeMenu');
+  m._target = target;
+  m._draft = { from: state.custom.from, to: state.custom.to, end: 'from', hover: null };
+  const to = new Date(dayStart(state.custom.to));
+  m._month = +new Date(to.getFullYear(), to.getMonth(), 1);
+  m.innerHTML = `<div class="cal-side">${RANGE_PRESETS.map(q => `<button type="button" data-q="${q}">${presetLabel(q)}</button>`).join('')}</div><div class="cal-main"></div>`;
+  renderCalendar();
+  m.hidden = false;
+  const r = anchor.getBoundingClientRect(), w = m.offsetWidth;
+  m.style.left = Math.max(8, Math.min(r.right - w, innerWidth - w - 8)) + 'px';
+  const h = m.offsetHeight, fits = r.bottom + 8 + h <= innerHeight - 8;
+  m.style.top = (fits ? r.bottom + 8 : Math.max(8, r.top - 8 - h)) + 'px'; // under the button, or above it when there is no room
+}
+const fullDay = s => new Date(dayStart(s)).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
+function renderCalendar() {
+  const m = $('rangeMenu'), d = m._draft, month = new Date(m._month), today = ymd(Date.now());
+  // while picking the end, the range follows the pointer
+  const a = d.from, b = d.end === 'to' && d.hover ? d.hover : d.to, lo = a < b ? a : b, hi = a < b ? b : a;
+  const first = new Date(month.getFullYear(), month.getMonth(), 1), start = new Date(first.getFullYear(), first.getMonth(), 1 - (first.getDay() + 6) % 7);
+  const wd = Array.from({ length: 7 }, (_, i) => new Date(2024, 0, 1 + i).toLocaleDateString(locale(), { weekday: 'short' }).replace('.', ''));
+  let cells = '';
+  for (let i = 0; i < 42; i++) {
+    const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i), s = ymd(+day);
+    const cls = ['cal-day', day.getMonth() !== month.getMonth() && 'out', s > today && 'dis', s === today && 'today',
+      s >= lo && s <= hi && 'in', s === lo && 'start', s === hi && 'end'].filter(Boolean).join(' ');
+    cells += `<button type="button" class="${cls}" data-d="${s}" ${s > today ? 'disabled' : ''} aria-label="${fullDay(s)}" aria-pressed="${s === lo || s === hi}">${day.getDate()}</button>`;
+  }
+  const days = Math.round((dayStart(hi, 1) - dayStart(lo)) / DAY);
+  const canNext = +new Date(month.getFullYear(), month.getMonth() + 1, 1) <= Date.now();
+  m.querySelector('.cal-main').innerHTML = `
+    <div class="cal-ends">
+      <button type="button" data-end="from" class="${d.end === 'from' ? 'on' : ''}"><small>${t('range.from')}</small><b>${fullDay(lo)}</b></button>
+      <span class="cal-arrow">→</span>
+      <button type="button" data-end="to" class="${d.end === 'to' ? 'on' : ''}"><small>${t('range.to')}</small><b>${fullDay(hi)}</b></button>
+    </div>
+    <div class="cal-nav"><button type="button" data-nav="-1" aria-label="${t('range.prev')}">‹</button>
+      <span>${month.toLocaleDateString(locale(), { month: 'long', year: 'numeric' })}</span>
+      <button type="button" data-nav="1" aria-label="${t('range.next')}" ${canNext ? '' : 'disabled'}>›</button></div>
+    <div class="cal-grid">${wd.map(w => `<span class="cal-wd">${esc(w)}</span>`).join('')}${cells}</div>
+    <div class="cal-foot"><span class="note">${t('range.days', { n: days, word: plural(days, T.daysWord || ['day', 'days', 'days']) })}</span>
+      <button type="button" class="ghost" data-cancel>${t('range.cancel')}</button><button type="button" class="primary" data-apply>${t('range.apply')}</button></div>`;
+}
+const closeRangeMenu = () => { $('rangeMenu').hidden = true; };
+function applyRange(from, to) {
+  if (!setCustom(from, to)) return;
+  const m = $('rangeMenu');
+  if (m._target === 'pr') { state.projPeriod = localStorage.projPeriod = 'custom'; render(); } else setPeriod('custom');
+  closeRangeMenu();
+}
+$('rangeMenu').addEventListener('click', e => {
+  const m = $('rangeMenu'), d = m._draft, b = e.target.closest('button'); if (!b || b.disabled) return;
+  if (b.dataset.q) { const [f, to] = presetRange(b.dataset.q); applyRange(f, to); return; }
+  if (b.dataset.apply != null) { applyRange(d.from, d.to); return; }
+  if (b.dataset.cancel != null) { closeRangeMenu(); return; }
+  if (b.dataset.nav) { const x = new Date(m._month); m._month = +new Date(x.getFullYear(), x.getMonth() + Number(b.dataset.nav), 1); renderCalendar(); return; }
+  if (b.dataset.end) { d.end = b.dataset.end; renderCalendar(); return; }
+  if (b.dataset.d) {
+    const s = b.dataset.d;
+    if (d.end === 'from') { d.from = d.to = s; d.end = 'to'; } // first click: a new range starts here
+    else { if (s < d.from) { d.to = d.from; d.from = s; } else d.to = s; d.end = 'from'; d.hover = null; }
+    renderCalendar();
+  }
+});
+// Hover only repaints the days in place: rebuilding them under the pointer could swallow the click that follows.
+function paintRange() {
+  const m = $('rangeMenu'), d = m._draft;
+  const a = d.from, b = d.end === 'to' && d.hover ? d.hover : d.to, lo = a < b ? a : b, hi = a < b ? b : a;
+  for (const el of m.querySelectorAll('.cal-day')) {
+    const s = el.dataset.d;
+    el.classList.toggle('in', s >= lo && s <= hi); el.classList.toggle('start', s === lo); el.classList.toggle('end', s === hi);
+  }
+  const ends = m.querySelectorAll('.cal-ends b');
+  if (ends.length === 2) { ends[0].textContent = fullDay(lo); ends[1].textContent = fullDay(hi); }
+  const n = Math.round((dayStart(hi, 1) - dayStart(lo)) / DAY), foot = m.querySelector('.cal-foot .note');
+  if (foot) foot.textContent = t('range.days', { n, word: plural(n, T.daysWord || ['day', 'days', 'days']) });
+}
+$('rangeMenu').addEventListener('pointerover', e => {
+  const m = $('rangeMenu'), b = e.target.closest('.cal-day');
+  if (!b || b.disabled || m._draft.end !== 'to' || m._draft.hover === b.dataset.d) return;
+  m._draft.hover = b.dataset.d; paintRange();
+});
+addEventListener('pointerdown', e => { if (!$('rangeMenu').hidden && !e.target.closest('#rangeMenu, [data-p="custom"]')) closeRangeMenu(); }, true);
+addEventListener('keydown', e => {
+  if ($('rangeMenu').hidden) return;
+  if (e.key === 'Escape') closeRangeMenu();
+  if (e.key === 'Enter' && !e.target.closest('input')) { e.preventDefault(); applyRange($('rangeMenu')._draft.from, $('rangeMenu')._draft.to); }
+});
 function niceMax(v) { const p = 10 ** Math.floor(Math.log10(v)); for (const m of [1, 1.5, 2, 3, 4, 5, 6, 8, 10]) if (m * p >= v) return m * p; return 10 * p; }
 
 // ---------------------------------------------------------------- tables
@@ -437,14 +837,15 @@ function renderModels(el, noteEl, { models, total }) {
 }
 document.addEventListener('click', e => {
   const th = e.target.closest('th[data-sort]'); if (th) { state.sort = th.dataset.sort; render(); }
-  const tr = e.target.closest('tr[data-p]'); if (tr && tr.dataset.p !== state.period) setPeriod(tr.dataset.p);
+  const tr = e.target.closest('tr[data-p]');
+  if (tr && !wasPressed(tr)) pickPeriodRow(tr);
 });
 
 function renderLedger(el, project) {
-  el.innerHTML = '<tbody>' + PERIODS.map(k => {
-    const rg = range(k, minTs), s = summarize(rg.from, rg.to, project);
-    return `<tr data-p="${k}" class="${k === state.period ? 'on' : ''}" tabindex="0"><td>${t('period.' + k)}</td><td class="n"><div class="c">${money('led-' + el.id + k, s.total.cost)}</div><div class="t">${num('ledt-' + el.id + k, s.total.tokens, 'tok')}</div></td></tr>`;
-  }).join('') + '</tbody>';
+  const pr = el.id === 'pr-ledger', list = periodsOf(pr ? 'pr' : 'ov');
+  const sums = list.map(k => { const g = range(k, minTs), x = summarize(g.from, g.to, project).total; return { cost: x.cost, tokens: x.tokens }; });
+  el.innerHTML = '<tbody>' + list.map((k, i) =>
+    `<tr data-p="${k}" class="${k === (pr ? periodFor('pr') : state.period) ? 'on' : ''} ${k === 'custom' ? 'custom' : ''}" tabindex="0"><td>${k === 'custom' ? `${t('period.custom')}<small>${customText()}</small>` : t('period.' + k)}</td><td class="n"><div class="c">${money('led-' + el.id + k, sums[i].cost)}</div><div class="t">${num('ledt-' + el.id + k, sums[i].tokens, 'tok')}</div></td></tr>`).join('') + '</tbody>';
 }
 
 // ---------------------------------------------------------------- limits
@@ -461,7 +862,16 @@ function dayTime(ts) {
   if (day === DAY) return t('day.tomorrow', { time: hm });
   return d.toLocaleDateString(locale(), { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + hm;
 }
-const inText = ts => untilText(ts).replace(/^\S+\s/, ''); // "2 h 5 min" without the "in"
+const inText = leftText;
+// A length of time: "25 min", "4 h", "4 h 10 min", "1 d 3 h" (minutes dropped once it is a day or more).
+function durText(ms) {
+  let m = Math.max(1, Math.round(ms / 60000));
+  const d = Math.floor(m / 1440); m -= d * 1440;
+  const h = Math.floor(m / 60); m -= h * 60;
+  if (d) return `${d} ${t('unit.d')}` + (h ? ` ${h} ${t('unit.h')}` : '');
+  if (h) return `${h} ${t('unit.h')}` + (m ? ` ${m} ${t('unit.min')}` : '');
+  return `${m} ${t('unit.min')}`;
+}
 // Coarser for far dates: "10 d" instead of "10 d 22 h".
 const inShort = ts => { const d = Math.floor((ts - Date.now()) / DAY); return d >= 2 ? `${d} ${t('unit.d')}` : inText(ts); };
 const winKey = (tool, w) => `${tool}|${w.kind}|${w.scope || ''}`;
@@ -506,7 +916,10 @@ function limitRow(w, tool, full) {
   else if (w.resetsAt) when = `${t(left <= 0 ? 'limit.backAt2' : 'limit.resetAt2', { when: `<b>${dayTime(w.resetsAt)}</b>` })}<span class="in">${t('in', { x: inText(w.resetsAt) })}</span>`;
   let pace = '';
   if (!renewed && left > 0) {
-    if (w.runsOutAt && w.runsOutAt > Date.now()) pace = `<div class="lim-pace bad">${t('limit.runsOut2', { when: `<b>${dayTime(w.runsOutAt)}</b>` })}</div>`;
+    if (w.runsOutAt && w.runsOutAt > Date.now()) {
+      const when = `<b>${dayTime(w.runsOutAt)}</b>`, early = w.resetsAt > w.runsOutAt ? durText(w.resetsAt - w.runsOutAt) : '';
+      pace = `<div class="lim-pace bad">${early ? t('limit.runsOutEarly', { when, early: `<b>${early}</b>` }) : t('limit.runsOut2', { when })}</div>`;
+    }
     else if (w.ratePerHour > 0.05) pace = `<div class="lim-pace good">${t('limit.enough2')}</div>`;
   }
   return `<div class="lim2 ${cls}" title="${title}">${ring(left, cls, key)}<div class="lim-body"><div class="lim-name">${scope}${kind}</div>
@@ -555,7 +968,8 @@ function renderLimits(el, compact) {
 document.addEventListener('click', e => { const b = e.target.closest('.pin[data-pin]'); if (b) togglePin(b.dataset.tool, b.dataset.pin); });
 
 // ---------------------------------------------------------------- projects
-function projectList(rg) {
+const projectList = rg => memo(`pl|${rg.from}|${rg.to}`, () => projectListRows(rg));
+function projectListRows(rg) {
   const map = new Map();
   for (const r of state.data.rows) {
     if (r[0] < rg.from || r[0] >= rg.to) continue;
@@ -566,23 +980,328 @@ function projectList(rg) {
   }
   return [...map.values()].sort((a, b) => b.cost - a.cost);
 }
+// Folders first merged into one entry each (projects of a folder with no use in the period are left out).
+function projectEntries(rg) {
+  const all = projectList(rg), byName = new Map(all.map(p => [p.name, p])), folders = [], singles = [];
+  for (const g of groups()) {
+    const members = g.members.map(m => byName.get(m)).filter(Boolean).sort((a, b) => b.cost - a.cost);
+    if (!members.length) continue;
+    const e = { name: G + g.name, group: g.name, size: g.members.length, members, apps: {}, tokens: 0, cost: 0, calls: 0, last: 0 };
+    for (const m of members) {
+      e.tokens += m.tokens; e.cost += m.cost; e.calls += m.calls; e.last = Math.max(e.last, m.last);
+      for (const [k, v] of Object.entries(m.apps)) e.apps[k] = (e.apps[k] || 0) + v;
+    }
+    folders.push(e);
+  }
+  for (const p of all) if (!groupOf(p.name)) singles.push(p);
+  const byCost = (a, b) => b.cost - a.cost;
+  return { all, folders: folders.sort(byCost), singles: singles.sort(byCost) };
+}
+const openGroups = new Set(JSON.parse(localStorage.openGroups || '[]'));
+const saveOpen = () => { localStorage.openGroups = JSON.stringify([...openGroups]); };
+const ICON_FOLDER = `<svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2h6a1.5 1.5 0 0 1 1.5 1.5v7.5a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5z"/></svg>`;
+const ICON_MORE = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="15" cy="10" r="1.6"/></svg>`;
+const ICON_CHEV = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 5 5 5-5 5" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+// ---- smart folders: projects whose names start the same ("ic-monitor", "ic-monitor-main") are offered as a folder
+const SEP = /[-_. ]+/;
+function folderNameFor(names) {
+  const lower = names.map(n => n.toLowerCase());
+  let pre = lower.reduce((a, b) => { let i = 0; while (i < a.length && i < b.length && a[i] === b[i]) i++; return a.slice(0, i); });
+  // keep whole words only: cut a word in the middle back to the last separator (unless it is a full name)
+  if (!lower.includes(pre)) pre = pre.replace(/[^-_. ]*$/, '');
+  let words = pre.split(SEP).filter(Boolean);
+  while (words.length > 1 && /^\d+$/.test(words[words.length - 1])) words.pop(); // "scratch-2026-11" -> "scratch"
+  let name = words.join('-');
+  if (!name || name.length < 2) name = (lower[0].split(SEP)[0] || '').replace(/\d+$/, '');
+  if (!name || name.length < 2) name = names[0];
+  const start = lower[0].indexOf(name); // original casing when it is the start of a real name ("Veyra")
+  const nice = start === 0 ? names[0].slice(0, name.length) : name;
+  let out = nice, n = 2;
+  while (groups().some(g => g.name === out)) out = `${nice} ${n++}`;
+  return out;
+}
+const dismissed = new Set(JSON.parse(localStorage.folderTipsOff || '[]'));
+function folderSuggestions() {
+  return memo(`sg|${JSON.stringify(groups())}|${dismissed.size}`, () => {
+    const allTime = range('all', minTs), list = projectList(allTime).filter(p => p.name && !groupOf(p.name));
+    const names = list.map(p => p.name), cost = new Map(list.map(p => [p.name, p.cost]));
+    const by = new Map();
+    for (const n of names) {
+      const w = n.toLowerCase().split(SEP)[0].replace(/\d+$/, '');
+      if (w.length < 2) continue;
+      if (!by.has(w)) by.set(w, []);
+      by.get(w).push(n);
+    }
+    return [...by.values()].filter(ms => ms.length >= 2).map(ms => ({ key: [...ms].sort().join('\u0001'), members: ms, name: folderNameFor(ms) }))
+      .filter(s => !dismissed.has(s.key))
+      .sort((a, b) => b.members.reduce((x, m) => x + cost.get(m), 0) - a.members.reduce((x, m) => x + cost.get(m), 0)); // what you spend most on first
+  });
+}
+
 function renderProjects(rg) {
-  const all = projectList(rg), q = state.projectQuery.toLowerCase();
-  const list = all.filter(p => !q || (p.name || t('project.none')).toLowerCase().includes(q));
-  const total = all.reduce((s, p) => s + p.cost, 0) || 1;
-  if (state.project == null && all.length) { location.replace('#projects/' + encodeURIComponent(all[0].name)); return; }
-  $('projCount').textContent = t('projects.count', { n: all.length, word: plural(all.length, T.projectsWord) });
-  $('projList').innerHTML = list.length ? list.map(p => {
-    const split = appList().filter(([k]) => p.apps[k]).map(([k, a]) => `<span data-wk="ps-${esc(p.name)}-${k}" style="width:${(p.apps[k] / (p.cost || 1) * 100).toFixed(1)}%;background:${a.color}"></span>`).join('');
-    return `<a class="proj ${p.name === state.project ? 'on' : ''}" href="#projects/${encodeURIComponent(p.name)}" ${p.name === state.project ? 'aria-current="true"' : ''}>
-      <span class="pn">${esc(p.name || t('project.none'))}</span><b>${money('pl-' + p.name, p.cost)}</b>
-      <div class="psplit">${split}</div><span class="note">${fmtTok(p.tokens)}, ${nf(0).format(p.cost / total * 100)}%, ${ago(p.last)}</span></a>`;
-  }).join('') : `<p class="note pad">${t(all.length ? 'projects.noMatch' : 'empty.period')}</p>`;
+  const { all, folders, singles } = projectEntries(rg), q = state.projectQuery.toLowerCase();
+  const entries = [...folders, ...singles].sort((a, b) => b.cost - a.cost);
+  const hit = p => (p.group ?? (p.name || t('project.none'))).toLowerCase().includes(q);
+  // a folder whose selection no longer exists (renamed or ungrouped elsewhere): pick again
+  if (isGroup(state.project) && !groups().some(g => G + g.name === state.project)) state.project = null;
+  if (state.project == null && entries.length) { // nothing picked yet: show the biggest one
+    state.project = entries[0].name; here = '#projects/' + encodeURIComponent(state.project);
+    $('pageTitle').textContent = scopeName(state.project);
+  }
   const has = state.project != null;
   $('projDetail').hidden = !has;
   $('projEmpty').hidden = has;
-  if (has) renderDashboard('pr', rg, state.project);
+  renderGroupBar();
+  if (has) renderDashboard('pr', range(periodFor('pr'), minTs), state.project);
+  const listEl = $('projList');
+  // never rebuild the list under a drag or while a folder name is being typed in it
+  if (pdrag || listEl.contains(document.activeElement) && document.activeElement.matches('input')) return;
+  const total = all.reduce((s, p) => s + p.cost, 0) || 1;
+  $('projCount').textContent = t('projects.countAll', { n: all.length, word: plural(all.length, T.projectsWord) });
+  const row = (p, child, inFolder) => {
+    const on = p.name === state.project;
+    const open = p.group && (openGroups.has(p.group) || !!q || (!isGroup(state.project) && groupOf(state.project) === p.group));
+    const split = appList().filter(([k]) => p.apps[k]).map(([k, a]) => `<span data-wk="ps-${esc(p.name)}-${k}" style="width:${(p.apps[k] / (p.cost || 1) * 100).toFixed(1)}%;background:${a.color}"></span>`).join('');
+    const label = p.group
+      ? (state.renaming === p.group
+        ? `<input class="grp-name" data-rename="${esc(p.group)}" value="${esc(p.group)}" maxlength="60" aria-label="${t('group.rename')}">`
+        : `${ICON_FOLDER}<span class="gname">${esc(p.group)}</span><span class="cnt">${p.size}</span>`)
+      : esc(p.name || t('project.none'));
+    const sub = p.group ? `${t('group.count', { n: p.members.length, word: plural(p.members.length, T.projectsWord) })} · ` : '';
+    const btn = p.group
+      ? `<button class="proj-btn proj-tg ${open ? 'open' : ''}" data-tg="${esc(p.group)}" aria-expanded="${open}" title="${t(open ? 'group.collapse' : 'group.expand')}" aria-label="${t(open ? 'group.collapse' : 'group.expand')}: ${esc(p.group)}">${ICON_CHEV}</button>`
+      : `<button class="proj-btn proj-act" data-proj="${esc(p.name)}" title="${t('group.menu')}" aria-label="${t('group.menu')}: ${esc(p.name || t('project.none'))}" aria-haspopup="menu">${ICON_MORE}</button>`;
+    const kids = p.group && open ? p.members.filter(m => !q || hit(p) || hit(m)) : [];
+    return `<div class="proj-row ${child ? 'child' : ''} ${p.group ? 'folder' : ''}" data-kind="${p.group ? 'g' : 'p'}" data-name="${esc(p.group ?? p.name)}" ${inFolder ? `data-in="${esc(inFolder)}"` : ''}>
+      <a class="proj ${on ? 'on' : ''} ${p.group ? 'grp' : ''}" href="#projects/${encodeURIComponent(p.name)}" ${on ? 'aria-current="true"' : ''}>
+      <span class="pn">${label}</span><b>${money('pl-' + p.name, p.cost)}</b>
+      <div class="psplit">${split}</div><span class="note">${sub}${fmtTok(p.tokens)} · ${nf(0).format(p.cost / total * 100)}% · ${ago(p.last)}</span></a>${btn}</div>` +
+      (kids.length ? `<div class="proj-kids">${kids.map(m => row(m, true, p.group)).join('')}</div>` : '');
+  };
+  const fl = folders.filter(p => !q || hit(p) || p.members.some(hit)), sl = singles.filter(p => !q || hit(p));
+  const sugg = q ? [] : folderSuggestions().slice(0, 2);
+  let html = sugg.map(s => `<div class="proj-sugg" data-key="${esc(s.key)}" title="${esc(s.members.join(', '))}">
+      <span class="sg-i">${ICON_FOLDER}</span>
+      <div class="sg-t"><b>${esc(s.name)}</b><span class="cnt">${s.members.length}</span></div>
+      <div class="sg-m">${t('group.suggest')}</div>
+      <button class="link" data-sg="ok">${t('group.suggestOk')}</button><button class="sg-x" data-sg="no" title="${t('group.suggestNo')}" aria-label="${t('group.suggestNo')}">×</button></div>`).join('');
+  if (!groups().length && !q && all.length > 1) html += `<p class="proj-hint">${t('group.hint')}</p>`;
+  if (fl.length) html += `<div class="proj-sec">${t('group.folders')}</div>` + fl.map(p => row(p, false)).join('');
+  if (fl.length && sl.length) html += `<div class="proj-sec">${t('group.projects')}</div>`;
+  html += sl.map(p => row(p, false)).join('');
+  if (!fl.length && !sl.length) html += `<p class="note pad">${t(all.length ? 'projects.noMatch' : 'empty.period')}</p>`;
+  listEl.innerHTML = html;
+  const ren = listEl.querySelector('input.grp-name');
+  if (ren && !ren._focused) { ren._focused = true; ren.focus(); ren.select(); }
 }
+// Above a folder's numbers: which projects it holds, rename, ungroup.
+function renderGroupBar() {
+  const bar = $('grpBar'), sel = state.project;
+  bar.hidden = !isGroup(sel);
+  if (bar.hidden || bar.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+  const g = groups().find(x => G + x.name === sel); if (!g) return;
+  bar.innerHTML = `<span class="note">${ICON_FOLDER}${t('group.bar', { n: g.members.length, word: plural(g.members.length, T.projectsWord) })}: ${g.members.map(m => esc(m || t('project.none'))).join(', ')}</span>
+    <span class="grp-acts"><button class="link" data-gact="rename">${t('group.rename')}</button><button class="link" data-gact="ungroup">${t('group.ungroup')}</button></span>`;
+}
+
+// ---- folder editing (saved in settings, so the mini window and the next start see it too); every change can be undone
+const copyGroups = () => groups().map(g => ({ name: g.name, members: [...g.members] }));
+function saveGroups(next, toast) {
+  const before = copyGroups();
+  saveSettings({ projectGroups: next.filter(g => g.name && g.members.length) });
+  if (toast) showToast(toast, () => saveSettings({ projectGroups: before }));
+}
+function moveToGroup(proj, name, toast) {
+  const next = copyGroups().map(g => ({ ...g, members: g.members.filter(m => m !== proj) }));
+  if (name) {
+    let g = next.find(x => x.name === name); if (!g) next.push(g = { name, members: [] });
+    g.members.push(proj);
+    openGroups.add(name); saveOpen();
+  }
+  saveGroups(next, toast);
+}
+// Drop a project on another one: a new folder with both, named after what they have in common, with the name
+// open for typing right away (Enter keeps it, Esc too: the folder is already made).
+function makeFolder(members, select = true) {
+  const name = folderNameFor(members);
+  const next = copyGroups().map(g => ({ ...g, members: g.members.filter(m => !members.includes(m)) }));
+  next.push({ name, members: [...members] });
+  openGroups.add(name); saveOpen();
+  state.renaming = name;
+  if (select) { state.project = G + name; here = '#projects/' + encodeURIComponent(state.project); }
+  saveGroups(next, t('group.made', { name }));
+}
+function renameGroup(from, to) {
+  to = to.trim().slice(0, 60);
+  if (!to || to === from) return;
+  const next = copyGroups(), src = next.find(g => g.name === from);
+  if (!src) return;
+  const dst = next.find(g => g.name === to);
+  if (dst) { dst.members.push(...src.members); next.splice(next.indexOf(src), 1); } else src.name = to; // same name = merge the folders
+  if (openGroups.delete(from)) { openGroups.add(to); saveOpen(); }
+  if (state.project === G + from) { state.project = G + to; here = '#projects/' + encodeURIComponent(state.project); }
+  saveGroups(next);
+}
+function ungroup(name) {
+  if (state.project === G + name) state.project = null;
+  saveGroups(copyGroups().filter(g => g.name !== name), t('group.ungrouped', { name }));
+}
+$('grpBar').addEventListener('click', e => {
+  const act = e.target.closest('[data-gact]')?.dataset.gact, name = scopeName(state.project);
+  if (act === 'ungroup') ungroup(name);
+  if (act === 'rename') {
+    $('grpBar').innerHTML = `<form class="grp-rename"><input maxlength="60" value="${esc(name)}" aria-label="${t('group.rename')}"><button class="link">${t('group.save')}</button></form>`;
+    const inp = $('grpBar').querySelector('input'); inp.focus(); inp.select();
+    $('grpBar').querySelector('form').onsubmit = ev => { ev.preventDefault(); inp.blur(); renameGroup(name, inp.value); renderGroupBar(); };
+    inp.onkeydown = ev => { if (ev.key === 'Escape') { inp.blur(); renderGroupBar(); } };
+  }
+});
+// typing a folder name in the list
+$('projList').addEventListener('keydown', e => {
+  const inp = e.target.closest('input.grp-name'); if (!inp) return;
+  if (e.key === 'Enter') { e.preventDefault(); inp.blur(); }
+  if (e.key === 'Escape') { e.preventDefault(); inp.value = inp.dataset.rename; inp.blur(); }
+});
+$('projList').addEventListener('focusout', e => {
+  const inp = e.target.closest?.('input.grp-name'); if (!inp) return;
+  const from = inp.dataset.rename;
+  state.renaming = null;
+  if (inp.value.trim() && inp.value.trim() !== from) renameGroup(from, inp.value); else render();
+});
+$('projList').addEventListener('dblclick', e => {
+  const r = e.target.closest('.proj-row.folder'); if (!r || e.target.closest('input')) return;
+  state.renaming = r.dataset.name; render();
+});
+$('projList').addEventListener('click', e => {
+  if (e.target.closest('input.grp-name')) { e.preventDefault(); return; }
+  const tg = e.target.closest('.proj-tg');
+  if (tg) { const g = tg.dataset.tg; openGroups.has(g) ? openGroups.delete(g) : openGroups.add(g); saveOpen(); render(); return; }
+  const act = e.target.closest('.proj-act');
+  if (act) { openMoveMenu(act, act.dataset.proj); return; }
+  const sg = e.target.closest('[data-sg]');
+  if (sg) {
+    const box = sg.closest('.proj-sugg'), key = box.dataset.key;
+    if (sg.dataset.sg === 'ok') makeFolder(key.split('\u0001'));
+    else { dismissed.add(key); localStorage.folderTipsOff = JSON.stringify([...dismissed]); render(); }
+  }
+});
+
+// ---- drag a project onto another (new folder), onto a folder (add), or out of its folder
+let pdrag = null;
+function dropTarget(x, y) {
+  const el = document.elementFromPoint(x, y);
+  if (!el) return null;
+  if (el.closest('.proj-out') && groupOf(pdrag.name)) return { act: 'out' };
+  const row = el.closest('#projList .proj-row'); if (!row) return null;
+  const kind = row.dataset.kind, name = row.dataset.name, cur = groupOf(pdrag.name);
+  if (kind === 'p' && name === pdrag.name) return null;
+  if (kind === 'g') return name === cur ? null : { act: 'join', row, folder: name };
+  const its = groupOf(name);
+  if (its) return its === cur ? null : { act: 'join', row, folder: its };
+  return { act: 'merge', row, other: name };
+}
+function dragLabel(tg) {
+  if (!tg) return t('group.dragHint');
+  if (tg.act === 'out') return t('group.dropOut');
+  if (tg.act === 'join') return t('group.dropJoin', { name: tg.folder });
+  return t('group.dropMerge', { name: tg.other || t('project.none') });
+}
+$('projList').addEventListener('pointerdown', e => {
+  if (e.button !== 0 || e.target.closest('button, input')) return;
+  const row = e.target.closest('.proj-row'); if (!row) return;
+  if (pdrag) endDrag(false); // a second press while dragging: drop the first drag
+  e.preventDefault(); // no text selection; the click that follows still selects the project
+  pdrag = { row, kind: row.dataset.kind, name: row.dataset.name, x0: e.clientX, y0: e.clientY, id: e.pointerId, started: false };
+});
+addEventListener('pointermove', e => {
+  if (!pdrag || e.pointerId !== pdrag.id) return;
+  if (!pdrag.started) {
+    if (pdrag.kind !== 'p' || Math.hypot(e.clientX - pdrag.x0, e.clientY - pdrag.y0) < 8) return;
+    pdrag.started = true;
+    pdrag.row.classList.add('lifted');
+    document.body.classList.add('proj-dragging');
+    $('projOut').textContent = t('group.dropOut'); $('projOut').hidden = !groupOf(pdrag.name); // over the search box: nothing shifts
+    const g = pdrag.ghost = document.createElement('div');
+    g.className = 'proj-ghost';
+    g.innerHTML = `<b>${esc(pdrag.name || t('project.none'))}</b><span>${t('group.dragHint')}</span>`;
+    document.body.appendChild(g);
+    pdrag.over = null;
+  }
+  pdrag.ghost.style.transform = `translate(${e.clientX + 14}px, ${e.clientY + 12}px)`;
+  const tg = dropTarget(e.clientX, e.clientY);
+  if (pdrag.over?.row !== tg?.row || pdrag.over?.act !== tg?.act) {
+    pdrag.over?.row?.classList.remove('drop-merge', 'drop-join');
+    tg?.row?.classList.add(tg.act === 'merge' ? 'drop-merge' : 'drop-join');
+    $('projOut').classList.toggle('over', tg?.act === 'out');
+    pdrag.ghost.querySelector('span').textContent = dragLabel(tg);
+    pdrag.ghost.classList.toggle('ok', !!tg);
+    pdrag.over = tg;
+  }
+  // near the top or bottom edge of the list: scroll it
+  const list = $('projList'), r = list.getBoundingClientRect(), edge = 36;
+  if (e.clientY < r.top + edge) list.scrollTop -= 12; else if (e.clientY > r.bottom - edge) list.scrollTop += 12;
+});
+function endDrag(drop) {
+  const d = pdrag; pdrag = null;
+  if (!d?.started) return;
+  d.ghost.remove();
+  d.row.classList.remove('lifted');
+  d.over?.row?.classList.remove('drop-merge', 'drop-join');
+  document.body.classList.remove('proj-dragging');
+  $('projOut').hidden = true; $('projOut').classList.remove('over');
+  suppressClick = performance.now();
+  const tg = drop ? d.over : null;
+  if (tg?.act === 'merge') makeFolder([tg.other, d.name]);
+  else if (tg?.act === 'join') moveToGroup(d.name, tg.folder, t('group.added', { name: d.name || t('project.none'), folder: tg.folder }));
+  else if (tg?.act === 'out') moveToGroup(d.name, null, t('group.taken', { name: d.name || t('project.none') }));
+  else render();
+}
+let suppressClick = 0; // a drag ends with a click on whatever is under the pointer: ignore it
+document.addEventListener('click', e => { if (performance.now() - suppressClick < 300 && e.target.closest('#projList')) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+addEventListener('pointerup', e => { if (pdrag && e.pointerId === pdrag.id) endDrag(true); });
+addEventListener('pointercancel', () => endDrag(false));
+addEventListener('keydown', e => { if (e.key === 'Escape' && pdrag?.started) endDrag(false); });
+addEventListener('blur', () => endDrag(false));
+
+// ---- small message at the bottom with Undo
+let toastTimer = 0;
+function showToast(text, undo) {
+  const el = $('toast');
+  el.innerHTML = `<span>${esc(text)}</span>` + (undo ? `<button class="link">${t('group.undo')}</button>` : '');
+  el.hidden = false;
+  el.querySelector('button')?.addEventListener('click', () => { el.hidden = true; undo(); });
+  clearTimeout(toastTimer); toastTimer = setTimeout(() => { el.hidden = true; }, 6000);
+}
+
+// "…" menu next to a project: the same as dragging, for the keyboard and for anyone who prefers a menu
+function openMoveMenu(anchor, proj) {
+  const menu = $('projMenu'), cur = groupOf(proj);
+  menu.innerHTML = `<div class="pop-h">${t('group.menuTitle', { name: esc(proj || t('project.none')) })}</div>` +
+    groups().map(g => `<button role="menuitem" data-g="${esc(g.name)}" class="${g.name === cur ? 'on' : ''}">${ICON_FOLDER}<span>${esc(g.name)}</span><small>${g.members.length}</small></button>`).join('') +
+    (cur ? `<button role="menuitem" data-g="" class="muted">${t('group.none')}</button>` : '') +
+    `<form class="pop-new"><input maxlength="60" placeholder="${t('group.newPh')}" aria-label="${t('group.newPh')}"><button class="link">${t('group.create')}</button></form>`;
+  menu.hidden = false; menu._proj = proj;
+  const r = anchor.getBoundingClientRect(), w = menu.offsetWidth, h = menu.offsetHeight;
+  menu.style.left = Math.max(8, Math.min(r.right + 6, innerWidth - w - 8)) + 'px';
+  menu.style.top = Math.max(8, Math.min(r.top - 6, innerHeight - h - 8)) + 'px';
+  (groups().length ? menu.querySelector('button') : menu.querySelector('input')).focus();
+}
+const closeMoveMenu = () => { $('projMenu').hidden = true; };
+$('projMenu').addEventListener('click', e => {
+  const b = e.target.closest('button[data-g]'); if (!b) return;
+  const proj = $('projMenu')._proj, g = b.dataset.g || null;
+  moveToGroup(proj, g, g ? t('group.added', { name: proj || t('project.none'), folder: g }) : t('group.taken', { name: proj || t('project.none') }));
+  closeMoveMenu();
+});
+$('projMenu').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = e.target.querySelector('input').value.trim().slice(0, 60); if (!name) return;
+  const proj = $('projMenu')._proj;
+  moveToGroup(proj, name, t('group.added', { name: proj || t('project.none'), folder: name })); closeMoveMenu();
+});
+addEventListener('pointerdown', e => { if (!$('projMenu').hidden && !e.target.closest('#projMenu, .proj-act')) closeMoveMenu(); }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('projMenu').hidden) closeMoveMenu(); });
 $('projSearch').addEventListener('input', e => { state.projectQuery = e.target.value; render(); });
 
 // ---------------------------------------------------------------- sessions
@@ -596,7 +1315,7 @@ function renderSessions(el, project, max) {
   const vis = new Set(appIds());
   const filterApp = project == null && state.view === 'sessions' ? state.sessionApp : 'all';
   const list = (state.data.sessions || []).filter(s =>
-    vis.has(s.app) && (project == null || (s.project || '') === project) && (filterApp === 'all' || s.app === filterApp) &&
+    vis.has(s.app) && projOk(s.project || '', project) && (filterApp === 'all' || s.app === filterApp) &&
     Date.now() - s.lastTs < 7 * DAY && (s.calls >= 8 || Date.now() - s.lastTs < 10 * 60e3)).slice(0, max);
   if (!list.length) { el.innerHTML = `<p class="note">${t('sessions.none')}</p>`; return; }
   el.innerHTML = list.map(s => {
@@ -617,12 +1336,15 @@ $('sessFilter').addEventListener('click', e => {
 
 // ---------------------------------------------------------------- rhythm heatmap
 function renderRhythm(el) {
-  const from = Date.now() - 30 * DAY, grid = Array.from({ length: 7 }, () => new Array(24).fill(0));
-  let total = 0;
-  for (const r of state.data.rows) {
-    if (r[0] < from) continue;
-    const d = new Date(r[0]); grid[(d.getDay() + 6) % 7][d.getHours()] += r.cost; total += r.cost;
-  }
+  const { grid, total } = memo(`r|${Math.floor(Date.now() / 3600e3)}`, () => {
+    const from = Date.now() - 30 * DAY, grid = Array.from({ length: 7 }, () => new Array(24).fill(0));
+    let total = 0;
+    for (const r of state.data.rows) {
+      if (r[0] < from) continue;
+      const d = new Date(r[0]); grid[(d.getDay() + 6) % 7][d.getHours()] += r.cost; total += r.cost;
+    }
+    return { grid, total };
+  });
   const max = Math.max(...grid.flat());
   if (!max) { el.innerHTML = `<p class="note">${t('rhythm.none')}</p>`; return; }
   const sum = (a, b) => grid.reduce((s, row) => s + row.slice(a, b).reduce((x, y) => x + y, 0), 0);
@@ -667,16 +1389,182 @@ $('priceTable').addEventListener('click', e => {
   const m = e.target.dataset.reset; if (!m) return;
   state.rules.models = state.rules.models.filter(r => r !== pinRule(m)); saveRules();
 });
+// ---- price history: how list prices changed (llm-prices.com); old usage is priced at the rate of its day
+state.histMode = 'used';
+state.histQuery = '';
+async function loadPriceHistory(force) {
+  if (state.priceHist && !force) return;
+  try { state.priceHist = await tt.getPriceHistory(); } catch (e) { console.error(e); state.priceHist = { prices: [], used: {} }; }
+  if (state.view === 'prices') renderPriceHistory();
+}
+const histDate = ms => new Date(ms).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const usd = v => v == null ? '–' : '$' + nf(v >= 10 ? 2 : v >= 1 ? 2 : 3).format(v);
+// One model's prices over time, oldest first: [{ from, to, in, out, cacheRead }]
+function histRows(segs) {
+  const now = Date.now();
+  return segs.map((s, i) => {
+    const prev = segs[i - 1], ch = prev && prev.in ? (s.in - prev.in) / prev.in * 100 : null;
+    const when = s.from > now ? t('hist.planned', { when: histDate(s.from) }) : s.from <= 0 ? (s.to ? t('hist.until', { when: histDate(s.to) }) : t('hist.always')) : t('hist.since', { when: histDate(s.from) }) + (s.to && s.to <= now ? ' – ' + histDate(s.to) : '');
+    return `<div class="hseg ${s.from > now ? 'planned' : ''} ${!s.to || s.to > now ? (s.from <= now ? 'now' : '') : 'past'}">
+      <span class="hwhen">${when}</span><span class="hp">${usd(s.in)} <i>/</i> ${usd(s.out)}</span><span class="hc">${usd(s.cacheRead)}</span>
+      ${ch == null ? '<span></span>' : `<span class="hch ${ch > 0 ? 'up' : 'down'}">${ch > 0 ? '+' : ''}${nf(0).format(ch)}%</span>`}</div>`;
+  }).join('');
+}
+function renderPriceHistory() {
+  const box = $('priceHist'), H = state.priceHist;
+  if (!H) { box.innerHTML = `<p class="note">${t('limit.loading')}</p>`; loadPriceHistory(); return; }
+  const q = state.histQuery.toLowerCase();
+  let groups;
+  if (state.histMode === 'used') {
+    groups = Object.entries(H.used || {}).map(([model, segs]) => ({ title: model, sub: segs[0]?.id, segs: segs.map(s => ({ ...s, cacheRead: s.cacheRead })) }));
+  } else {
+    const by = new Map();
+    for (const p of H.prices || []) {
+      if (!by.has(p.id)) by.set(p.id, { title: p.name || p.id, sub: p.vendor, segs: [] });
+      by.get(p.id).segs.push({ from: p.from_date ? Date.parse(p.from_date + 'T00:00:00Z') : 0, to: p.to_date ? Date.parse(p.to_date + 'T00:00:00Z') : null, in: p.input, out: p.output, cacheRead: p.input_cached });
+    }
+    groups = [...by.values()];
+  }
+  groups = groups.filter(g => !q || (g.title + ' ' + (g.sub || '')).toLowerCase().includes(q));
+  groups.forEach(g => g.segs.sort((a, b) => a.from - b.from));
+  // models whose price changed first, then by name
+  groups.sort((a, b) => (b.segs.length > 1) - (a.segs.length > 1) || a.title.localeCompare(b.title));
+  const changed = groups.filter(g => g.segs.length > 1).length;
+  const head = `<div class="sec-head"><div><h2>${t('hist.title')}</h2><p class="note wide">${t('hist.note')}</p>
+      <p class="note">${H.fetchedAt ? t('hist.fetched', { when: new Date(H.fetchedAt).toLocaleString(locale(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) }) : t('prices.never')} · <a class="link" href="https://www.llm-prices.com" data-ext>llm-prices.com</a></p></div>
+      <div class="hist-tools"><div class="seg small"><button data-hmode="used" aria-pressed="${state.histMode === 'used'}">${t('hist.used')}</button><button data-hmode="all" aria-pressed="${state.histMode === 'all'}">${t('hist.all', { n: new Set((H.prices || []).map(p => p.id)).size })}</button></div>
+      <input type="search" id="histSearch" value="${esc(state.histQuery)}" placeholder="${t('hist.search')}" aria-label="${t('hist.search')}"></div></div>`;
+  const body = groups.length ? groups.map(g => `<div class="hmodel ${g.segs.length > 1 ? 'changed' : ''}">
+      <div class="hname"><b>${esc(g.title)}</b>${g.sub && g.sub !== g.title ? `<small>${esc(g.sub)}</small>` : ''}${g.segs.length > 1 ? `<span class="cnt">${t('hist.changes', { n: g.segs.length - 1 })}</span>` : ''}</div>
+      <div class="hsegs">${g.segs.length ? histRows(g.segs) : `<span class="note">${t('hist.noData')}</span>`}</div></div>`).join('')
+    : `<p class="note pad">${t('hist.none')}</p>`;
+  const legend = `<div class="hmodel hhead"><div></div><div class="hseg hlegend"><span>${t('hist.when')}</span><span>${t('hist.inout')}</span><span>${t('col.crPrice')}</span><span></span></div></div>`;
+  const keep = document.activeElement?.id === 'histSearch' ? document.activeElement.selectionStart : null;
+  box.innerHTML = head + `<p class="note hist-sum">${t('hist.summary', { n: changed })}</p>` + legend + body;
+  if (keep != null) { const i = $('histSearch'); i.focus(); i.setSelectionRange(keep, keep); }
+}
+$('priceHist').addEventListener('click', e => {
+  const b = e.target.closest('[data-hmode]'); if (b) { state.histMode = b.dataset.hmode; renderPriceHistory(); return; }
+  const a = e.target.closest('a[data-ext]'); if (a) { e.preventDefault(); tt.openUrl?.(a.href); }
+});
+$('priceHist').addEventListener('input', e => { if (e.target.id === 'histSearch') { state.histQuery = e.target.value; renderPriceHistory(); } });
 $('fetchPrices').onclick = async () => {
   const b = $('fetchPrices'); b.disabled = true; b.textContent = t('prices.fetching');
-  try { state.data.prices = await tt.refreshPrices(); b.textContent = t('prices.done'); render(); }
+  try { state.data.prices = await tt.refreshPrices(); b.textContent = t('prices.done'); await loadPriceHistory(true); load(); }
   catch { b.textContent = t('prices.failed'); }
   setTimeout(() => { b.disabled = false; b.textContent = t('prices.fetch'); }, 2000);
 };
 
 // ---------------------------------------------------------------- settings
+// A list that opens from a button: one row per choice (name, a second name, ✓), always inside the window.
+// It lives at the end of <body>, so nothing in the page (scrolling, animations) can move it off its button.
+// A list that opens from a button: one row per choice (name, a second name, ✓), always inside the window.
+// It lives at the end of <body>, so nothing in the page (scrolling, animations) can move it off its button.
+// `build()` returns the rows: [id, name, second name] or [null, null, null, heading]; a 5th item true/false adds
+// a star (favourite) that toggles in place through `onStar(id)` without closing the list.
+function openPicker(btn, build, cur, onPick, onStar) {
+  const m = $('picker');
+  if (!m.hidden && m._btn === btn) { closePicker(); return; }
+  Object.assign(m, { _btn: btn, _pick: onPick, _star: onStar, _build: build, _cur: cur });
+  fillPicker();
+  m.hidden = false;
+  btn.setAttribute('aria-expanded', 'true');
+  const r = btn.getBoundingClientRect(), below = innerHeight - r.bottom - 12, above = r.top - 12, down = below >= Math.min(m.scrollHeight, above);
+  m.style.maxHeight = Math.max(160, Math.min(460, down ? below : above)) + 'px';
+  m.style.minWidth = Math.max(260, r.width) + 'px';
+  m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + 'px';
+  m.style.top = (down ? r.bottom + 6 : r.top - 6 - m.offsetHeight) + 'px';
+  const on = m.querySelector('[aria-checked="true"]');
+  on?.focus({ preventScroll: true }); on?.scrollIntoView({ block: 'nearest' });
+}
+function fillPicker() {
+  const m = $('picker'), cur = m._cur, top = m.scrollTop;
+  m.innerHTML = m._build().map(([id, a, b, head, star]) => head
+    ? `<div class="pk-head">${esc(head)}</div>`
+    : `<button role="menuitemradio" data-id="${esc(id)}" aria-checked="${id === cur}" class="${star == null ? '' : 'has-star'}"><b>${esc(a)}</b><small>${b && b !== a ? esc(b) : ''}</small>` +
+      (star == null ? '' : `<span class="pk-star ${star ? 'on' : ''}" data-star="${esc(id)}" role="checkbox" aria-checked="${star}" title="${t(star ? 'cur.unstar' : 'cur.star')}" aria-label="${t(star ? 'cur.unstar' : 'cur.star')}">${star ? '★' : '☆'}</span>`) +
+      `<i>${id === cur ? '✓' : ''}</i></button>`).join('');
+  m.scrollTop = top;
+}
+function closePicker() { const m = $('picker'); m.hidden = true; m._btn?.setAttribute('aria-expanded', 'false'); m._btn = null; }
+$('picker').addEventListener('click', e => {
+  const m = $('picker'), st = e.target.closest('[data-star]');
+  if (st) { e.stopPropagation(); m._star?.(st.dataset.star); fillPicker(); return; } // a star: keep the list open
+  const b = e.target.closest('[data-id]'); if (!b) return;
+  const pick = m._pick; closePicker(); pick(b.dataset.id);
+});
+$('picker').addEventListener('keydown', e => {
+  if (e.key === 'f' || e.key === '*') { const b = document.activeElement?.closest?.('[data-id]'); const st = b?.querySelector('[data-star]'); if (st) { e.preventDefault(); $('picker')._star?.(st.dataset.star); fillPicker(); $('picker').querySelector(`[data-id="${b.dataset.id}"]`)?.focus(); } return; }
+  if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return;
+  e.preventDefault();
+  const all = [...$('picker').querySelectorAll('[data-id]')], i = all.indexOf(document.activeElement);
+  all[Math.max(0, Math.min(all.length - 1, i + (e.key === 'ArrowDown' ? 1 : -1)))]?.focus();
+});
+addEventListener('pointerdown', e => { if (!$('picker').hidden && !e.target.closest('#picker') && e.target.closest('button') !== $('picker')._btn) closePicker(); }, true);
+addEventListener('keydown', e => { if (e.key === 'Escape' && !$('picker').hidden) closePicker(); });
+const CHEVRON = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+// Language: own name, and the name in the current language next to it; "System" first.
+function renderLangPick() {
+  const st = state.data.settings || {}, cur = st.language && st.language !== 'auto' ? st.language : 'auto';
+  const sys = LANGS.find(l => l[0] === systemLang());
+  const label = cur === 'auto' ? `${t('set.langAuto')} · ${sys[1]}` : (LANGS.find(l => l[0] === cur) || LANGS[0])[1];
+  $('langBtn').innerHTML = `<span>${esc(label)}</span>${CHEVRON}`;
+}
+$('langBtn').addEventListener('click', () => {
+  const st = state.data.settings || {}, cur = st.language && st.language !== 'auto' ? st.language : 'auto';
+  const names = (() => { try { return new Intl.DisplayNames([locale()], { type: 'language' }); } catch { return null; } })();
+  const sys = LANGS.find(l => l[0] === systemLang());
+  openPicker($('langBtn'), () => [['auto', t('set.langAuto'), sys[1]], ...LANGS.map(([id, own]) => [id, own, id === lang ? '' : names?.of(id) || ''])], cur,
+    id => saveSettings({ language: id }));
+});
+
+// Currency: one list, opened from the top bar or from Settings. Your favourites (★) are on top; the star on any
+// row adds it to or takes it off them without closing the list.
+const curName = code => { try { return new Intl.DisplayNames([locale()], { type: 'currency' }).of(code); } catch { return code; } };
+const curLabel = c => curSymbol(c) === c ? c : `${curSymbol(c)}  ${c}`;
+function currencyRows() {
+  const per = state.data.fx?.perUsd || {}, fav = favCurrencies(), avail = CURRENCIES.filter(c => c === 'USD' || per[c] || !state.data.fx);
+  return [[null, null, null, t('cur.favs')], ...fav.filter(c => avail.includes(c)).map(c => [c, curLabel(c), curName(c), null, true]),
+    [null, null, null, t('cur.all')], ...avail.filter(c => !fav.includes(c)).map(c => [c, curLabel(c), curName(c), null, false])];
+}
+function toggleFavCurrency(c) {
+  const fav = favCurrencies();
+  let next = fav.includes(c) ? fav.filter(x => x !== c) : [...fav, c];
+  if (!next.length) next = [c]; // never none
+  if (next.length > MAX_FAVS) next = next.slice(next.length - MAX_FAVS);
+  saveSettings({ currencies: next });
+}
+function openCurrencies(btn) {
+  openPicker(btn, currencyRows, currency(), c => { if (c !== currency()) { state.nextTween = 1100; saveSettings({ currency: c }); } }, toggleFavCurrency);
+}
+function renderCurrencyPick() {
+  $('curBtn').innerHTML = `<span><b>${esc(currency())}</b> ${esc(curName(currency()))}</span>${CHEVRON}`;
+}
+$('curBtn').addEventListener('click', () => openCurrencies($('curBtn')));
+$('curSwitch').addEventListener('click', () => openCurrencies($('curSwitch')));
+
+// ---- a newer version on GitHub: a note in the menu and in Settings → About
+function renderUpdate() {
+  const u = state.data?.update, st = state.data?.settings || {};
+  const has = !!(u && u.available && st.updateCheck !== false);
+  $('updBanner').hidden = !has;
+  if (has) $('updBanner').innerHTML = `<b>${t('upd.available', { v: esc(u.latest) })}</b><span>${t('upd.get')}</span>`;
+  if (!$('updNote')) return;
+  $('setUpdates').checked = st.updateCheck !== false;
+  $('updNote').textContent = !u || !u.checkedAt ? '' : u.error ? t('upd.error') : u.available ? t('upd.available', { v: u.latest }) : t('upd.latest', { v: tt.version || '' });
+}
+$('updBanner').addEventListener('click', () => { const u = state.data?.update; if (u?.url) tt.openUrl?.(u.url); });
+$('setUpdates').onchange = e => { saveSettings({ updateCheck: e.target.checked }); if (e.target.checked) checkUpdates(); };
+async function checkUpdates() {
+  const b = $('updCheck'); b.disabled = true; b.textContent = t('limit.checking');
+  try { state.data.update = await tt.checkUpdate(); } catch (e) { console.error(e); }
+  b.disabled = false; b.textContent = t('upd.check'); renderUpdate();
+}
+$('updCheck').onclick = checkUpdates;
 function renderSettings() {
   const st = state.data.settings || {}, fx = state.data.fx;
+  renderLangPick();
   for (const seg of document.querySelectorAll('.seg[data-setting]')) {
     const cur = String(st[seg.dataset.setting] ?? '');
     seg.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === cur));
@@ -686,8 +1574,11 @@ function renderSettings() {
   if (focus !== $('setMonthly')) $('setMonthly').value = st.monthlyBudget || '';
   document.querySelectorAll('.cur-code').forEach(el => { el.textContent = currency(); });
   $('setAlerts').checked = st.alerts !== false;
+  $('setRenew').checked = st.renewAlerts === true;
   const per = fx?.perUsd || {};
-  $('fxNote').textContent = fx ? t('fx.note', { date: fx.date, src: fx.source || '', rates: ['EUR', 'PLN', 'GBP'].filter(c => per[c]).map(c => `${nf(4).format(per[c])} ${c}`).join(' · ') }) : t('fx.none');
+  $('fxNote').textContent = fx ? t('fx.note', { date: fx.date, src: fx.source || '', rates: favCurrencies().filter(c => c !== 'USD' && per[c]).map(c => `${nf(per[c] >= 100 ? 2 : 4).format(per[c])} ${c}`).join(' · ') }) : t('fx.none');
+  renderCurrencyPick();
+  $('curNote').textContent = t('cur.note');
   state.exportPeriod ||= state.period;
   $('expPeriod').innerHTML = PERIODS.map(p => `<button data-p="${p}" aria-pressed="${p === state.exportPeriod}">${t('period.' + p)}</button>`).join('');
   $('csvBtn').textContent = t('export.btn2');
@@ -697,14 +1588,36 @@ function renderSettings() {
   $('dataDir').textContent = state.data.dataDir || '';
   $('verText').textContent = t('about.version', { v: tt.version || '' });
 }
-const saveSettings = async (patch, animate) => { state.data.settings = await tt.setSettings(patch); render(animate); };
+// A change shows at once; saving runs behind it, one call at a time, with changes made meanwhile merged into
+// the next call. So 50 fast clicks = a few saves, and what is saved is always the last click.
+let settingsQueue = null, settingsSaving = null;
+const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+function saveSettings(patch, animate) {
+  state.data.settings = { ...state.data.settings, ...patch };
+  render(animate);
+  settingsQueue = { ...settingsQueue, ...patch };
+  return settingsSaving ||= (async () => {
+    try {
+      while (settingsQueue) {
+        const p = settingsQueue; settingsQueue = null;
+        const saved = await tt.setSettings(p);
+        // the app may correct a value (unknown currency, wrong type): take its version unless more changes are queued
+        if (!settingsQueue && saved && !sameJson(saved, state.data.settings)) { state.data.settings = saved; render(); }
+      }
+    } catch (e) {
+      console.error(e); settingsQueue = null; setTimeout(load); // out of sync: reload what is really saved
+    } finally { settingsSaving = null; }
+  })();
+}
+const settingsBusy = () => !!(settingsSaving || settingsQueue);
 document.querySelectorAll('.seg[data-setting]').forEach(seg => seg.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return; if (seg.dataset.setting === 'currency') state.nextTween = 1100; saveSettings({ [seg.dataset.setting]: b.dataset.v });
 }));
 $('setDaily').onchange = e => saveSettings({ dailyBudget: Math.max(0, Number(e.target.value) || 0) });
 $('setMonthly').onchange = e => saveSettings({ monthlyBudget: Math.max(0, Number(e.target.value) || 0) });
 $('setAlerts').onchange = e => saveSettings({ alerts: e.target.checked });
-$('curSwitch').addEventListener('click', e => { const c = e.target.dataset.c; if (c && c !== currency()) { state.nextTween = 1100; saveSettings({ currency: c }); } });
+$('setRenew').onchange = e => saveSettings({ renewAlerts: e.target.checked });
+
 $('expPeriod').addEventListener('click', e => { const p = e.target.dataset.p; if (p) { state.exportPeriod = p; renderSettings(); } });
 // Reorder / show-hide list used for tools and the side menu.
 function renderOrderList(el, field, items) {
@@ -731,7 +1644,8 @@ function renderOrderList(el, field, items) {
     if (j < 0 || j >= list.length) return;
     [list[i], list[j]] = [list[j], list[i]];
     const id = list[j];
-    save(list).then(() => el.querySelector(`.ord[data-id="${id}"] .ord-grip`)?.focus());
+    save(list);
+    afterRender(() => el.querySelector(`.ord[data-id="${id}"] .ord-grip`)?.focus());
   };
   // Mouse / touch: drag the whole row by its grip; the others slide out of the way.
   el.onpointerdown = e => {
@@ -767,7 +1681,7 @@ function renderOrderList(el, field, items) {
 }
 $('csvBtn').onclick = async () => {
   const p = state.exportPeriod || state.period, rg = range(p, minTs);
-  const res = await tt.exportCsv(rg.from, rg.to, `token-tracker-${p}.csv`);
+  const res = await tt.exportCsv(rg.from, rg.to, `tallyo-${p}.csv`);
   $('csvNote').textContent = res ? t('export.saved', { path: res }) : '';
 };
 $('openData').onclick = () => tt.openDataDir();
@@ -791,7 +1705,9 @@ const miniPrefs = () => ({
 function renderMini() {
   const mp = miniPrefs(), tokens = mp.metric === 'tokens';
   const rg = range(mp.period, minTs), s = summarize(rg.from, rg.to, null), L = state.data.limits || {};
-  const worst = k => (L[k]?.windows || []).filter(w => !w.paused && pinned(k, w)).sort((a, b) => b.usedPct - a.usedPct)[0];
+  // the most used limit right now (one whose renewal time has passed counts as fresh, 0 %)
+  const used = w => w.resetsAt && w.resetsAt < Date.now() ? 0 : w.usedPct;
+  const worst = k => (L[k]?.windows || []).filter(w => !w.paused && pinned(k, w)).sort((a, b) => used(b) - used(a))[0];
   const seg = (name, opts, cur) => `<div class="mini-seg" data-mini="${name}">` + opts.map(([v, label]) => `<button data-v="${v}" aria-pressed="${v === cur}">${label}</button>`).join('') + '</div>';
   const big = tokens ? num('mini-big-tok', s.total.tokens, 'tokbig', 'b') : num('mini-big-cost', toCur(s.total.cost), 'curbig', 'b');
   const small = tokens ? fmtMoney(s.total.cost) : fmtTok(s.total.tokens);
@@ -818,7 +1734,7 @@ function renderMini() {
 
 // ---------------------------------------------------------------- events + loading
 function setPeriod(p) { state.period = localStorage.period = p; render(); }
-$('periods').addEventListener('click', e => { const p = e.target.dataset.p; if (p && p !== state.period) setPeriod(p); });
+$('periods').addEventListener('click', e => { const p = e.target.dataset.p; if (p && !wasPressed(e.target) && p !== state.period) setPeriod(p); });
 for (const id of ['ov-metric', 'pr-metric']) $(id).addEventListener('click', e => {
   const m = e.target.dataset.m; if (!m) return; state.metric = m;
   document.querySelectorAll('.toggle [data-m]').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === m)); render();
@@ -827,20 +1743,41 @@ $('miniBtn').onclick = () => tt.openMini();
 addEventListener('keydown', e => {
   if (e.target.matches('input, select, textarea')) return;
   const n = Number(e.key);
-  if (e.altKey && n >= 1 && n <= VIEWS.length) location.hash = '#' + VIEWS[n - 1];
+  if (e.altKey && n >= 1 && n <= VIEWS.length) go('#' + VIEWS[n - 1]);
   else if (!e.ctrlKey && !e.metaKey && !e.altKey && n >= 1 && n <= PERIODS.length) setPeriod(PERIODS[n - 1]);
 });
 let rz, lastW = 0;
 new ResizeObserver(() => { const w = innerWidth; if (w === lastW) return; lastW = w; clearTimeout(rz); rz = setTimeout(render, 60); }).observe(document.body);
 setInterval(() => { if (state.data) render(); }, 60e3); // countdowns and "x min ago"
 
-async function load() {
+// One load at a time; asks that come in meanwhile are merged into one more load after it. Two loads in
+// flight could finish out of order and leave older data on screen.
+let loading = null, loadAgain = false;
+function load() {
+  if (loading) { loadAgain = true; return loading; }
+  return loading = (async () => {
+    try { do { loadAgain = false; await loadOnce(); } while (loadAgain); } finally { loading = null; }
+  })();
+}
+// Data changed in the background (logs, limits): reload when the user pauses clicking (at most 2 s later).
+let bgTimer = 0, bgSince = 0;
+function loadSoon() {
+  bgSince ||= performance.now();
+  clearTimeout(bgTimer);
+  const quiet = performance.now() - lastInput, waited = performance.now() - bgSince;
+  if (quiet >= 300 || waited >= 2000) { bgSince = 0; load(); return; }
+  bgTimer = setTimeout(loadSoon, 300 - quiet);
+}
+async function loadOnce() {
   try {
-    const [d, rules] = await Promise.all([tt.getState(), state.rules ? null : tt.getRules()]);
+    const [d, rules] = await Promise.all([tt.getState(state.data?.rowsVersion), state.rules ? null : tt.getRules()]);
     const first = !state.data;
+    // Only the rows from `rowsFrom` on came back (see Engine::state_since): keep ours before that hour.
+    if (d.rowsFrom != null && state.allRows) d.rows = d.rowsFrom >= 8.64e15 && !d.rows.length ? state.allRows : state.allRows.filter(r => r[0] < d.rowsFrom).concat(d.rows);
+    if (!first && settingsBusy()) d.settings = state.data.settings; // a save is on its way: keep what the user just picked
     // Same data as on screen (e.g. the echo of a setting we just saved): don't redraw.
-    const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
-    if (!first && d.scannedAt === state.data.scannedAt && same(d.settings, state.data.settings) && same(d.limits, state.data.limits) && same(d.fx, state.data.fx) && same(d.prices, state.data.prices)) return;
+    const same = sameJson;
+    if (!first && d.scannedAt === state.data.scannedAt && same(d.settings, state.data.settings) && same(d.limits, state.data.limits) && same(d.fx, state.data.fx) && same(d.prices, state.data.prices) && same(d.update, state.data.update)) return;
     state.data = d; state.allRows = d.rows; state.usedApps = new Set(d.rows.map(r => r[1])); if (rules) state.rules = rules;
     document.body.classList.toggle('platform-' + tt.platform, true);
     if (first && tt.win && tt.platform !== 'darwin' && tt.platform !== 'browser') {
@@ -856,5 +1793,7 @@ async function load() {
   }
 }
 if (MINI) { document.body.classList.add('is-mini'); $('mini').hidden = false; }
-tt.onUpdate(() => load());
+tt.onUpdate(() => loadSoon());
+// Settings changed in another window (mini window, tray): take them unless this window is saving its own.
+tt.onSettings?.(s => { if (state.data && s && !settingsBusy() && !sameJson(s, state.data.settings)) { state.data.settings = s; render(); } });
 document.fonts.ready.then(load);

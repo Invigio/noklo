@@ -12,6 +12,39 @@ use std::path::{Path, PathBuf};
 use std::sync::{Mutex, RwLock};
 
 const HOUR: i64 = 3_600_000;
+/// `rowsFrom` when no row changed (any date beyond the last one JS can hold).
+pub const ROWS_UNCHANGED: i64 = 8_640_000_000_000_000;
+
+/// Which hours changed in each recent scan, so a window that already holds version v gets only the rows
+/// from the earliest changed hour on instead of all of them (a long history is megabytes of JSON).
+#[derive(Default)]
+struct RowsLog {
+    version: u64,
+    changes: std::collections::VecDeque<(u64, i64)>,
+}
+
+/// Earliest hour whose rows differ between two snapshots (added, removed or changed), or None.
+fn first_changed_hour(old: &[Row], new: &[Row]) -> Option<i64> {
+    let key = |r: &Row| (r.0, r.1.clone(), r.2.clone(), r.10.clone());
+    let before: HashMap<_, &Row> = old.iter().map(|r| (key(r), r)).collect();
+    let mut min: Option<i64> = None;
+    let mut low = |h: i64| min = Some(min.map_or(h, |m: i64| m.min(h)));
+    let mut matched = 0;
+    for r in new {
+        match before.get(&key(r)) {
+            Some(o) if *o == r => matched += 1,
+            Some(_) => { matched += 1; low(r.0) }
+            None => low(r.0),
+        }
+    }
+    if matched < old.len() {
+        let now: HashSet<_> = new.iter().map(key).collect();
+        for r in old.iter().filter(|r| !now.contains(&key(r))) {
+            low(r.0);
+        }
+    }
+    min
+}
 const CACHE_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -24,7 +57,7 @@ fn items(ids: &[&str]) -> Vec<LayoutItem> {
     ids.iter().map(|i| LayoutItem { id: (*i).into(), visible: true }).collect()
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase", default)]
 pub struct Settings {
     pub language: String,
@@ -34,12 +67,46 @@ pub struct Settings {
     pub daily_budget: f64,
     pub monthly_budget: f64,
     pub alerts: bool,
+    /// System notification when a plan limit renews.
+    pub renew_alerts: bool,
     /// Order and visibility of the tools (Antigravity, Claude Code, Codex).
     pub tools: Vec<LayoutItem>,
     /// Order and visibility of the side menu.
     pub nav: Vec<LayoutItem>,
     /// Limit windows shown on Overview ("tool|kind|scope"); None = sensible default.
     pub overview_limits: Option<Vec<String>>,
+    /// Folders that merge several projects into one ("app" = "app-web" + "app-api").
+    pub project_groups: Vec<ProjectGroup>,
+    /// Currencies in the switch at the top, in order (ISO codes).
+    pub currencies: Vec<String>,
+    /// Ask GitHub now and then whether a newer version is out.
+    pub update_check: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct ProjectGroup {
+    pub name: String,
+    pub members: Vec<String>,
+}
+
+/// Folders as the UI may rely on them: a trimmed, non-empty, unique name; each project in one folder at most
+/// (the first one wins); no empty folders.
+fn clean_groups(groups: &[ProjectGroup]) -> Vec<ProjectGroup> {
+    let mut out: Vec<ProjectGroup> = Vec::new();
+    let mut taken = HashSet::new();
+    for g in groups {
+        let name: String = g.name.trim().chars().take(60).collect();
+        if name.is_empty() {
+            continue;
+        }
+        let members: Vec<String> = g.members.iter().filter(|m| taken.insert((*m).clone())).cloned().collect();
+        match out.iter_mut().find(|o| o.name == name) {
+            Some(o) => o.members.extend(members),
+            None => out.push(ProjectGroup { name, members }),
+        }
+    }
+    out.retain(|g| !g.members.is_empty());
+    out
 }
 
 impl Default for Settings {
@@ -52,9 +119,13 @@ impl Default for Settings {
             daily_budget: 0.0,
             monthly_budget: 0.0,
             alerts: true,
+            renew_alerts: false,
             tools: items(&["antigravity", "claude", "codex"]),
             nav: items(&["overview", "projects", "limits", "sessions", "prices", "settings"]),
             overview_limits: None,
+            project_groups: Vec::new(),
+            currencies: ["USD", "EUR", "PLN", "GBP"].iter().map(|s| s.to_string()).collect(),
+            update_check: true,
         }
     }
 }
@@ -81,7 +152,7 @@ struct CacheFile {
 }
 
 /// [hourStart, app, model, input, output, cacheRead, cacheWrite5m, cacheWrite1h, reasoning, calls, project]
-#[derive(Debug, Clone, Serialize)]
+#[derive(Debug, Clone, Serialize, PartialEq)]
 pub struct Row(pub i64, pub String, pub String, pub u64, pub u64, pub u64, pub u64, pub u64, pub u64, pub u64, pub String);
 
 #[derive(Default)]
@@ -106,6 +177,7 @@ pub struct Engine {
     pub fx: Fx,
     pub limits: Limits,
     scan_lock: Mutex<()>,
+    rows_log: Mutex<RowsLog>,
     history_file: PathBuf,
     history: RwLock<Vec<PriceSnap>>,
 }
@@ -138,6 +210,7 @@ impl Engine {
             snapshot: RwLock::new(Snapshot::default()),
             settings: RwLock::new(settings),
             scan_lock: Mutex::new(()),
+            rows_log: Mutex::new(RowsLog::default()),
             history_file,
             history: RwLock::new(history),
         }
@@ -147,10 +220,15 @@ impl Engine {
         self.settings.read().unwrap().clone()
     }
 
+    /// Applies a partial update. Read, merge and save happen under one lock, so patches sent at the same
+    /// time (fast clicks, two windows) are all kept and the file always matches the last one applied.
     pub fn set_settings(&self, patch: &Value) -> Settings {
-        let next = merge_settings(&self.settings(), patch);
-        let _ = std::fs::write(&self.settings_file, serde_json::to_string_pretty(&next).unwrap_or_default());
-        *self.settings.write().unwrap() = next.clone();
+        let mut cur = self.settings.write().unwrap();
+        let next = merge_settings(&cur, patch);
+        if next != *cur {
+            let _ = std::fs::write(&self.settings_file, serde_json::to_string_pretty(&next).unwrap_or_default());
+            *cur = next.clone();
+        }
         next
     }
 
@@ -195,7 +273,17 @@ impl Engine {
         snap.scanned_at = now_ms();
         snap.scan_ms = snap.scanned_at - t0;
         snap.errors = errors;
-        *self.snapshot.write().unwrap() = snap;
+        let mut cur = self.snapshot.write().unwrap();
+        if let Some(h) = first_changed_hour(&cur.rows, &snap.rows) {
+            let mut log = self.rows_log.lock().unwrap();
+            log.version += 1;
+            let v = log.version;
+            log.changes.push_back((v, h));
+            if log.changes.len() > 64 {
+                log.changes.pop_front();
+            }
+        }
+        *cur = snap;
         dirty
     }
 
@@ -286,6 +374,65 @@ impl Engine {
         let _ = std::fs::write(&self.history_file, serde_json::to_vec(&*hist).unwrap_or_default());
     }
 
+    /// The price history used for every cost: for each model the list price of the day, from llm-prices.com for
+    /// periods that ended before today (so usage from before the app was installed is not priced at today's rate),
+    /// otherwise the prices this app recorded, otherwise today's. Manual prices apply to every date. Snapshots hold
+    /// a model only when its price changes, so `price_at` (the newest snapshot at or before the hour) reads it.
+    pub fn effective_history(&self, current: &HashMap<String, Price>) -> Vec<PriceSnap> {
+        let recorded = self.history.read().unwrap().clone();
+        let now = now_ms();
+        let mut models: Vec<&String> = current.keys().collect();
+        models.sort();
+        let segs: HashMap<&String, Vec<crate::prices::Segment>> = models.iter().map(|m| (*m, self.prices.segments(m))).collect();
+        let at = |m: &String, ts: i64| -> Price {
+            let cur = &current[m];
+            if cur.source == "manual" {
+                return cur.clone();
+            }
+            if let Some(s) = segs[m].iter().find(|s| s.from <= ts && s.to.is_some_and(|t| ts < t && t <= now)) {
+                // llm-prices has no cache-write price: keep today's ratio to the input price
+                let k = if cur.inp > 0.0 { s.inp / cur.inp } else { 0.0 };
+                let or = |v: f64, d: f64| if k > 0.0 && v > 0.0 { v * k } else { d };
+                return Price {
+                    inp: s.inp,
+                    out: s.out,
+                    cache_read: s.cache_read.unwrap_or_else(|| or(cur.cache_read, s.inp * 0.1)),
+                    cache_write5m: or(cur.cache_write5m, s.inp * 1.25),
+                    cache_write1h: or(cur.cache_write1h, s.inp * 2.0),
+                    source: "llm-prices.com".into(),
+                    id: Some(s.id.clone()),
+                };
+            }
+            self.price_at(&recorded, current, m, ts).cloned().unwrap_or_else(|| cur.clone())
+        };
+        let mut points: Vec<i64> = vec![0];
+        for s in segs.values().flatten() {
+            points.push(s.from.max(0));
+            if let Some(t) = s.to.filter(|t| *t <= now) {
+                points.push(t);
+            }
+        }
+        points.extend(recorded.iter().map(|s| s.from));
+        points.sort_unstable();
+        points.dedup();
+        let mut out = Vec::new();
+        let mut last: HashMap<&String, Price> = HashMap::new();
+        for p in points {
+            let mut snap = HashMap::new();
+            for m in &models {
+                let pr = at(m, p);
+                if last.get(*m) != Some(&pr) {
+                    snap.insert((*m).clone(), pr.clone());
+                    last.insert(*m, pr);
+                }
+            }
+            if !snap.is_empty() {
+                out.push(PriceSnap { from: p, models: snap });
+            }
+        }
+        out
+    }
+
     /// Price for `model` at hour `ts`: manual override > the snapshot in force then > today's.
     fn price_at<'a>(&self, hist: &'a [PriceSnap], current: &'a HashMap<String, Price>, model: &str, ts: i64) -> Option<&'a Price> {
         let cur = current.get(model)?;
@@ -302,7 +449,7 @@ impl Engine {
     /// Tokens and USD cost in [from, to).
     pub fn totals(&self, from: i64, to: i64) -> (u64, f64) {
         let (t, _) = self.price_table();
-        let hist = self.history.read().unwrap();
+        let hist = self.effective_history(&t);
         let snap = self.snapshot.read().unwrap();
         let (mut tokens, mut cost) = (0u64, 0f64);
         for r in snap.rows.iter().filter(|r| r.0 >= from && r.0 < to) {
@@ -323,10 +470,30 @@ impl Engine {
     }
 
     pub fn state(&self) -> Value {
-        let (_, prices) = self.price_table();
+        self.state_since(None)
+    }
+
+    /// The UI state. With `since` = the `rowsVersion` the caller already has, `rows` holds only the rows from
+    /// `rowsFrom` (an hour) on and the caller keeps its own rows before that hour; `rowsFrom` = ROWS_UNCHANGED
+    /// means none changed. Without it (or when that version is too old) `rows` is everything and `rowsFrom` null.
+    pub fn state_since(&self, since: Option<u64>) -> Value {
+        let (table, prices) = self.price_table();
+        let effective = self.effective_history(&table);
         let snap = self.snapshot.read().unwrap();
+        let log = self.rows_log.lock().unwrap();
+        let from: Option<i64> = match since {
+            Some(v) if v == log.version => Some(ROWS_UNCHANGED),
+            Some(v) if v < log.version && log.changes.front().is_some_and(|c| c.0 <= v + 1) => log.changes.iter().filter(|c| c.0 > v).map(|c| c.1).min(),
+            _ => None,
+        };
+        let rows: Vec<&Row> = match from {
+            Some(h) => snap.rows.iter().filter(|r| r.0 >= h).collect(),
+            None => snap.rows.iter().collect(),
+        };
         json!({
-            "rows": snap.rows,
+            "rows": rows,
+            "rowsFrom": from,
+            "rowsVersion": log.version,
             "meta": { "codexLimits": snap.codex_limits },
             "sessions": snap.sessions,
             "scannedAt": snap.scanned_at,
@@ -334,7 +501,8 @@ impl Engine {
             "files": snap.files,
             "errors": snap.errors,
             "prices": prices,
-            "priceHistory": *self.history.read().unwrap(),
+            "priceHistory": effective,
+            "priceHistoryAt": self.prices.hist_fetched_at(),
             "limits": self.limits.json(),
             "fx": self.fx.json(),
             "settings": self.settings(),
@@ -344,7 +512,7 @@ impl Engine {
 
     pub fn export_csv(&self, from: i64, to: i64) -> String {
         let (t, _) = self.price_table();
-        let hist = self.history.read().unwrap();
+        let hist = self.effective_history(&t);
         let s = self.settings();
         let rate = self.usd_rate();
         let q = |v: &str| if v.contains([',', ';', '"', '\n']) { format!("\"{}\"", v.replace('"', "\"\"")) } else { v.to_string() };
@@ -382,7 +550,13 @@ fn merge_settings(base: &Settings, patch: &Value) -> Settings {
             }
         }
     }
-    serde_json::from_value(v).unwrap_or_else(|_| base.clone())
+    let mut s: Settings = serde_json::from_value(v).unwrap_or_else(|_| base.clone());
+    s.project_groups = clean_groups(&s.project_groups);
+    // currency codes: three letters, upper case, each once, at most 8; never none
+    let mut seen = HashSet::new();
+    let codes: Vec<String> = s.currencies.iter().map(|c| c.trim().to_uppercase()).filter(|c| c.len() == 3 && c.chars().all(|x| x.is_ascii_alphabetic()) && seen.insert(c.clone())).take(8).collect();
+    s.currencies = if codes.is_empty() { Settings::default().currencies } else { codes };
+    s
 }
 
 #[cfg(test)]
@@ -419,6 +593,81 @@ mod tests {
         assert!(!e.scan_with(&[("claude", list, parse)]), "unchanged files are not parsed again");
     }
 
+    fn list2() -> Vec<FileRef> {
+        vec![FileRef { app: "claude", file: "a".into(), sig: "1".into() }, FileRef { app: "claude", file: "b".into(), sig: "2".into() }]
+    }
+    fn parse2(p: &Path) -> Result<Parsed, String> {
+        let mut r = parse(p)?;
+        if p == Path::new("b") {
+            r.events.push(ev(T0 + 5 * HOUR, "k4"));
+        }
+        Ok(r)
+    }
+
+    #[test]
+    fn only_changed_rows_are_sent_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Engine::new(dir.path().into(), include_str!("../pricing-defaults.json"), Some(vec![]));
+        e.scan_with(&[("claude", list, parse)]);
+        let full = e.state();
+        let v = full["rowsVersion"].as_u64().unwrap();
+        assert!(full["rowsFrom"].is_null());
+        let n = full["rows"].as_array().unwrap().len();
+        // nothing changed: no rows at all
+        let same = e.state_since(Some(v));
+        assert_eq!(same["rowsFrom"].as_i64(), Some(ROWS_UNCHANGED));
+        assert!(same["rows"].as_array().unwrap().is_empty());
+        // file b grows by one call 5 h later: only that hour comes back
+        e.scan_with(&[("claude", list2, parse2)]);
+        let d = e.state_since(Some(v));
+        assert_eq!(d["rowsFrom"].as_i64(), Some((T0 + 5 * HOUR).div_euclid(HOUR) * HOUR));
+        assert_eq!(d["rows"].as_array().unwrap().len(), 1);
+        assert_eq!(d["rowsVersion"].as_u64(), Some(v + 1));
+        // a caller that doesn't say (or is too far behind) gets everything
+        assert_eq!(e.state()["rows"].as_array().unwrap().len(), n + 1);
+        assert!(e.state_since(Some(v + 99))["rowsFrom"].is_null());
+        // the call disappears again (file rewritten): that hour is resent and is now empty
+        e.scan_with(&[("claude", list, parse)]);
+        let back = e.state_since(Some(v + 1));
+        assert_eq!(back["rowsFrom"].as_i64(), Some((T0 + 5 * HOUR).div_euclid(HOUR) * HOUR));
+        assert!(back["rows"].as_array().unwrap().is_empty());
+    }
+
+    #[test]
+    fn old_usage_uses_the_historical_list_price() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Engine::new(dir.path().into(), include_str!("../pricing-defaults.json"), Some(vec![]));
+        e.scan_with(&[("claude", list, parse)]);
+        let model = "claude-opus-5-5".to_string();
+        let mut c = crate::prices::Catalog { fetched_at: now_ms(), ..Default::default() };
+        c.litellm.insert(model.clone(), [4.0, 20.0, 0.4, 5.0, 8.0]);
+        e.prices.set_catalog(c);
+        let change = crate::prices::day_ms("2026-12-01").unwrap();
+        let h = |input: f64, output: f64, from: Option<&str>, to: Option<&str>| crate::prices::HistEntry {
+            id: "claude-opus-5-5".into(), vendor: "anthropic".into(), name: String::new(), input, output, input_cached: None,
+            from_date: from.map(String::from), to_date: to.map(String::from),
+        };
+        e.prices.set_history(vec![h(4.0, 20.0, Some("2026-12-01"), None), h(2.0, 10.0, None, Some("2026-12-01"))]);
+        let (t, _) = e.price_table();
+        let hist = e.effective_history(&t);
+        let row = |ts: i64| Row(ts, "claude".into(), model.clone(), 1_000_000, 0, 0, 1_000_000, 0, 0, 1, String::new());
+        // before the change: the old list price, cache writes scaled the same way (5 * 2/4)
+        assert_eq!(e.cost_of(&row(change - HOUR), &hist, &t), 2.0 + 2.5);
+        assert_eq!(e.cost_of(&row(change + HOUR), &hist, &t), 4.0 + 5.0);
+        assert_eq!(hist[0].models[&model].source, "llm-prices.com");
+        // a price change that is only announced (future) does not touch anything yet
+        e.prices.set_history(vec![h(9.0, 9.0, Some("2999-01-01"), None), h(4.0, 20.0, None, Some("2999-01-01"))]);
+        let hist = e.effective_history(&t);
+        assert_eq!(e.cost_of(&row(change - HOUR), &hist, &t), 4.0 + 5.0);
+        // your own price applies to every date
+        let mut r = e.prices.rules();
+        r["models"].as_array_mut().unwrap().insert(0, json!({"match":"^claude-opus-5-5$","in":1,"out":1,"override":true}));
+        e.prices.set_rules(&r).unwrap();
+        e.prices.set_history(vec![h(2.0, 10.0, None, Some("2026-12-01"))]);
+        let (t, _) = e.price_table();
+        assert_eq!(e.cost_of(&row(change - HOUR), &e.effective_history(&t), &t), 1.0 + 1.25);
+    }
+
     #[test]
     fn usage_is_priced_at_the_rate_of_its_day() {
         let dir = tempfile::tempdir().unwrap();
@@ -446,5 +695,66 @@ mod tests {
         assert_eq!(s.tools[0], LayoutItem { id: "codex".into(), visible: false });
         assert_eq!(s.overview_limits, Some(vec!["claude|5h|".to_string()]));
         assert_eq!(e.set_settings(&json!({"overviewLimits": null})).overview_limits, None);
+        assert!(!s.renew_alerts, "renewal notifications are opt-in");
+        assert!(e.set_settings(&json!({"renewAlerts": true})).renew_alerts);
+        let s = e.set_settings(&json!({"currencies": ["chf", "JPY", "jpy", "x", "EURO", "PLN"]}));
+        assert_eq!(s.currencies, vec!["CHF", "JPY", "PLN"]);
+        assert_eq!(e.set_settings(&json!({"currencies": []})).currencies, vec!["USD", "EUR", "PLN", "GBP"]);
+        assert!(s.update_check);
+    }
+
+    #[test]
+    fn project_groups_are_cleaned() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Engine::new(dir.path().into(), "{\"models\":[]}", Some(vec![]));
+        let s = e.set_settings(&json!({"projectGroups": [
+            {"name": " app ", "members": ["app-web", "app-api"]},
+            {"name": "", "members": ["lost"]},
+            {"name": "other", "members": ["app-web", "x"]},
+            {"name": "app", "members": ["app-cli"]},
+            {"name": "empty", "members": []}
+        ]}));
+        let g = |n: &str, m: &[&str]| ProjectGroup { name: n.into(), members: m.iter().map(|x| x.to_string()).collect() };
+        assert_eq!(s.project_groups, vec![g("app", &["app-web", "app-api", "app-cli"]), g("other", &["x"])]);
+        // a malformed patch changes nothing
+        let same = e.set_settings(&json!({"projectGroups": [{"name": 5}]}));
+        assert_eq!(same.project_groups, s.project_groups);
+    }
+
+    #[test]
+    fn concurrent_settings_patches_are_all_kept() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = std::sync::Arc::new(Engine::new(dir.path().into(), "{\"models\":[]}", Some(vec![])));
+        // 8 threads hammer different fields at once; a lost update would leave one of them at its default
+        let hs: Vec<_> = (0..8)
+            .map(|i| {
+                let e = e.clone();
+                std::thread::spawn(move || {
+                    for n in 0..200 {
+                        let patch = match i {
+                            0 => json!({"dailyBudget": n}),
+                            1 => json!({"monthlyBudget": n}),
+                            2 => json!({"currency": if n % 2 == 0 { "EUR" } else { "PLN" }}),
+                            3 => json!({"theme": if n % 2 == 0 { "light" } else { "dark" }}),
+                            4 => json!({"language": if n % 2 == 0 { "en" } else { "pl" }}),
+                            5 => json!({"alerts": n % 2 == 0}),
+                            6 => json!({"renewAlerts": n % 2 == 1}),
+                            _ => json!({"closeAction": if n % 2 == 0 { "tray" } else { "quit" }}),
+                        };
+                        e.set_settings(&patch);
+                    }
+                })
+            })
+            .collect();
+        for h in hs {
+            h.join().unwrap();
+        }
+        let s = e.settings();
+        assert_eq!((s.daily_budget, s.monthly_budget), (199.0, 199.0));
+        assert_eq!((s.currency.as_str(), s.theme.as_str(), s.language.as_str(), s.close_action.as_str()), ("PLN", "dark", "pl", "quit"));
+        assert!(!s.alerts && s.renew_alerts);
+        // what is on disk is what is in memory
+        let disk: Settings = serde_json::from_str(&std::fs::read_to_string(dir.path().join("settings.json")).unwrap()).unwrap();
+        assert_eq!(disk, s);
     }
 }

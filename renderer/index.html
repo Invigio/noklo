@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Token Tracker</title>
+<title>Tallyo</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="shell">
   <nav class="side" aria-label="Main" data-tauri-drag-region>
-    <div class="brand" data-tauri-drag-region><img src="icon.svg" alt="" width="24" height="24"><span>Token Tracker</span><span class="beta" title="0.1 beta">beta</span></div>
+    <div class="brand" data-tauri-drag-region><img src="icon.svg" alt="" width="24" height="24"><span>Tallyo</span><span class="beta" title="0.1 beta">beta</span></div>
     <div class="nav">
       <a href="#overview" data-view="overview"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="11" width="3" height="6" rx="1"/><rect x="8.5" y="7" width="3" height="10" rx="1"/><rect x="14" y="3" width="3" height="14" rx="1"/></svg><span data-i18n="nav.overview">Overview</span></a>
       <a href="#projects" data-view="projects"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2h6a1.5 1.5 0 0 1 1.5 1.5v7.5a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5z"/></svg><span data-i18n="nav.projects">Projects</span></a>
@@ -20,6 +20,7 @@
       <a href="#settings" data-view="settings"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M8.6 2.5h2.8l.4 2.1 1.6.9 2-.8 1.4 2.4-1.6 1.4v1.9l1.6 1.3-1.4 2.5-2-.8-1.6.9-.4 2.1H8.6l-.4-2.1-1.6-.9-2 .8-1.4-2.5 1.6-1.3V8.5L3.2 7.1l1.4-2.4 2 .8 1.6-.9z"/><circle cx="10" cy="10" r="2.3" class="hole"/></svg><span data-i18n="nav.settings">Settings</span></a>
     </div>
     <div class="side-foot">
+      <button class="upd-banner" id="updBanner" hidden></button>
       <button class="ghost" id="miniBtn" data-i18n="mini.open" data-i18n-title="mini.title">Mini</button>
     </div>
   </nav>
@@ -30,13 +31,11 @@
       <div class="switch" id="periods" role="tablist">
         <span class="thumb" id="thumb"></span>
         <button role="tab" data-p="today"></button><button role="tab" data-p="yesterday"></button><button role="tab" data-p="week"></button>
-        <button role="tab" data-p="month"></button><button role="tab" data-p="year"></button><button role="tab" data-p="all"></button>
+        <button role="tab" data-p="month"></button><button role="tab" data-p="year"></button><button role="tab" data-p="all"></button><button role="tab" data-p="custom" aria-haspopup="dialog"></button>
       </div>
       <div class="bar-right">
         <span class="live" id="live" data-i18n-title="live.title"><i></i><span id="liveText"></span></span>
-        <div class="cur" id="curSwitch" role="group" aria-label="Currency">
-          <button data-c="USD">$</button><button data-c="EUR">€</button><button data-c="PLN">zł</button><button data-c="GBP">£</button>
-        </div>
+        <button class="cur-btn" id="curSwitch" aria-haspopup="menu" aria-expanded="false" aria-label="Currency"></button>
       </div>
       <div class="winctl" id="winctl" hidden>
         <button data-act="minimize" aria-label="Minimize"><svg viewBox="0 0 10 10"><path d="M1 5h8"/></svg></button>
@@ -55,7 +54,8 @@
         <div class="sec-head"><h2 data-i18n="sec.limits">Plan limits</h2><a class="link" href="#limits" data-i18n="nav.limits">Limits</a></div>
         <div class="limit-cols compact" id="ov-limits"></div>
         <section class="card chart-card">
-          <div class="sec-head"><h2 id="ov-chartTitle"></h2>
+          <div class="sec-head chart-head"><h2 id="ov-chartTitle"></h2><span class="cmp-note" id="ov-cmpNote" hidden></span>
+            <div class="chart-tools" id="ov-tools"></div>
             <div class="toggle" id="ov-metric"><button data-m="tokens" aria-pressed="true" data-i18n="metric.tokens">Tokens</button><button data-m="cost" aria-pressed="false" data-i18n="metric.cost">Cost</button></div></div>
           <div class="chart" id="ov-chart"></div>
         </section>
@@ -72,24 +72,28 @@
       <section id="view-projects" class="view projects-view" hidden>
         <div class="proj-side">
           <input type="search" id="projSearch" data-i18n-ph="projects.search" aria-label="Search">
+          <div class="proj-out" id="projOut" hidden></div>
           <p class="note" id="projCount"></p>
           <div class="proj-list" id="projList"></div>
         </div>
         <div class="proj-main">
           <p class="note pad" id="projEmpty" data-i18n="projects.pick"></p>
           <div id="projDetail" hidden>
+            <div class="grp-bar" id="grpBar" hidden></div>
             <div class="hero" aria-live="polite">
               <div><p class="lead" id="pr-lead"></p><div id="pr-hero"></div><div id="pr-extra"></div></div>
               <div class="split" id="pr-split"></div>
             </div>
+            <div class="sec-head gap"><h2 data-i18n="sec.periods">All periods</h2></div>
+            <table class="ledger strip" id="pr-ledger"></table>
             <section class="card chart-card">
-              <div class="sec-head"><h2 id="pr-chartTitle"></h2>
+              <div class="sec-head chart-head"><h2 id="pr-chartTitle"></h2><span class="cmp-note" id="pr-cmpNote" hidden></span>
+                <div class="chart-tools" id="pr-tools"></div>
                 <div class="toggle" id="pr-metric"><button data-m="tokens" aria-pressed="true" data-i18n="metric.tokens">Tokens</button><button data-m="cost" aria-pressed="false" data-i18n="metric.cost">Cost</button></div></div>
               <div class="chart" id="pr-chart"></div>
             </section>
             <div class="cols">
               <section><div class="sec-head"><h2 data-i18n="sec.models">Models</h2><span class="note" id="pr-modelNote"></span></div><div class="scroll"><table class="models" id="pr-models"></table></div></section>
-              <aside><div class="sec-head"><h2 data-i18n="sec.periods">All periods</h2></div><table class="ledger" id="pr-ledger"></table></aside>
             </div>
             <div class="sec-head gap"><h2 data-i18n="sec.sessions">Sessions</h2></div>
             <div class="sessions" id="pr-sessions"></div>
@@ -113,6 +117,7 @@
       <section id="view-prices" class="view" hidden>
         <div class="sec-head"><div><p class="note wide" data-i18n="prices.note"></p><p class="note" id="pricesInfo"></p></div><button class="ghost" id="fetchPrices" data-i18n="prices.fetch">Download prices now</button></div>
         <div class="scroll"><table class="models price-table" id="priceTable"></table></div>
+        <section class="price-hist" id="priceHist"></section>
       </section>
 
       <!-- Settings -->
@@ -121,9 +126,7 @@
           <h2 data-i18n="set.look">Look</h2>
           <div class="set-row">
             <div class="set-label"><b data-i18n="set.language">Language</b></div>
-            <div class="seg" data-setting="language">
-              <button data-v="auto" data-i18n="set.langAuto">System</button><button data-v="en">English</button><button data-v="pl">Polski</button>
-            </div>
+            <button class="lang-btn" id="langBtn" aria-haspopup="menu" aria-expanded="false"></button>
           </div>
           <div class="set-row">
             <div class="set-label"><b data-i18n="set.theme">Theme</b></div>
@@ -148,11 +151,10 @@
         <div class="set-card">
           <h2 data-i18n="set.money">Money</h2>
           <div class="set-row">
-            <div class="set-label"><b data-i18n="set.currency">Currency</b><span class="note" id="fxNote"></span></div>
-            <div class="seg" data-setting="currency">
-              <button data-v="USD">$ USD</button><button data-v="EUR">€ EUR</button><button data-v="PLN">zł PLN</button><button data-v="GBP">£ GBP</button>
-            </div>
+            <div class="set-label"><b data-i18n="set.currency">Currency</b><span class="note" id="curNote"></span><span class="note" id="fxNote"></span></div>
+            <button class="lang-btn" id="curBtn" aria-haspopup="menu" aria-expanded="false"></button>
           </div>
+
           <div class="set-row">
             <div class="set-label"><b data-i18n="set.daily">Daily budget</b><span class="note" data-i18n="set.budgetNote"></span></div>
             <div class="money-input"><input type="number" id="setDaily" min="0" step="1" placeholder="0"><span class="cur-code"></span></div>
@@ -175,6 +177,10 @@
             <div class="set-label"><b data-i18n="set.alerts">Notifications</b><span class="note" data-i18n="set.alertsNote"></span></div>
             <input type="checkbox" class="toggle-sw" id="setAlerts">
           </label>
+          <label class="set-row switch-row">
+            <div class="set-label"><b data-i18n="set.renew">Notify when a limit renews</b><span class="note" data-i18n="set.renewNote"></span></div>
+            <input type="checkbox" class="toggle-sw" id="setRenew">
+          </label>
           <label class="set-row switch-row" id="autoRow" hidden>
             <div class="set-label"><b data-i18n="set.autostart">Start with the system</b><span class="note" data-i18n="set.autostartNote"></span></div>
             <input type="checkbox" class="toggle-sw" id="setAuto">
@@ -193,7 +199,15 @@
           </div>
         </div>
 
-        <p class="note about"><span id="verText"></span>. <span data-i18n="about.license"></span></p>
+        <div class="set-card">
+          <h2 data-i18n="set.updates">Updates</h2>
+          <label class="set-row switch-row">
+            <div class="set-label"><b data-i18n="set.updateCheck">Check for new versions</b><span class="note" data-i18n="set.updateNote"></span><span class="note ok" id="updNote"></span></div>
+            <input type="checkbox" class="toggle-sw" id="setUpdates">
+          </label>
+          <div class="set-row"><div class="set-label"><span class="note" id="verText"></span></div><button class="ghost" id="updCheck" data-i18n="upd.check">Check now</button></div>
+        </div>
+        <p class="note about"><span data-i18n="about.license"></span></p>
       </section>
     </div>
   </div>
@@ -201,8 +215,15 @@
 
 <div class="mini" id="mini" hidden data-tauri-drag-region></div>
 <div id="tip" class="tip" hidden></div>
+<div id="projMenu" class="pop" role="menu" hidden></div>
+<div id="toast" class="toast" role="status" hidden></div>
+<div id="picker" class="pop picker" role="menu" hidden></div>
+<div id="rangeMenu" class="pop range-pop" role="dialog" hidden></div>
 <script src="bridge.js"></script>
 <script src="i18n.js"></script>
+<script src="i18n-more.js"></script>
+<script src="i18n-europe.js"></script>
+<script src="i18n-asia.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

@@ -10,12 +10,15 @@
     const call = (cmd, args) => T.core.invoke(cmd, args);
     const tt = {
       platform, version: '',
-      getState: () => call('get_state'),
+      getState: since => call('get_state', { since: since ?? null }),
       getRules: () => call('get_rules'),
       setRules: rules => call('set_rules', { rules }),
       setSettings: patch => call('set_settings', { patch }),
       refreshLimits: () => call('refresh_limits'),
       refreshPrices: () => call('refresh_prices'),
+      getPriceHistory: () => call('get_price_history'),
+      openUrl: url => call('open_url', { url }),
+      checkUpdate: () => call('check_update'),
       exportCsv: (from, to, name) => call('export_csv', { from: Math.round(from), to: Math.round(to), name }),
       openDataDir: () => call('open_data_dir'),
       getAutostart: () => call('get_autostart'),
@@ -25,6 +28,7 @@
       setChrome: () => { }, // window colours follow the CSS theme
       win: action => call('win_action', { action }),
       onUpdate: fn => { const un = T.event.listen('tt:update', () => fn()); return () => un.then(f => f()); },
+      onSettings: fn => { const un = T.event.listen('tt:settings', e => fn(e.payload)); return () => un.then(f => f()); },
     };
     call('app_info').then(i => { tt.version = i.version; }).catch(() => { });
     window.tt = tt;
@@ -40,7 +44,8 @@
     getState: load, getRules: () => Promise.resolve({ models: [] }), setRules: () => load().then(s => s.prices),
     setSettings: p => load().then(s => (Object.assign(s.settings, p), s.settings)),
     refreshLimits: () => load().then(s => s.limits), refreshPrices: () => load().then(s => s.prices),
+    getPriceHistory: () => Promise.resolve({ prices: [], used: {} }), openUrl: url => window.open(url), checkUpdate: () => Promise.resolve({ available: false }),
     exportCsv: () => Promise.resolve(null), openDataDir: () => { }, openMini: () => { }, closeMini: () => { }, setChrome: () => { },
-    win: () => { }, onUpdate: () => () => { },
+    win: () => { }, onUpdate: () => () => { }, onSettings: () => () => { },
   };
 })();

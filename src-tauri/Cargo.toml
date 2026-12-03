@@ -1,14 +1,14 @@
 [package]
-name = "token-tracker"
-version = "0.1.0"
+name = "tallyo"
+version = "0.2.0"
 description = "Token usage, API-price cost and plan limits for Antigravity, Claude Code and Codex"
-authors = ["Token Tracker contributors"]
+authors = ["Tallyo contributors"]
 license = "MIT"
 edition = "2021"
 rust-version = "1.80"
 
 [lib]
-name = "token_tracker_lib"
+name = "tallyo_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

@@ -10,6 +10,9 @@ use std::time::Duration;
 
 const LITELLM: &str = "https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json";
 const OPENROUTER: &str = "https://openrouter.ai/api/v1/models";
+/// Every list price with the dates it applied (Simon Willison's llm-prices, Apache-2.0): lets old usage be priced
+/// at the rate of its day even from before the app was installed.
+pub const LLM_PRICES_HISTORY: &str = "https://www.llm-prices.com/historical-v1.json";
 const DAY_MS: i64 = 86_400_000;
 
 pub fn now_ms() -> i64 {
@@ -17,7 +20,7 @@ pub fn now_ms() -> i64 {
 }
 
 pub fn http() -> ureq::Agent {
-    ureq::AgentBuilder::new().timeout(Duration::from_secs(30)).user_agent("token-tracker").build()
+    ureq::AgentBuilder::new().timeout(Duration::from_secs(30)).user_agent("tallyo").build()
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -48,6 +51,50 @@ pub struct Prices {
     rules_file: PathBuf,
     catalog: Mutex<Option<Catalog>>,
     last_error: Mutex<Option<String>>,
+    hist_file: PathBuf,
+    hist: Mutex<Option<HistCatalog>>,
+}
+
+/// One list price of llm-prices.com: per 1M tokens, valid from `from_date` (none = since launch) to `to_date` (none = still).
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct HistEntry {
+    pub id: String,
+    #[serde(default)]
+    pub vendor: String,
+    #[serde(default)]
+    pub name: String,
+    pub input: f64,
+    pub output: f64,
+    #[serde(default)]
+    pub input_cached: Option<f64>,
+    #[serde(default)]
+    pub from_date: Option<String>,
+    #[serde(default)]
+    pub to_date: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HistCatalog {
+    pub fetched_at: i64,
+    pub prices: Vec<HistEntry>,
+}
+
+/// A price that held from `from` to `to` (ms; UTC midnight of the dates; `to` none = still in force).
+#[derive(Debug, Clone, Serialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct Segment {
+    pub from: i64,
+    pub to: Option<i64>,
+    #[serde(rename = "in")]
+    pub inp: f64,
+    pub out: f64,
+    pub cache_read: Option<f64>,
+    pub id: String,
+}
+
+pub fn day_ms(s: &str) -> Option<i64> {
+    chrono::NaiveDate::parse_from_str(s, "%Y-%m-%d").ok().and_then(|d| d.and_hms_opt(0, 0, 0)).map(|d| d.and_utc().timestamp_millis())
 }
 
 fn per_m(v: Option<&Value>) -> f64 {
@@ -98,7 +145,62 @@ impl Prices {
     pub fn new(data_dir: &std::path::Path, rules_file: PathBuf) -> Self {
         let file = data_dir.join("prices.json");
         let catalog = std::fs::read_to_string(&file).ok().and_then(|s| serde_json::from_str(&s).ok());
-        Prices { file, rules_file, catalog: Mutex::new(catalog), last_error: Mutex::new(None) }
+        let hist_file = data_dir.join("llm-prices-history.json");
+        let hist = std::fs::read_to_string(&hist_file).ok().and_then(|s| serde_json::from_str(&s).ok());
+        Prices { file, rules_file, catalog: Mutex::new(catalog), last_error: Mutex::new(None), hist_file, hist: Mutex::new(hist) }
+    }
+
+    pub fn hist_fetched_at(&self) -> Option<i64> {
+        self.hist.lock().unwrap().as_ref().map(|c| c.fetched_at)
+    }
+
+    /// The historical list prices of one of our models (matched by name like the catalogs), oldest first.
+    pub fn segments(&self, model: &str) -> Vec<Segment> {
+        let guard = self.hist.lock().unwrap();
+        let Some(h) = guard.as_ref() else { return Vec::new() };
+        let dated = regex::Regex::new(r"-\d{8}$").unwrap();
+        let mut cands = candidates(model);
+        cands.extend(candidates(&dated.replace(&model.to_lowercase(), "")));
+        for c in cands {
+            let mut v: Vec<Segment> = h
+                .prices
+                .iter()
+                .filter(|e| e.id.to_lowercase() == c)
+                .map(|e| Segment {
+                    from: e.from_date.as_deref().and_then(day_ms).unwrap_or(0),
+                    to: e.to_date.as_deref().and_then(day_ms),
+                    inp: e.input,
+                    out: e.output,
+                    cache_read: e.input_cached,
+                    id: e.id.clone(),
+                })
+                .collect();
+            if !v.is_empty() {
+                v.sort_by_key(|s| s.from);
+                return v;
+            }
+        }
+        Vec::new()
+    }
+
+    /// All historical list prices, for browsing.
+    pub fn history_json(&self) -> Value {
+        let g = self.hist.lock().unwrap();
+        json!({ "fetchedAt": g.as_ref().map(|c| c.fetched_at), "prices": g.as_ref().map(|c| c.prices.clone()).unwrap_or_default(), "source": LLM_PRICES_HISTORY })
+    }
+
+    fn refresh_history(&self, agent: &ureq::Agent, errs: &mut Vec<String>) {
+        match agent.get(LLM_PRICES_HISTORY).call().map_err(|e| e.to_string()).and_then(|r| r.into_json::<Value>().map_err(|e| e.to_string())) {
+            Ok(v) => match serde_json::from_value::<Vec<HistEntry>>(v.get("prices").cloned().unwrap_or(Value::Null)) {
+                Ok(prices) if !prices.is_empty() => {
+                    let c = HistCatalog { fetched_at: now_ms(), prices };
+                    let _ = std::fs::write(&self.hist_file, serde_json::to_string(&c).unwrap_or_default());
+                    *self.hist.lock().unwrap() = Some(c);
+                }
+                _ => errs.push("llm-prices: unexpected format".to_string()),
+            },
+            Err(e) => errs.push(format!("llm-prices: {e}")),
+        }
     }
 
     pub fn fetched_at(&self) -> Option<i64> {
@@ -107,7 +209,13 @@ impl Prices {
 
     /// Downloads both catalogs if the cached one is older than a day (or `force`).
     pub fn refresh(&self, force: bool) {
-        if !force && self.fetched_at().is_some_and(|t| now_ms() - t < DAY_MS) {
+        // the price history is fetched on its own clock: an update brings it in at once, not a day later
+        let fresh = |t: Option<i64>| t.is_some_and(|t| now_ms() - t < DAY_MS);
+        if !force && !fresh(self.hist_fetched_at()) {
+            let mut errs = Vec::new();
+            self.refresh_history(&http(), &mut errs);
+        }
+        if !force && fresh(self.fetched_at()) {
             return;
         }
         let agent = http();
@@ -141,6 +249,9 @@ impl Prices {
                 }
             }
             Err(e) => errs.push(format!("OpenRouter: {e}")),
+        }
+        if force {
+            self.refresh_history(&agent, &mut errs);
         }
         *self.last_error.lock().unwrap() = if errs.is_empty() { None } else { Some(errs.join("; ")) };
         if !next.litellm.is_empty() || !next.openrouter.is_empty() {
@@ -218,6 +329,11 @@ impl Prices {
     #[cfg(test)]
     pub fn set_catalog(&self, c: Catalog) {
         *self.catalog.lock().unwrap() = Some(c);
+    }
+
+    #[cfg(test)]
+    pub fn set_history(&self, prices: Vec<HistEntry>) {
+        *self.hist.lock().unwrap() = Some(HistCatalog { fetched_at: now_ms(), prices });
     }
 }
 

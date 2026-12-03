@@ -8,8 +8,11 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-/// Currencies offered in the UI. Every other code from the source is kept too, so adding one here is enough.
-pub const CURRENCIES: [&str; 4] = ["USD", "EUR", "PLN", "GBP"];
+/// Currencies offered in the UI (renderer/app.js has the same list). Every other code from the source is kept too,
+/// so adding one here is enough.
+pub const CURRENCIES: [&str; 24] = ["USD", "EUR", "GBP", "PLN", "CHF", "JPY", "CNY", "KRW", "BRL", "CAD", "AUD", "INR", "MXN", "SEK", "NOK", "DKK", "CZK", "HUF", "UAH", "TRY", "HKD", "SGD", "NZD", "ZAR"];
+/// A download without these is not used (the fallback source has fewer currencies than the main one).
+const CORE: [&str; 4] = ["USD", "EUR", "PLN", "GBP"];
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -87,7 +90,7 @@ impl Fx {
     }
 
     fn store(&self, date: String, per_usd: HashMap<String, f64>, source: &str) -> bool {
-        if !CURRENCIES.iter().all(|c| per_usd.contains_key(*c)) {
+        if !CORE.iter().all(|c| per_usd.contains_key(*c)) {
             return false;
         }
         let table = Table { date, per_usd, source: source.into(), fetched_at: crate::prices::now_ms() };
@@ -107,7 +110,7 @@ impl Fx {
     pub fn json(&self) -> Value {
         let g = self.table.lock().unwrap();
         let Some(t) = g.as_ref() else { return Value::Null };
-        let per: HashMap<&str, Option<f64>> = CURRENCIES.iter().map(|c| (*c, t.per_usd.get(*c).copied())).collect();
+        let per: HashMap<&str, f64> = CURRENCIES.iter().filter_map(|c| t.per_usd.get(*c).map(|v| (*c, *v))).collect();
         json!({ "date": t.date, "source": t.source, "fetchedAt": t.fetched_at, "perUsd": per })
     }
 

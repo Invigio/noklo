@@ -1,5 +1,49 @@
 # Changelog
 
+## 0.2.0 beta (2026-12-03)
+
+The second beta: faster than ever under heavy clicking, project folders, your own date ranges and comparisons, historical prices, 20 languages and 24 currencies.
+
+**Token Tracker is now Tallyo**, with a new icon: a limit ring around tally bars. The repository moved to [github.com/Invigio/tallyo](https://github.com/Invigio/tallyo) (old links redirect). Your settings, folders and history carry over (the app keeps its internal id). The portable build's data folder is now `Tallyo-data`; an existing `TokenTracker-data` next to the app is still used.
+
+### New
+- **Project folders.** Drag a project onto another to make a folder, onto a folder to add it, or onto the bar above the search box to take it out. The new folder is named after what the projects have in common and its name is open for typing right away. Every change can be undone. Projects whose names start the same are suggested as folders, the most expensive first. Rename a folder with a double click, or from its header. Prefer not to drag? The "…" menu next to a project does the same, also from the keyboard.
+- **Your own date range.** "Range" next to the periods opens a calendar: click the first and the last day, or use a quick pick (last 7, 30 or 90 days, this or last month, this year). Projects have a "Range" tile too.
+- **Compare with the period before.** The chart draws the previous day, week, month, year or range as outlines behind the bars, and says how much more or less it is so far ("Now 632 M · before 343 M +84 %").
+- **Chart grouping.** Bars per hour, day, week, month or year, whatever makes sense for the period.
+- **Your own calendar.** The range picker is a calendar drawn by the app instead of the system date field: the range follows the pointer while you pick the end, future days can't be picked, and it opens above the button when there is no room below.
+- **Historical prices.** Old usage is costed at the list price of the day it happened, also from before the app was installed ([llm-prices.com](https://www.llm-prices.com) by Simon Willison). Prices → Price history shows when each of your models changed price, and announced future changes, or every model with a search.
+- **20 languages,** the set most apps and games ship: English, 简体中文, 繁體中文, Español, हिन्दी, Português, Русский, 日本語, Deutsch, Français, 한국어, Italiano, Türkçe, Bahasa Indonesia, Tiếng Việt, Polski, Українська, Nederlands, ไทย, Svenska. Pick one from a list that shows each language in its own name. "System" follows your system language (Chinese in Taiwan or Hong Kong gets Traditional), or English when it isn't one of these. Plurals follow each language's own rules. The tray menu and notifications are translated too. Right-to-left languages such as Arabic are not in yet.
+- **24 currencies,** among them CHF, JPY, CNY, KRW, BRL, CAD, AUD, INR, SEK, CZK. The currency at the top is now a list: star your favourites (★) and they come first. The same list is in Settings → Money.
+- **Update check.** The app asks GitHub every few hours whether a newer version is out (betas included) and shows a note in the side menu with a link to the download page. Settings → Updates has a "Check now" button, and the check can be turned off there. Nothing about you is sent.
+- **Limit renewed notification.** An optional system notification as soon as a limit you have used starts over (Settings → Behaviour). It comes within about 20 seconds of the renewal time, once per renewal, and not for renewals that happened while the computer was off.
+- **"How much earlier" in the pace warning:** "At this pace it runs out tomorrow 20:05, 4 h before it renews."
+
+### Changed
+- **Projects:** the list always shows all time. A project's period is picked with the tiles under its numbers and doesn't change the rest of the tab.
+- The period tiles sit right under a project's numbers, and nothing above them changes height when you switch, so a click always lands where you aim.
+- The mini window shows the most used limit right now, not one that has already renewed.
+- Settings changed in one window show in the other (main and mini) at once.
+- The llm-prices.com link in Price history opens in your browser.
+- Settings: language and main currency are lists; the old "renewed after 95 %" notice is replaced by the new optional one.
+
+### Faster and steadier
+- Saving settings and reading the data no longer block the window, so it reacts at once, even with years of history.
+  - Settings show the new value immediately and are saved behind it; fast clicks are merged and the last one always wins.
+  - Background updates send only the rows that changed instead of the whole history, and wait for a pause in clicking.
+  - Totals for every period are worked out in one pass and kept until the data changes.
+  - Number and money formatters are reused instead of being built hundreds of times per redraw; the tray totals are worked out off the main thread.
+- Fixed: very fast clicks on the menu were lost. A click with a small mouse move started dragging the link (🚫 cursor) or selecting text. The menu, periods and rows now react when the button goes down.
+- Fixed: after very fast clicking the side menu stopped reacting for seconds (the browser throttled the many address changes).
+- Fixed: switching periods moved the rows under the pointer.
+- Fixed: hiding a tool could break the Overview chart; two updates arriving together could leave older data on screen.
+
+### For developers
+- `npm run test:stress` (and `:heavy` with 50,000 synthetic rows) drives the real app through the DevTools protocol with mouse and keyboard as fast as it accepts input, and fails on lag, errors, layout shifts under the pointer or a screen out of sync with the settings. 34 scenarios.
+- A run with its own `TT_DATA_DIR` is a separate instance, so the test runs next to an open copy of the app.
+- 24 Rust tests, among them: only changed rows are resent, old usage uses the historical price, renewal notifications fire once, 8 threads saving settings at once lose nothing, project folders are cleaned, version comparison for the update check.
+- CI also checks every translation file and the stress test scripts.
+
 ## 0.1.0 beta (2026-12-01)
 
 First public beta. Native shell with a Rust engine (Tauri 2).

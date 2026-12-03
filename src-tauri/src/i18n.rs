@@ -1,28 +1,65 @@
-//! Strings used by the native side (tray, notifications, dialogs). The UI has its own dictionary in renderer/i18n.js.
+//! Strings used by the native side (tray, notifications, dialogs). The UI has its own dictionary in renderer/i18n*.js.
+
+/// Languages, in the order of the columns below. A language not here falls back to English.
+pub const LANGS: [&str; 20] = ["en", "pl", "de", "es", "fr", "pt", "zh", "ja", "ko", "ru", "it", "nl", "tr", "uk", "id", "vi", "th", "hi", "zh-TW", "sv"];
+
+const ROWS: &[(&str, [&str; 20])] = &[
+    ("tray.show", ["Show Tallyo", "Pokaż Tallyo", "Tallyo anzeigen", "Mostrar Tallyo", "Afficher Tallyo", "Mostrar o Tallyo", "显示 Tallyo", "Tallyo を表示", "Tallyo 보기",
+        "Показать Tallyo", "Mostra Tallyo", "Tallyo tonen", "Tallyo'yu göster", "Показати Tallyo", "Tampilkan Tallyo", "Hiện Tallyo", "แสดง Tallyo", "Tallyo दिखाएँ", "顯示 Tallyo", "Visa Tallyo"]),
+    ("tray.mini", ["Mini window on top", "Mini okno na wierzchu", "Mini-Fenster im Vordergrund", "Ventana mini siempre visible", "Mini-fenêtre au premier plan", "Janela mini sempre visível", "置顶迷你窗口", "ミニウィンドウを前面に", "항상 위 미니 창",
+        "Мини-окно поверх всех", "Mini finestra in primo piano", "Mini-venster bovenop", "Üstte mini pencere", "Міні-вікно поверх усіх", "Jendela mini di atas", "Cửa sổ mini luôn trên cùng", "หน้าต่างเล็กอยู่ด้านบน", "ऊपर मिनी विंडो", "置頂迷你視窗", "Minifönster överst"]),
+    ("tray.autostart", ["Start with the system", "Uruchamiaj razem z systemem", "Mit dem System starten", "Iniciar con el sistema", "Lancer avec le système", "Iniciar com o sistema", "开机启动", "システムと一緒に起動", "시스템과 함께 시작",
+        "Запускать вместе с системой", "Avvia con il sistema", "Starten met het systeem", "Sistemle başlat", "Запускати разом із системою", "Mulai bersama sistem", "Khởi động cùng hệ thống", "เริ่มพร้อมระบบ", "सिस्टम के साथ शुरू करें", "開機時啟動", "Starta med systemet"]),
+    ("tray.quit", ["Quit", "Zamknij", "Beenden", "Salir", "Quitter", "Sair", "退出", "終了", "종료",
+        "Выйти", "Esci", "Afsluiten", "Çık", "Вийти", "Keluar", "Thoát", "ออก", "बंद करें", "結束", "Avsluta"]),
+    ("tray.today", ["Today", "Dziś", "Heute", "Hoy", "Aujourd’hui", "Hoje", "今天", "今日", "오늘",
+        "Сегодня", "Oggi", "Vandaag", "Bugün", "Сьогодні", "Hari ini", "Hôm nay", "วันนี้", "आज", "今天", "Idag"]),
+    ("tokens", ["tokens", "tokenów", "Tokens", "tokens", "tokens", "tokens", "token", "トークン", "토큰",
+        "токенов", "token", "tokens", "token", "токенів", "token", "token", "โทเค็น", "टोकन", "token", "tokens"]),
+    ("kind.5h", ["5-hour limit", "limit 5-godzinny", "5-Stunden-Limit", "límite de 5 horas", "limite de 5 heures", "limite de 5 horas", "5 小时限额", "5 時間の上限", "5시간 한도",
+        "5-часовой лимит", "limite di 5 ore", "limiet van 5 uur", "5 saatlik limit", "5-годинний ліміт", "batas 5 jam", "giới hạn 5 giờ", "ขีดจำกัด 5 ชั่วโมง", "5 घंटे की सीमा", "5 小時限額", "5-timmarsgräns"]),
+    ("kind.weekly", ["weekly limit", "limit tygodniowy", "Wochenlimit", "límite semanal", "limite hebdomadaire", "limite semanal", "每周限额", "週の上限", "주간 한도",
+        "недельный лимит", "limite settimanale", "weeklimiet", "haftalık limit", "тижневий ліміт", "batas mingguan", "giới hạn tuần", "ขีดจำกัดรายสัปดาห์", "साप्ताहिक सीमा", "每週限額", "veckogräns"]),
+    ("kind.monthly", ["monthly limit", "limit miesięczny", "Monatslimit", "límite mensual", "limite mensuelle", "limite mensal", "每月限额", "月の上限", "월간 한도",
+        "месячный лимит", "limite mensile", "maandlimiet", "aylık limit", "місячний ліміт", "batas bulanan", "giới hạn tháng", "ขีดจำกัดรายเดือน", "मासिक सीमा", "每月限額", "månadsgräns"]),
+    ("kind.daily", ["daily limit", "limit dzienny", "Tageslimit", "límite diario", "limite quotidienne", "limite diário", "每日限额", "1 日の上限", "일일 한도",
+        "дневной лимит", "limite giornaliero", "daglimiet", "günlük limit", "денний ліміт", "batas harian", "giới hạn ngày", "ขีดจำกัดรายวัน", "दैनिक सीमा", "每日限額", "daggräns"]),
+    ("kind.span", ["limit", "limit", "Limit", "límite", "limite", "limite", "限额", "上限", "한도",
+        "лимит", "limite", "limiet", "limit", "ліміт", "batas", "giới hạn", "ขีดจำกัด", "सीमा", "限額", "gräns"]),
+    ("notify.used", ["used", "zużyty w", "verbraucht:", "usado:", "utilisée :", "usado:", "已用", "使用済み", "사용",
+        "использовано", "usato", "gebruikt:", "kullanıldı:", "використано", "terpakai", "đã dùng", "ใช้ไป", "उपयोग", "已用", "använd:"]),
+    ("notify.renews", ["Renews", "Odnowi się", "Erneuert", "Se renueva", "Renouvelée", "Renova", "重置时间", "リセット", "초기화",
+        "Обновится", "Si rinnova", "Wordt vernieuwd", "Yenilenir", "Оновиться", "Diperbarui", "Làm mới", "รีเซ็ต", "रीसेट", "重置時間", "Förnyas"]),
+    ("notify.renewed", ["renewed", "odnowiony", "erneuert", "renovado", "renouvelée", "renovado", "已重置", "リセットされました", "초기화됨",
+        "обновлён", "rinnovato", "vernieuwd", "yenilendi", "оновлено", "diperbarui", "đã làm mới", "รีเซ็ตแล้ว", "रीसेट हो गई", "已重置", "förnyad"]),
+    ("notify.renewedBody", ["You are back to full speed.", "Możesz znowu pracować pełną parą.", "Du kannst wieder voll loslegen.", "Vuelves a ir a toda velocidad.", "Vous pouvez reprendre à plein régime.", "Você voltou à velocidade total.", "可以全速继续工作了。", "またフルスピードで使えます。", "다시 마음껏 사용할 수 있습니다.",
+        "Можно снова работать в полную силу.", "Puoi tornare a pieno ritmo.", "Je kunt weer op volle snelheid.", "Tam hıza geri döndün.", "Можна знову працювати на повну.", "Anda kembali ke kecepatan penuh.", "Bạn đã có thể dùng hết tốc lực.", "ใช้งานได้เต็มที่อีกครั้ง", "अब आप फिर पूरी रफ़्तार से काम कर सकते हैं।", "可以全速繼續工作了。", "Du är tillbaka i full fart."]),
+    ("notify.budget.day", ["Daily budget exceeded", "Przekroczony budżet dzienny", "Tagesbudget überschritten", "Presupuesto diario superado", "Budget quotidien dépassé", "Orçamento diário ultrapassado", "已超出每日预算", "1 日の予算を超えました", "일일 예산 초과",
+        "Дневной бюджет превышен", "Budget giornaliero superato", "Dagbudget overschreden", "Günlük bütçe aşıldı", "Денний бюджет перевищено", "Anggaran harian terlampaui", "Vượt ngân sách ngày", "เกินงบรายวัน", "दैनिक बजट पार हो गया", "已超出每日預算", "Dagsbudgeten överskriden"]),
+    ("notify.budget.month", ["Monthly budget exceeded", "Przekroczony budżet miesięczny", "Monatsbudget überschritten", "Presupuesto mensual superado", "Budget mensuel dépassé", "Orçamento mensal ultrapassado", "已超出每月预算", "月の予算を超えました", "월 예산 초과",
+        "Месячный бюджет превышен", "Budget mensile superato", "Maandbudget overschreden", "Aylık bütçe aşıldı", "Місячний бюджет перевищено", "Anggaran bulanan terlampaui", "Vượt ngân sách tháng", "เกินงบรายเดือน", "मासिक बजट पार हो गया", "已超出每月預算", "Månadsbudgeten överskriden"]),
+    ("notify.spent", ["Spent", "Wydane", "Ausgegeben", "Gastado", "Dépensé", "Gasto", "已花费", "使用額", "사용액",
+        "Потрачено", "Speso", "Uitgegeven", "Harcanan", "Витрачено", "Terpakai", "Đã chi", "ใช้ไป", "खर्च", "已花費", "Spenderat"]),
+    ("notify.budget", ["with a budget of", "przy budżecie", "bei einem Budget von", "con un presupuesto de", "pour un budget de", "com orçamento de", "预算为", "予算", "예산",
+        "при бюджете", "con un budget di", "bij een budget van", "bütçe:", "при бюджеті", "dari anggaran", "trên ngân sách", "จากงบ", "बजट", "預算為", "av en budget på"]),
+    ("dialog.saveCsv", ["Save CSV", "Zapisz CSV", "CSV speichern", "Guardar CSV", "Enregistrer le CSV", "Salvar CSV", "保存 CSV", "CSV を保存", "CSV 저장",
+        "Сохранить CSV", "Salva CSV", "CSV opslaan", "CSV kaydet", "Зберегти CSV", "Simpan CSV", "Lưu CSV", "บันทึก CSV", "CSV सहेजें", "儲存 CSV", "Spara CSV"]),
+];
 
 pub fn t(lang: &str, key: &str) -> &'static str {
-    let pl = lang == "pl";
-    match key {
-        "tray.show" => if pl { "Pokaż Token Tracker" } else { "Show Token Tracker" },
-        "tray.mini" => if pl { "Mini okno na wierzchu" } else { "Mini window on top" },
-        "tray.autostart" => if pl { "Uruchamiaj razem z systemem" } else { "Start with the system" },
-        "tray.quit" => if pl { "Zamknij" } else { "Quit" },
-        "tray.today" => if pl { "Dziś" } else { "Today" },
-        "tokens" => if pl { "tokenów" } else { "tokens" },
-        "kind.5h" => if pl { "limit 5-godzinny" } else { "5-hour limit" },
-        "kind.weekly" => if pl { "limit tygodniowy" } else { "weekly limit" },
-        "kind.monthly" => if pl { "limit miesięczny" } else { "monthly limit" },
-        "kind.daily" => if pl { "limit dzienny" } else { "daily limit" },
-        "kind.span" => if pl { "limit" } else { "limit" },
-        "notify.used" => if pl { "zużyty w" } else { "used" },
-        "notify.renews" => if pl { "Odnowi się" } else { "Renews" },
-        "notify.renewed" => if pl { "odnowiony" } else { "renewed" },
-        "notify.renewedBody" => if pl { "Możesz znowu pracować pełną parą." } else { "You are back to full speed." },
-        "notify.budget.day" => if pl { "Przekroczony budżet dzienny" } else { "Daily budget exceeded" },
-        "notify.budget.month" => if pl { "Przekroczony budżet miesięczny" } else { "Monthly budget exceeded" },
-        "notify.spent" => if pl { "Wydane" } else { "Spent" },
-        "notify.budget" => if pl { "przy budżecie" } else { "with a budget of" },
-        "dialog.saveCsv" => if pl { "Zapisz CSV" } else { "Save CSV" },
-        _ => "",
+    let col = LANGS.iter().position(|l| *l == lang).unwrap_or(0);
+    ROWS.iter().find(|r| r.0 == key).map(|r| r.1[col]).unwrap_or("")
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn every_language_has_every_string() {
+        for (k, row) in super::ROWS {
+            assert!(row.iter().all(|s| !s.is_empty()), "{k}");
+        }
+        assert_eq!(super::t("ja", "tray.quit"), "終了");
+        assert_eq!(super::t("zh-TW", "tray.quit"), "結束");
+        assert_eq!(super::t("xx", "tray.quit"), "Quit", "unknown language falls back to English");
     }
 }

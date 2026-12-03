@@ -20,4 +20,4 @@ jobs:
       - uses: swatinem/rust-cache@v2
         with: { workspaces: 'src-tauri -> target' }
       - run: cargo test --manifest-path src-tauri/Cargo.toml
-      - run: node --check renderer/app.js && node --check renderer/bridge.js && node --check renderer/i18n.js
+      - run: node --check renderer/app.js && node --check renderer/bridge.js && node --check renderer/i18n.js && node --check renderer/i18n-more.js && node --check renderer/i18n-europe.js && node --check renderer/i18n-asia.js && node --check tests/stress/stress.mjs && node --check tests/stress/gen-heavy-logs.mjs
