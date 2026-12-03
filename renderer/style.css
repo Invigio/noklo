@@ -116,6 +116,7 @@ code { font-family: Consolas, "SF Mono", ui-monospace, monospace; font-size: 12.
 .ghost { border: 1px solid var(--hair); background: var(--sheet); border-radius: 7px; padding: 6px 12px; cursor: pointer; font-weight: 600; font-stretch: 92%; }
 .ghost:hover { border-color: var(--graphite); }
 .ghost:disabled { opacity: .6; cursor: default; }
+.relogin { margin-top: 8px; font-size: 12px; padding: 5px 11px; }
 .link { border: 0; background: none; color: var(--ag); cursor: pointer; font-weight: 600; font-stretch: 92%; padding: 0; text-decoration: none; }
 .link:hover { text-decoration: underline; }
 
@@ -509,12 +510,12 @@ body.is-mini .shell { display: none; }
   .live { display: none; }
 }
 /* ---------- motion ---------- */
-.chart rect.seg { transition: y .55s cubic-bezier(.2,.8,.2,1), height .55s cubic-bezier(.2,.8,.2,1); }
-.chart svg.grow .bar { transform-box: fill-box; transform-origin: 50% 100%; animation: grow .62s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 14ms); }
+.chart rect.seg { transition: y calc(.55s * var(--mf, 1)) cubic-bezier(.2,.8,.2,1), height calc(.55s * var(--mf, 1)) cubic-bezier(.2,.8,.2,1); }
+.chart svg.grow .bar { transform-box: fill-box; transform-origin: 50% 100%; animation: grow calc(.62s * var(--mf, 1)) cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--i) * 14ms * var(--mf, 1)); }
 @keyframes grow { from { transform: scaleY(0); } }
-.view.enter { animation: view-in .32s cubic-bezier(.2,.8,.2,1) both; }
+.view.enter { animation: view-in calc(.32s * var(--mf, 1)) cubic-bezier(.2,.8,.2,1) both; }
 @keyframes view-in { from { opacity: 0; transform: translateY(6px); } }
-.meter span, .rail span, .psplit span { transition: width .7s cubic-bezier(.2,.8,.2,1); }
+.meter span, .rail span, .psplit span { transition: width calc(.7s * var(--mf, 1)) cubic-bezier(.2,.8,.2,1); }
 .nav a, .proj, .chips button, .toggle button, .cur button, .ghost { transition: background .18s, color .18s, border-color .18s, box-shadow .18s; }
 .no-motion *, .no-motion *::before, .no-motion *::after { animation: none !important; transition: none !important; }
 @media (prefers-reduced-motion: reduce) { *, *::before { transition: none !important; animation: none !important; } }
@@ -526,7 +527,7 @@ body.is-mini .shell { display: none; }
 .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
 .ring circle { fill: none; stroke-width: 5; }
 .ring .trk { stroke: var(--track); }
-.ring .val { stroke: var(--cx); stroke-linecap: round; transition: stroke-dashoffset .9s cubic-bezier(.2,.8,.2,1); }
+.ring .val { stroke: var(--cx); stroke-linecap: round; transition: stroke-dashoffset calc(.9s * var(--mf, 1)) cubic-bezier(.2,.8,.2,1); }
 .ring.hi .val { stroke: var(--cl); }
 .ring.full .val { stroke: var(--bad); }
 .ring.off .val { stroke: var(--track); }

@@ -451,6 +451,10 @@ fn open_url(app: AppHandle, url: String) {
     }
 }
 #[tauri::command]
+fn claude_login() -> bool {
+    limits::open_claude_terminal()
+}
+#[tauri::command]
 fn open_data_dir(app: AppHandle, shell: State<Shell>) {
     let _ = app.opener().open_path(shell.engine.data_dir.to_string_lossy().to_string(), None::<&str>);
 }
@@ -632,7 +636,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, check_update, export_csv, open_data_dir, get_autostart, set_autostart, mini, app_info, win_action])
+        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, check_update, export_csv, open_data_dir, get_autostart, set_autostart, mini, app_info, win_action])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() != "main" {

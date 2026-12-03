@@ -1,7 +1,7 @@
 {
   "name": "tallyo",
   "productName": "Tallyo",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "See how many tokens you burn and what they would cost in Antigravity, Claude Code and Codex, with live plan limits. Local, private, cross-platform.",
   "author": {
     "name": "Tallyo contributors",

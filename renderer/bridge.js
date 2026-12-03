@@ -18,6 +18,7 @@
       refreshPrices: () => call('refresh_prices'),
       getPriceHistory: () => call('get_price_history'),
       openUrl: url => call('open_url', { url }),
+      claudeLogin: () => call('claude_login'),
       checkUpdate: () => call('check_update'),
       exportCsv: (from, to, name) => call('export_csv', { from: Math.round(from), to: Math.round(to), name }),
       openDataDir: () => call('open_data_dir'),
@@ -44,7 +45,7 @@
     getState: load, getRules: () => Promise.resolve({ models: [] }), setRules: () => load().then(s => s.prices),
     setSettings: p => load().then(s => (Object.assign(s.settings, p), s.settings)),
     refreshLimits: () => load().then(s => s.limits), refreshPrices: () => load().then(s => s.prices),
-    getPriceHistory: () => Promise.resolve({ prices: [], used: {} }), openUrl: url => window.open(url), checkUpdate: () => Promise.resolve({ available: false }),
+    getPriceHistory: () => Promise.resolve({ prices: [], used: {} }), openUrl: url => window.open(url), claudeLogin: () => Promise.resolve(false), checkUpdate: () => Promise.resolve({ available: false }),
     exportCsv: () => Promise.resolve(null), openDataDir: () => { }, openMini: () => { }, closeMini: () => { }, setChrome: () => { },
     win: () => { }, onUpdate: () => () => { }, onSettings: () => () => { },
   };

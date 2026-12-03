@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.1 beta (2026-12-03)
+
+A small fix release: better wording, animations that keep up with fast clicking, and a quicker way back when the Claude Code sign-in expires.
+
+### New
+- **"Refresh sign-in" button for Claude.** When the Claude Code sign-in has expired, the Claude limits card has a button that opens a terminal with `claude`. Starting Claude Code renews the sign-in. Tallyo notices the renewed sign-in by itself and shows the limits again within about a minute, with no more clicks.
+
+### Fixed
+- **Animations no longer vanish when you click fast.** Before, clicking more often than every 0.4 s turned animations off completely. Now they get shorter so they keep up with your clicks, and they are skipped only for very fast clicking (under 0.15 s apart).
+- **Grammar of counts.** Texts like "2 resetów limitu" (Polish) or "1 limit resets" (English) were wrong for some numbers. The number now comes after a colon ("Limit resets available: 2, the next one expires in 9 d"), so it reads correctly in every language. The Polish folder bar was fixed the same way.
+
 ## 0.2.0 beta (2026-12-03)
 
 The second beta: faster than ever under heavy clicking, project folders, your own date ranges and comparisons, historical prices, 20 languages and 24 currencies.

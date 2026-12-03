@@ -270,9 +270,45 @@ pub fn codex() -> ToolLimits {
 }
 
 // ---------------------------------------------------------------- Claude (Claude Code login)
+fn claude_credentials_file() -> PathBuf {
+    std::env::var("CLAUDE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|_| home().join(".claude")).join(".credentials.json")
+}
+
+/// When Claude Code last wrote its login (it does so on every token refresh). None on macOS (Keychain).
+pub fn claude_credentials_changed_at() -> Option<i64> {
+    let t = std::fs::metadata(claude_credentials_file()).ok()?.modified().ok()?;
+    Some(t.duration_since(std::time::UNIX_EPOCH).ok()?.as_millis() as i64)
+}
+
+/// Opens a terminal running `claude`: starting it refreshes an expired login (or asks to log in again).
+/// The new login is picked up by `poll`, which re-reads Claude as soon as the login file changes.
+pub fn open_claude_terminal() -> bool {
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+        return std::process::Command::new("cmd").args(["/c", "start", "Claude Code", "cmd", "/k", "claude"]).creation_flags(CREATE_NO_WINDOW).spawn().is_ok();
+    }
+    #[cfg(target_os = "macos")]
+    {
+        return std::process::Command::new("osascript")
+            .args(["-e", "tell application \"Terminal\" to do script \"claude\"", "-e", "tell application \"Terminal\" to activate"])
+            .spawn()
+            .is_ok();
+    }
+    #[allow(unreachable_code)]
+    {
+        for (bin, args) in [("x-terminal-emulator", &["-e", "claude"][..]), ("gnome-terminal", &["--", "claude"][..]), ("konsole", &["-e", "claude"][..]), ("xterm", &["-e", "claude"][..])] {
+            if std::process::Command::new(bin).args(args).spawn().is_ok() {
+                return true;
+            }
+        }
+        false
+    }
+}
+
 fn claude_credentials() -> Option<Value> {
-    let dir = std::env::var("CLAUDE_CONFIG_DIR").map(PathBuf::from).unwrap_or_else(|_| home().join(".claude"));
-    if let Some(v) = read_json(&dir.join(".credentials.json")) {
+    if let Some(v) = read_json(&claude_credentials_file()) {
         return Some(v);
     }
     #[cfg(target_os = "macos")]
@@ -495,7 +531,12 @@ impl Limits {
             let due: Vec<(&'static str, SourceFn)> = self
                 .sources
                 .iter()
-                .filter(|(k, _, every)| lr.get(*k).map_or(true, |t| now - t >= if force { 30_000 } else { *every }))
+                // Claude also as soon as its login file changes (a refreshed login): no waiting out the 3 minutes.
+                .filter(|(k, _, every)| {
+                    lr.get(*k).map_or(true, |t| {
+                        now - t >= if force { 30_000 } else { *every } || (*k == "claude" && claude_credentials_changed_at().is_some_and(|m| m > *t))
+                    })
+                })
                 .map(|(k, f, _)| (*k, *f))
                 .collect();
             for (k, _) in &due {

@@ -1,6 +1,6 @@
 [package]
 name = "tallyo"
-version = "0.2.0"
+version = "0.2.1"
 description = "Token usage, API-price cost and plan limits for Antigravity, Claude Code and Codex"
 authors = ["Tallyo contributors"]
 license = "MIT"

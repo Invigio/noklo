@@ -281,11 +281,15 @@ function prepare() {
 // Numbers are rendered as <span class="num" data-k data-v data-kind>. After each render they count from the
 // value last shown under the same key to the new one. Bars and meters grow on explicit changes (animate=true).
 const REDUCED = matchMedia('(prefers-reduced-motion: reduce)'), DARK = matchMedia('(prefers-color-scheme: dark)');
-// Clicking fast (another input within 400 ms): no entrance or count animations, each click just shows its result.
+// Clicking fast: animations get shorter in step with the clicks (down to 35 % of their length at 3 clicks a second),
+// so each click still moves, but a count never runs behind the next click. Only real spamming (another input
+// within 150 ms) skips them, and they come back with the next calmer click.
 let lastInput = 0, inputGap = Infinity;
 for (const ev of ['pointerdown', 'keydown']) addEventListener(ev, () => { const n = performance.now(); inputGap = n - lastInput; lastInput = n; }, true);
-const rapid = () => inputGap < 400 && performance.now() - lastInput < 400;
-let motionPaused = false;
+const recentInput = () => performance.now() - lastInput < 400;
+const rapid = () => inputGap < 150 && recentInput();
+const motionSpeed = () => recentInput() && inputGap < 900 ? Math.max(.35, Math.min(1, inputGap / 900)) : 1;
+let motionPaused = false, motionScale = 1;
 const motionOn = () => !motionPaused && !REDUCED.matches;
 const numCache = new Map();
 const FMT = {
@@ -304,7 +308,7 @@ const num = (key, value, kind, tag = 'span', cls = '') => `<${tag} class="num ${
 const money = (key, usd) => num(key, toCur(usd), 'cur');
 let tweens = [], tweenRaf = 0;
 function runNumbers() {
-  const now = performance.now(), on = motionOn(), dur = state.nextTween || 520;
+  const now = performance.now(), on = motionOn(), dur = (state.nextTween || 520) * motionScale;
   state.nextTween = 0;
   for (const el of document.querySelectorAll('.num[data-k]')) {
     const k = el.dataset.k, to = Number(el.dataset.v), kind = el.dataset.kind;
@@ -481,6 +485,8 @@ function renderNow(animate) {
   if (!state.data) return;
   motionPaused = rapid();
   if (motionPaused) animate = false;
+  const ms = motionSpeed();
+  if (ms !== motionScale) { motionScale = ms; document.documentElement.style.setProperty('--mf', ms); }
   applyPrefs();
   prepare();
   if (MINI) return renderMini();
@@ -954,6 +960,9 @@ function renderLimits(el, compact) {
     else if (l.status !== 'ok') {
       const msg = t(`status.${k}.${l.status}`, { detail: l.detail || '' });
       body += `<p class="warn-msg">${esc(msg)}${l.windows && l.lastOkAt ? ' ' + t('limit.stale', { when: whenText(l.lastOkAt) }) : ''}</p>`;
+      if (k === 'claude' && (l.status === 'expired' || l.status === 'login') && tt.platform) body += claudeLoginTried
+        ? `<p class="note extra">${t('limit.claudeLoginNote')}</p>`
+        : `<button class="ghost relogin" data-claude-login>${t('limit.claudeLogin')}</button>`;
     }
     if (k === 'claude' && l.status !== 'ok' && !compact) {
       const h5 = localWindow('claude', 5), d7 = localWindow('claude', 24 * 7);
@@ -966,6 +975,14 @@ function renderLimits(el, compact) {
   }).join('') || `<p class="note">${t('limit.nonePinned')}</p>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('.pin[data-pin]'); if (b) togglePin(b.dataset.tool, b.dataset.pin); });
+// Claude's login ran out: open a terminal with `claude`, which refreshes it. The engine re-reads Claude as soon as
+// the login file changes, so the limits come back without another click.
+let claudeLoginTried = false;
+document.addEventListener('click', e => {
+  if (!e.target.closest('[data-claude-login]')) return;
+  claudeLoginTried = true; render();
+  Promise.resolve(tt.claudeLogin?.()).catch(() => { }).finally(() => setTimeout(() => { claudeLoginTried = false; render(); }, 90e3));
+});
 
 // ---------------------------------------------------------------- projects
 const projectList = rg => memo(`pl|${rg.from}|${rg.to}`, () => projectListRows(rg));
