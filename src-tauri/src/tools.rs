@@ -166,6 +166,17 @@ static TOOLS: &[Tool] = &[
         limits: None,
         login_cmd: None,
     },
+    Tool {
+        id: "cline",
+        name: "Cline",
+        color: ("#8B5A2B", "#C69C6D"),
+        beta: true,
+        files: collectors::cline_files,
+        parse: collectors::parse_cline,
+        watch: collectors::watch_cline,
+        limits: None,
+        login_cmd: None,
+    },
 ];
 
 pub fn all() -> &'static [Tool] {

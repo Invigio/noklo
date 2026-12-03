@@ -1,0 +1,24 @@
+[
+ {
+  "ts": 1764500400000,
+  "type": "say",
+  "say": "api_req_started",
+  "modelInfo": {
+   "modelId": "gemini-2.5-pro",
+   "providerId": "x",
+   "mode": "act"
+  },
+  "text": "{\"tokensIn\":300,\"tokensOut\":30,\"cacheReads\":0,\"cacheWrites\":0,\"cost\":9.9}"
+ },
+ {
+  "ts": 1764500460000,
+  "type": "say",
+  "say": "api_req_started",
+  "modelInfo": {
+   "modelId": "unknown",
+   "providerId": "x",
+   "mode": "act"
+  },
+  "text": "{\"tokensIn\":5,\"tokensOut\":5,\"cacheReads\":5,\"cacheWrites\":5,\"cost\":9.9}"
+ }
+]

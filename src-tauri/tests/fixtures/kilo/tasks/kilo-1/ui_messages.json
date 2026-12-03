@@ -1,0 +1,24 @@
+[
+ {
+  "ts": 1764496800000,
+  "type": "say",
+  "say": "api_req_started",
+  "modelInfo": {
+   "modelId": "kilo-auto/balanced",
+   "providerId": "x",
+   "mode": "act"
+  },
+  "text": "{\"tokensIn\":500,\"tokensOut\":20,\"cacheReads\":100,\"cacheWrites\":50,\"cost\":9.9,\"apiProtocol\":\"openai\"}"
+ },
+ {
+  "ts": 1764496860000,
+  "type": "say",
+  "say": "api_req_started",
+  "modelInfo": {
+   "modelId": "minimax/m2.5",
+   "providerId": "x",
+   "mode": "act"
+  },
+  "text": "{\"tokensIn\":80,\"tokensOut\":8,\"cacheReads\":0,\"cacheWrites\":0,\"cost\":9.9,\"apiProtocol\":\"openai\"}"
+ }
+]

@@ -1,0 +1,6 @@
+[
+ {
+  "role": "user",
+  "content": "<environment_details>\n<model>gpt-5</model>\n</environment_details>"
+ }
+]

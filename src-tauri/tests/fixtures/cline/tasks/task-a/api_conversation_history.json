@@ -1,0 +1,20 @@
+[
+ {
+  "role": "user",
+  "content": [
+   {
+    "type": "text",
+    "text": "<environment_details>\n<model>claude-haiku-4-5</model>\n</environment_details>"
+   }
+  ]
+ },
+ {
+  "role": "user",
+  "content": [
+   {
+    "type": "text",
+    "text": "<environment_details>\n<model>claude-opus-4-5</model>\n<name>Act</name>\n</environment_details>"
+   }
+  ]
+ }
+]

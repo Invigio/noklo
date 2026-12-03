@@ -1,0 +1,64 @@
+{
+ "sessionId": "cli-1",
+ "messages": [
+  {
+   "role": "user",
+   "ts": 1764503999000,
+   "content": [
+    {
+     "type": "text",
+     "text": "hi"
+    }
+   ]
+  },
+  {
+   "id": "m1",
+   "role": "assistant",
+   "ts": 1764504000000,
+   "metrics": {
+    "inputTokens": 70,
+    "outputTokens": 12,
+    "cacheReadTokens": 20,
+    "cacheWriteTokens": 10,
+    "cost": 1.5
+   },
+   "modelInfo": {
+    "id": "claude-haiku-4-5",
+    "provider": "cline"
+   }
+  },
+  {
+   "id": "m1",
+   "role": "assistant",
+   "ts": 1764504000000,
+   "metrics": {
+    "inputTokens": 70,
+    "outputTokens": 12,
+    "cacheReadTokens": 20,
+    "cacheWriteTokens": 10,
+    "cost": 1.5
+   },
+   "modelInfo": {
+    "id": "claude-haiku-4-5",
+    "provider": "cline"
+   }
+  },
+  {
+   "id": "m2",
+   "role": "assistant",
+   "ts": 1764504060000,
+   "metrics": {
+    "inputTokens": 30,
+    "outputTokens": 3,
+    "cacheReadTokens": 0,
+    "cacheWriteTokens": 0,
+    "cost": 1.5
+   }
+  },
+  {
+   "id": "m3",
+   "role": "assistant",
+   "ts": 1764504120000
+  }
+ ]
+}

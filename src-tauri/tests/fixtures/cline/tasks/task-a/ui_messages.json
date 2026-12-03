@@ -1,0 +1,81 @@
+[
+ {
+  "ts": 1764496800000,
+  "type": "say",
+  "say": "text",
+  "text": "hello"
+ },
+ {
+  "ts": 1764496800000,
+  "type": "say",
+  "say": "api_req_started",
+  "modelInfo": {
+   "modelId": "claude-sonnet-4-5",
+   "providerId": "x",
+   "mode": "act"
+  },
+  "text": "{\"tokensIn\":100,\"tokensOut\":50,\"cacheReads\":400,\"cacheWrites\":20,\"cost\":9.9,\"apiProtocol\":\"anthropic\"}"
+ },
+ {
+  "ts": 1764497100000,
+  "type": "say",
+  "say": "api_req_started",
+  "modelInfo": {
+   "modelId": "gpt-5",
+   "providerId": "x",
+   "mode": "act"
+  },
+  "text": "{\"tokensIn\":200,\"tokensOut\":80,\"cacheReads\":0,\"cacheWrites\":0,\"cost\":9.9}"
+ },
+ {
+  "ts": 1764497100000,
+  "type": "say",
+  "say": "api_req_started",
+  "modelInfo": {
+   "modelId": "gpt-5",
+   "providerId": "x",
+   "mode": "act"
+  },
+  "text": "{\"tokensIn\":200,\"tokensOut\":80,\"cacheReads\":0,\"cacheWrites\":0,\"cost\":9.9}"
+ },
+ {
+  "ts": 1764497160000,
+  "type": "say",
+  "say": "api_req_started",
+  "modelInfo": {
+   "modelId": "gpt-5",
+   "providerId": "x",
+   "mode": "act"
+  },
+  "partial": true,
+  "text": "{\"tokensIn\":999,\"tokensOut\":999,\"cacheReads\":999,\"cacheWrites\":999,\"cost\":9.9}"
+ },
+ {
+  "ts": 1764497220000,
+  "type": "say",
+  "say": "api_req_started",
+  "modelInfo": {
+   "modelId": "gpt-5",
+   "providerId": "x",
+   "mode": "act"
+  },
+  "text": "{\"tokensIn\":0,\"tokensOut\":0,\"cacheReads\":0,\"cacheWrites\":0,\"cost\":9.9}"
+ },
+ {
+  "ts": 1764497400000,
+  "type": "say",
+  "say": "api_req_started",
+  "text": "{\"tokensIn\":10,\"tokensOut\":5,\"cacheReads\":1,\"cacheWrites\":2,\"cost\":9.9}"
+ },
+ {
+  "ts": 1764497460000,
+  "type": "say",
+  "say": "api_req_started",
+  "modelInfo": {
+   "modelId": "gpt-5",
+   "providerId": "x",
+   "mode": "act"
+  },
+  "text": "{\"request\":\"waiting for response\"}"
+ }
+]

@@ -20,10 +20,13 @@ mod pi;
 mod qwen;
 mod codex;
 mod copilot;
+mod cline;
+mod vscode_task;
 
 pub use amp::{files as amp_files, parse as parse_amp, watch as watch_amp};
 pub use antigravity::{antigravity_files, parse_antigravity, AG_DIRS};
 pub use claude::{claude_files, parse_claude};
+pub use cline::{files as cline_files, parse as parse_cline, watch as watch_cline};
 pub use codex::{codex_files, parse_codex};
 pub use copilot::{files as copilot_files, parse as parse_copilot, watch as watch_copilot};
 pub use droid::{files as droid_files, parse as parse_droid, watch as watch_droid};

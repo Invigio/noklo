@@ -1,0 +1,20 @@
+[
+ {
+  "ts": 1764496800000,
+  "type": "say",
+  "say": "api_req_started",
+  "text": "{\"tokensIn\":1000,\"tokensOut\":10,\"cacheReads\":600,\"cacheWrites\":100,\"cost\":9.9,\"apiProtocol\":\"openai\"}"
+ },
+ {
+  "ts": 1761000000000,
+  "type": "say",
+  "say": "api_req_started",
+  "text": "{\"tokensIn\":1000,\"tokensOut\":10,\"cacheReads\":600,\"cacheWrites\":100,\"cost\":9.9,\"apiProtocol\":\"anthropic\"}"
+ },
+ {
+  "ts": 1761000060000,
+  "type": "say",
+  "say": "api_req_started",
+  "text": "{\"tokensIn\":1000,\"tokensOut\":10,\"cacheReads\":600,\"cacheWrites\":100,\"cost\":9.9,\"apiProtocol\":\"bedrock/openai\"}"
+ }
+]

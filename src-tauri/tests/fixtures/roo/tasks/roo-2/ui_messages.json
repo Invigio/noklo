@@ -1,0 +1,35 @@
+[
+ {
+  "ts": 1764500400000,
+  "type": "say",
+  "say": "api_req_started",
+  "modelInfo": {
+   "modelId": "claude-sonnet-4-5",
+   "providerId": "x",
+   "mode": "act"
+  },
+  "text": "{\"tokensIn\":50,\"tokensOut\":5,\"cacheReads\":0,\"cacheWrites\":0,\"cost\":9.9}"
+ },
+ {
+  "ts": 1764500400000,
+  "type": "say",
+  "say": "api_req_started",
+  "modelInfo": {
+   "modelId": "claude-sonnet-4-5",
+   "providerId": "x",
+   "mode": "act"
+  },
+  "text": "{\"tokensIn\":50,\"tokensOut\":5,\"cacheReads\":0,\"cacheWrites\":0,\"cost\":9.9}"
+ },
+ {
+  "ts": 1764500400000,
+  "type": "say",
+  "say": "api_req_started",
+  "modelInfo": {
+   "modelId": "claude-sonnet-4-5",
+   "providerId": "x",
+   "mode": "act"
+  },
+  "text": "{\"tokensIn\":7,\"tokensOut\":1,\"cacheReads\":0,\"cacheWrites\":0,\"cost\":9.9}"
+ }
+]

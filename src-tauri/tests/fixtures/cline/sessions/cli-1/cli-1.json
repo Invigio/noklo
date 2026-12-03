@@ -1,0 +1,9 @@
+{
+ "session_id": "cli-1",
+ "provider": "cline",
+ "model": "claude-haiku-4-5",
+ "workspace_root": "/home/u/proj-cli",
+ "metadata": {
+  "title": "CLI task"
+ }
+}

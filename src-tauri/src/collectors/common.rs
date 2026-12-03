@@ -105,7 +105,6 @@ pub fn jsonl_lines(path: &Path) -> Result<Vec<Value>, String> {
 
 /// globalStorage/<ext_id> of every VS Code flavour (Code, Code - Insiders, VSCodium, Cursor, Windsurf) in the
 /// OS config folder (%APPDATA%, ~/Library/Application Support, ~/.config), plus VS Code Server's. Not checked for existence.
-#[allow(dead_code)] // until a reader uses it
 pub fn vscode_storage_roots(ext_id: &str) -> Vec<PathBuf> {
     let mut out = Vec::new();
     if let Some(cfg) = dirs::config_dir() {
