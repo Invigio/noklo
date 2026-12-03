@@ -177,6 +177,17 @@ static TOOLS: &[Tool] = &[
         limits: None,
         login_cmd: None,
     },
+    Tool {
+        id: "roo",
+        name: "Roo Code",
+        color: ("#9C36B5", "#DA77F2"),
+        beta: true,
+        files: collectors::roo_files,
+        parse: collectors::parse_roo,
+        watch: collectors::watch_roo,
+        limits: None,
+        login_cmd: None,
+    },
 ];
 
 pub fn all() -> &'static [Tool] {
