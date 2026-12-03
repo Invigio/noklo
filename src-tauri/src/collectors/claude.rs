@@ -15,7 +15,7 @@ pub fn claude_files() -> Vec<FileRef> {
     for r in claude_roots() {
         walk(&r, &|n| n.ends_with(".jsonl"), &mut acc);
     }
-    acc.into_iter().map(|f| FileRef { app: "claude", sig: sig(std::slice::from_ref(&f)), file: f }).collect()
+    acc.into_iter().map(|f| FileRef { app: "claude", sig: sig(std::slice::from_ref(&f)), file: f, min_interval_ms: 0 }).collect()
 }
 
 pub fn parse_claude(file: &Path) -> Result<Parsed, String> {
@@ -60,7 +60,7 @@ pub fn parse_claude(file: &Path) -> Result<Parsed, String> {
         let reasoning = us.get("output_tokens_details").map(|d| u(d, "thinking_tokens")).unwrap_or(0);
         let id = m.get("id").or_else(|| o.get("uuid")).and_then(Value::as_str).unwrap_or("");
         let req = o.get("requestId").and_then(Value::as_str).unwrap_or("");
-        events.push(Event(
+        events.push(Event::new(
             parse_ts(o.get("timestamp")),
             model.to_string(),
             u(us, "input_tokens"),
@@ -78,6 +78,7 @@ pub fn parse_claude(file: &Path) -> Result<Parsed, String> {
     let session = events.last().filter(|_| !is_sub).map(|l| {
         let small = regex::Regex::new(r"haiku-4|sonnet-4-[0-5]|opus-4-[0-5]|claude-3").unwrap().is_match(&l.1);
         Session {
+            id: None,
             project: project.clone(),
             title: title.clone(),
             last_ts: l.0,
@@ -87,7 +88,7 @@ pub fn parse_claude(file: &Path) -> Result<Parsed, String> {
             calls: events.len(),
         }
     });
-    Ok(Parsed { events, meta: Meta { project, session, codex_limits: None } })
+    Ok(Parsed { events, meta: Meta { project, session, codex_limits: None, sessions: Vec::new() } })
 }
 
 #[cfg(test)]

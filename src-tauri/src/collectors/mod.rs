@@ -8,6 +8,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 mod antigravity;
+pub mod common;
 mod claude;
 mod codex;
 
@@ -15,13 +16,32 @@ pub use antigravity::{antigravity_files, parse_antigravity, AG_DIRS};
 pub use claude::{claude_files, parse_claude};
 pub use codex::{codex_files, parse_codex};
 
-/// [tsMs, model, input, output, cacheRead, cacheWrite5m, cacheWrite1h, reasoning, dedupeKey]
+/// [tsMs, model, input, output, cacheRead, cacheWrite5m, cacheWrite1h, reasoning, dedupeKey, project]
+/// `project` ("" = the file's `Meta.project`) lets one file hold several projects. Caches written before it
+/// existed hold 9-element arrays; the missing element defaults to "".
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
-pub struct Event(pub i64, pub String, pub u64, pub u64, pub u64, pub u64, pub u64, pub u64, pub String);
+pub struct Event(pub i64, pub String, pub u64, pub u64, pub u64, pub u64, pub u64, pub u64, pub String, #[serde(default)] pub String);
+
+impl Event {
+    #[allow(clippy::too_many_arguments)]
+    pub fn new(ts: i64, model: impl Into<String>, input: u64, output: u64, cache_read: u64, cw5m: u64, cw1h: u64, reasoning: u64, key: impl Into<String>) -> Event {
+        Event(ts, model.into(), input, output, cache_read, cw5m, cw1h, reasoning, key.into(), String::new())
+    }
+
+    /// The same event, counted under `project` instead of the file's project.
+    #[allow(dead_code)] // used by multi-project readers
+    pub fn with_project(mut self, project: impl Into<String>) -> Event {
+        self.9 = project.into();
+        self
+    }
+}
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Session {
+    /// Shown id; None = taken from the file name (one session per file).
+    #[serde(default)]
+    pub id: Option<String>,
     pub project: Option<String>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub title: Option<String>,
@@ -39,6 +59,9 @@ pub struct Meta {
     pub session: Option<Session>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub codex_limits: Option<Value>,
+    /// Extra sessions, for files that hold many (SQLite stores, one log per day...). Each should set `id`.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub sessions: Vec<Session>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -51,6 +74,8 @@ pub struct FileRef {
     pub app: &'static str,
     pub file: PathBuf,
     pub sig: String,
+    /// A changed file is parsed at most once per this many ms (0 for log files, 30 000 for SQLite stores).
+    pub min_interval_ms: i64,
 }
 
 pub fn home() -> PathBuf {

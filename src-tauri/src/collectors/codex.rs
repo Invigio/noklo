@@ -11,7 +11,7 @@ pub fn codex_files() -> Vec<FileRef> {
     for d in ["sessions", "archived_sessions"] {
         walk(&codex_home().join(d), &|n| n.ends_with(".jsonl") || n.ends_with(".jsonl.zst"), &mut acc);
     }
-    acc.into_iter().map(|f| FileRef { app: "codex", sig: sig(std::slice::from_ref(&f)), file: f }).collect()
+    acc.into_iter().map(|f| FileRef { app: "codex", sig: sig(std::slice::from_ref(&f)), file: f, min_interval_ms: 0 }).collect()
 }
 
 pub fn parse_codex(file: &Path) -> Result<Parsed, String> {
@@ -68,7 +68,7 @@ pub fn parse_codex(file: &Path) -> Result<Parsed, String> {
     let fname = file.to_string_lossy().to_string();
     let mk = |ts: i64, m: &str, us: &Value, key: String| {
         let cached = u(us, "cached_input_tokens");
-        Event(ts, m.to_string(), u(us, "input_tokens").saturating_sub(cached), u(us, "output_tokens"), cached, u(us, "cache_write_input_tokens"), 0, u(us, "reasoning_output_tokens"), key)
+        Event::new(ts, m.to_string(), u(us, "input_tokens").saturating_sub(cached), u(us, "output_tokens"), cached, u(us, "cache_write_input_tokens"), 0, u(us, "reasoning_output_tokens"), key)
     };
     let mut events = Vec::new();
     if !records.is_empty() {
@@ -87,8 +87,8 @@ pub fn parse_codex(file: &Path) -> Result<Parsed, String> {
         }
     }
     let project = cwd.as_deref().and_then(basename);
-    let session = events.last().map(|l| Session { project: project.clone(), title: None, last_ts: l.0, model: l.1.clone(), context: last_ctx, context_window: ctx_win, calls: events.len() });
-    Ok(Parsed { events, meta: Meta { project, session, codex_limits: limits } })
+    let session = events.last().map(|l| Session { id: None, project: project.clone(), title: None, last_ts: l.0, model: l.1.clone(), context: last_ctx, context_window: ctx_win, calls: events.len() });
+    Ok(Parsed { events, meta: Meta { project, session, codex_limits: limits, sessions: Vec::new() } })
 }
 
 #[cfg(test)]

@@ -15,7 +15,7 @@ pub fn antigravity_files() -> Vec<FileRef> {
             let p = e.path();
             if p.extension().and_then(|x| x.to_str()) == Some("db") {
                 let wal = PathBuf::from(format!("{}-wal", p.to_string_lossy()));
-                out.push(FileRef { app: "antigravity", sig: sig(&[p.clone(), wal]), file: p });
+                out.push(FileRef { app: "antigravity", sig: sig(&[p.clone(), wal]), file: p, min_interval_ms: 0 });
             }
         }
     }
@@ -63,7 +63,7 @@ pub fn parse_antigravity(file: &Path) -> Result<Parsed, String> {
             continue;
         }
         let key = pb::string(&us, 11).filter(|s| !s.is_empty()).unwrap_or_else(|| format!("{fname}#{idx}"));
-        events.push(Event(time_for(step), model, input, output, cache_read, 0, 0, reasoning, format!("a:{key}")));
+        events.push(Event::new(time_for(step), model, input, output, cache_read, 0, 0, reasoning, format!("a:{key}")));
     }
     drop(st);
     let project = db
@@ -76,6 +76,7 @@ pub fn parse_antigravity(file: &Path) -> Result<Parsed, String> {
         });
     events.sort_by_key(|e| e.0);
     let session = events.last().map(|l| Session {
+        id: None,
         project: project.clone(),
         title: None,
         last_ts: l.0.max(file_mtime - 1),
@@ -84,7 +85,7 @@ pub fn parse_antigravity(file: &Path) -> Result<Parsed, String> {
         context_window: None,
         calls: events.len(),
     });
-    Ok(Parsed { events, meta: Meta { project, session, codex_limits: None } })
+    Ok(Parsed { events, meta: Meta { project, session, codex_limits: None, sessions: Vec::new() } })
 }
 
 #[cfg(test)]

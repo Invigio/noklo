@@ -143,6 +143,9 @@ struct CacheEntry {
     app: String,
     events: Vec<Event>,
     meta: Meta,
+    /// When the file was last parsed (ms); 0 in caches written before throttling existed.
+    #[serde(default)]
+    parsed_at: i64,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -243,13 +246,15 @@ impl Engine {
             for f in list() {
                 let key = f.file.to_string_lossy().to_string();
                 seen.insert(key.clone());
-                let unchanged = self.cache.lock().unwrap().get(&key).is_some_and(|e| e.sig == f.sig);
-                if unchanged {
+                // Unchanged, or changed again too soon (a busy SQLite store): keep the old entry and its sig,
+                // so a later scan picks the change up.
+                let skip = self.cache.lock().unwrap().get(&key).is_some_and(|e| e.sig == f.sig || now_ms() - e.parsed_at < f.min_interval_ms);
+                if skip {
                     continue;
                 }
                 match parse(&f.file) {
                     Ok(Parsed { events, meta }) => {
-                        self.cache.lock().unwrap().insert(key, CacheEntry { sig: f.sig, app: f.app.into(), events, meta });
+                        self.cache.lock().unwrap().insert(key, CacheEntry { sig: f.sig, app: f.app.into(), events, meta, parsed_at: now_ms() });
                         dirty = true;
                     }
                     // Locked or half-written file: keep the previous data and retry next scan.
@@ -304,19 +309,27 @@ impl Engine {
                     codex_limits = Some(l.clone());
                 }
             }
-            let project = e.meta.project.as_deref().unwrap_or("");
-            if let Some(s) = &e.meta.session {
-                let id: String = Path::new(file).file_name().map(|n| n.to_string_lossy().split('.').next().unwrap_or("").chars().take(12).collect()).unwrap_or_default();
+            let file_project = e.meta.project.as_deref().unwrap_or("");
+            let file_id: String = Path::new(file).file_name().map(|n| n.to_string_lossy().split('.').next().unwrap_or("").chars().take(12).collect()).unwrap_or_default();
+            let mut push = |s: &crate::collectors::Session, project: Option<String>| {
                 let mut v = serde_json::to_value(s).unwrap_or(Value::Null);
                 v["app"] = json!(e.app);
-                v["id"] = json!(id);
-                v["project"] = json!(e.meta.project.clone().or_else(|| s.project.clone()).unwrap_or_default());
+                v["id"] = json!(s.id.clone().unwrap_or_else(|| file_id.clone()));
+                v["project"] = json!(project.unwrap_or_default());
                 sessions.push(v);
+            };
+            if let Some(s) = &e.meta.session {
+                push(s, e.meta.project.clone().or_else(|| s.project.clone()));
+            }
+            // a file with many sessions: each one's own project first
+            for s in &e.meta.sessions {
+                push(s, s.project.clone().or_else(|| e.meta.project.clone()));
             }
             for ev in &e.events {
                 if ev.0 <= 0 || !seen.insert(ev.8.as_str()) {
                     continue;
                 }
+                let project = if ev.9.is_empty() { file_project } else { ev.9.as_str() };
                 let hour = ev.0.div_euclid(HOUR) * HOUR;
                 let b = buckets.entry((hour, e.app.as_str(), ev.1.as_str(), project)).or_insert_with(|| Row(hour, e.app.clone(), ev.1.clone(), 0, 0, 0, 0, 0, 0, 0, project.to_string()));
                 b.3 += ev.2;
@@ -596,14 +609,14 @@ mod tests {
     }
 
     fn ev(ts: i64, key: &str) -> Event {
-        Event(ts, "claude-opus-5-5".into(), 100, 10, 1000, 0, 0, 0, key.into())
+        Event::new(ts, "claude-opus-5-5", 100, 10, 1000, 0, 0, 0, key)
     }
     fn list() -> Vec<FileRef> {
-        vec![FileRef { app: "claude", file: "a".into(), sig: "1".into() }, FileRef { app: "claude", file: "b".into(), sig: "1".into() }]
+        vec![FileRef { app: "claude", file: "a".into(), sig: "1".into(), min_interval_ms: 0 }, FileRef { app: "claude", file: "b".into(), sig: "1".into(), min_interval_ms: 0 }]
     }
     fn parse(p: &Path) -> Result<Parsed, String> {
         let (events, project) = if p == Path::new("a") { (vec![ev(T0, "k1"), ev(T0 + 60_000, "k2")], "alpha") } else { (vec![ev(T0, "k1"), ev(T0 + 2 * HOUR, "k3")], "beta") };
-        Ok(Parsed { events, meta: Meta { project: Some(project.into()), session: Some(Session::default()), codex_limits: None } })
+        Ok(Parsed { events, meta: Meta { project: Some(project.into()), session: Some(Session::default()), ..Default::default() } })
     }
 
     #[test]
@@ -624,7 +637,7 @@ mod tests {
     }
 
     fn list2() -> Vec<FileRef> {
-        vec![FileRef { app: "claude", file: "a".into(), sig: "1".into() }, FileRef { app: "claude", file: "b".into(), sig: "2".into() }]
+        vec![FileRef { app: "claude", file: "a".into(), sig: "1".into(), min_interval_ms: 0 }, FileRef { app: "claude", file: "b".into(), sig: "2".into(), min_interval_ms: 0 }]
     }
     fn parse2(p: &Path) -> Result<Parsed, String> {
         let mut r = parse(p)?;
@@ -786,5 +799,82 @@ mod tests {
         // what is on disk is what is in memory
         let disk: Settings = serde_json::from_str(&std::fs::read_to_string(dir.path().join("settings.json")).unwrap()).unwrap();
         assert_eq!(disk, s);
+    }
+
+    #[test]
+    fn old_cache_entries_still_load() {
+        let raw = r#"{"v":4,"files":{"C:\\x\\a.jsonl":{"sig":"1:2","app":"claude","events":[[1795000000000,"claude-opus-5-5",100,10,1000,0,0,0,"c:k1:r"]],"meta":{"project":"alpha","session":{"project":"alpha","lastTs":1795000000000,"model":"claude-opus-5-5","context":1110,"contextWindow":1000000,"calls":1}}}}}"#;
+        let c: CacheFile = serde_json::from_str(raw).unwrap();
+        assert_eq!(c.v, 4);
+        let e = &c.files[r"C:\x\a.jsonl"];
+        assert_eq!(e.events.len(), 1);
+        assert_eq!(e.events[0].0, 1_795_000_000_000);
+        assert_eq!(e.events[0].9, "");
+        assert!(e.meta.sessions.is_empty());
+        assert_eq!(e.parsed_at, 0);
+        assert_eq!(e.meta.session.as_ref().unwrap().id, None);
+    }
+
+    fn list_one() -> Vec<FileRef> {
+        vec![FileRef { app: "claude", file: "a".into(), sig: "1".into(), min_interval_ms: 0 }]
+    }
+    fn parse_web(_: &Path) -> Result<Parsed, String> {
+        let events = vec![ev(T0, "k1"), ev(T0 + 60_000, "k2").with_project("web")];
+        Ok(Parsed { events, meta: Meta { project: Some("alpha".into()), ..Default::default() } })
+    }
+
+    #[test]
+    fn event_project_overrides_meta() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Engine::new(dir.path().into(), include_str!("../pricing-defaults.json"), Some(vec![]));
+        e.scan_with(&[("claude", list_one, parse_web)]);
+        let st = e.state();
+        let mut projects: Vec<&str> = st["rows"].as_array().unwrap().iter().map(|r| r[10].as_str().unwrap()).collect();
+        projects.sort();
+        assert_eq!(projects, ["alpha", "web"]);
+    }
+
+    fn parse_many(_: &Path) -> Result<Parsed, String> {
+        let s = |id: &str, ts: i64| Session { id: Some(id.into()), project: Some("p".into()), last_ts: ts, model: "m".into(), calls: 1, ..Default::default() };
+        Ok(Parsed { events: vec![ev(T0, "k1")], meta: Meta { project: Some("p".into()), sessions: vec![s("s1", T0), s("s2", T0 + 1), s("s3", T0 + 2)], ..Default::default() } })
+    }
+
+    #[test]
+    fn many_sessions_from_one_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Engine::new(dir.path().into(), include_str!("../pricing-defaults.json"), Some(vec![]));
+        e.scan_with(&[("claude", list_one, parse_many)]);
+        let st = e.state();
+        let mut ids: Vec<&str> = st["sessions"].as_array().unwrap().iter().map(|s| s["id"].as_str().unwrap()).collect();
+        ids.sort();
+        assert_eq!(ids, ["s1", "s2", "s3"]);
+        assert!(st["sessions"].as_array().unwrap().iter().all(|s| s["app"] == "claude"));
+    }
+
+    static SQL_SIG: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    static SQL_PARSES: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    fn list_sql() -> Vec<FileRef> {
+        let n = SQL_SIG.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        vec![FileRef { app: "claude", file: "db".into(), sig: n.to_string(), min_interval_ms: 30_000 }]
+    }
+    fn parse_sql(_: &Path) -> Result<Parsed, String> {
+        SQL_PARSES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(Parsed { events: vec![ev(T0, "k1")], meta: Meta::default() })
+    }
+
+    #[test]
+    fn sqlite_throttled_to_30s() {
+        use std::sync::atomic::Ordering::SeqCst;
+        let dir = tempfile::tempdir().unwrap();
+        let e = Engine::new(dir.path().into(), include_str!("../pricing-defaults.json"), Some(vec![]));
+        e.scan_with(&[("claude", list_sql, parse_sql)]);
+        e.scan_with(&[("claude", list_sql, parse_sql)]);
+        e.scan_with(&[("claude", list_sql, parse_sql)]);
+        assert_eq!(SQL_PARSES.load(SeqCst), 1, "sig changed twice within 30 s: parsed once");
+        // the old sig is kept, so once 30 s have passed the next scan parses again
+        assert_eq!(e.cache.lock().unwrap()["db"].sig, "0");
+        e.cache.lock().unwrap().get_mut("db").unwrap().parsed_at -= 31_000;
+        e.scan_with(&[("claude", list_sql, parse_sql)]);
+        assert_eq!(SQL_PARSES.load(SeqCst), 2);
     }
 }
