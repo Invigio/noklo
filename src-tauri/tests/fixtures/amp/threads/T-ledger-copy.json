@@ -1,0 +1,17 @@
+{
+  "id": "T-ledger",
+  "messages": [
+    { "role": "user", "messageId": 1, "content": [] },
+    { "role": "assistant", "messageId": 2, "usage": { "inputTokens": 100, "outputTokens": 50, "cacheCreationInputTokens": 30, "cacheReadInputTokens": 500, "totalTokens": 680, "model": "claude-sonnet-4-5" } },
+    { "role": "user", "messageId": 3, "content": [] },
+    { "role": "assistant", "messageId": 4, "usage": { "inputTokens": 200, "outputTokens": 80, "cacheReadInputTokens": 10, "model": "gpt-5" } }
+  ],
+  "usageLedger": {
+    "events": [
+      { "id": "e1", "timestamp": "2026-11-30T09:00:00Z", "model": "claude-sonnet-4-5", "toMessageId": 2, "credits": 1.5, "tokens": { "input": 100, "output": 50, "total": 150 } },
+      { "id": "e2", "timestamp": "2026-11-30T09:05:00Z", "model": "gpt-5", "toMessageId": 4, "tokens": { "input": 200, "output": 80, "total": 280 } },
+      { "id": "e2", "timestamp": "2026-11-30T09:05:00Z", "model": "gpt-5", "toMessageId": 4, "tokens": { "input": 200, "output": 80, "total": 280 } },
+      { "id": "e3", "timestamp": "2026-11-30T09:06:00Z", "model": "gpt-5", "tokens": { "input": 0, "output": 0, "total": 0 } }
+    ]
+  }
+}

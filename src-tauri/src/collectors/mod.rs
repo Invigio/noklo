@@ -7,6 +7,7 @@ use serde_json::Value;
 use std::fs;
 use std::path::{Path, PathBuf};
 
+mod amp;
 mod antigravity;
 pub mod common;
 mod claude;
@@ -19,6 +20,7 @@ mod pi;
 mod qwen;
 mod codex;
 
+pub use amp::{files as amp_files, parse as parse_amp, watch as watch_amp};
 pub use antigravity::{antigravity_files, parse_antigravity, AG_DIRS};
 pub use claude::{claude_files, parse_claude};
 pub use codex::{codex_files, parse_codex};

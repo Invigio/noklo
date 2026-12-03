@@ -144,6 +144,17 @@ static TOOLS: &[Tool] = &[
         limits: None,
         login_cmd: None,
     },
+    Tool {
+        id: "amp",
+        name: "Amp",
+        color: ("#C92A2A", "#FF6B6B"),
+        beta: true,
+        files: collectors::amp_files,
+        parse: collectors::parse_amp,
+        watch: collectors::watch_amp,
+        limits: None,
+        login_cmd: None,
+    },
 ];
 
 pub fn all() -> &'static [Tool] {
