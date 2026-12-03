@@ -8,9 +8,11 @@
 //!   cachedContentTokenCount, totalTokenCount}`. No cache-write field.
 //! - `promptTokenCount` includes the cached prefix: input = prompt - cached (kept whole if cached > prompt); cache_read = cached.
 //!   `thoughtsTokenCount` sits inside `candidatesTokenCount` on OpenAI-compatible providers (total == prompt + candidates, or an
-//!   explicit total of 0 next to non-zero candidates) and beside it on the Gemini API: then output = candidates - thoughts,
-//!   reasoning = thoughts (capped at candidates); otherwise output = candidates, reasoning = thoughts. This is tokscale's rule;
-//!   ccusage reaches the same grand total but books the extra thoughts as unclassified "extra" tokens instead.
+//!   explicit total of 0 next to non-zero candidates) and beside it on the Gemini API: then output = candidates
+//!   (already includes the reasoning) and reasoning = thoughts (capped at candidates); otherwise (thoughts are additive) output =
+//!   candidates + thoughts, reasoning = thoughts. Reasoning is display only; output carries every billed output token. The
+//!   inside/beside rule is tokscale's (tokscale splits the subset out, we keep it in output); ccusage reaches the same grand
+//!   total but books the extra thoughts as unclassified "extra" tokens instead.
 //! - Session id = `sessionId` (else `<project folder>-<file stem>`). Lines carry no id, and a resumed session replays earlier
 //!   lines into a new or archived file, so the dedupe key is content based (as ccusage does):
 //!   `qwen:<session>:<timestamp>:<model>:<input>:<output>:<cache>:<reasoning>`; tokscale's position-based key would double-count replays.
@@ -87,10 +89,9 @@ fn tokens(u: &Value) -> (u64, u64, u64, u64) {
             None => false,
         };
     if inside {
-        let r = thoughts.min(cand);
-        (input, cand - r, cached, r)
+        (input, cand, cached, thoughts.min(cand))
     } else {
-        (input, cand, cached, thoughts)
+        (input, cand.saturating_add(thoughts), cached, thoughts)
     }
 }
 
@@ -162,9 +163,9 @@ mod tests {
         let p = parsed("s1.jsonl");
         assert_eq!(p.events.len(), 3);
         let sum = |f: fn(&Event) -> u64| p.events.iter().map(f).sum::<u64>();
-        // cached split out of the prompt; thoughts inside candidates (total == prompt + candidates) are moved to reasoning;
-        // thoughts beside candidates (total larger) stay separate
-        assert_eq!((sum(|e| e.2), sum(|e| e.3), sum(|e| e.4), sum(|e| e.7)), (1100, 170, 600, 40));
+        // cached split out of the prompt; thoughts inside candidates (total == prompt + candidates) stay in output (reasoning is a view of them);
+        // thoughts beside candidates (total larger) are added to output
+        assert_eq!((sum(|e| e.2), sum(|e| e.3), sum(|e| e.4), sum(|e| e.7)), (1100, 210, 600, 40));
         assert_eq!(sum(|e| e.5 + e.6), 0);
     }
 

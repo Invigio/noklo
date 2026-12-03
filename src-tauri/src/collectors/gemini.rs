@@ -12,7 +12,9 @@
 //!   rewrites a message as it streams). Headless `stats` / `result.stats` lines (`models.<m>.tokens` or flat) are also read.
 //! - `tokens`: `{input, output, cached, thoughts, tool, total}`. `input` includes `cached` when `total == input+output+thoughts+tool`
 //!   (and that is not `total` without cache): then input -= min(input, cached). Tool tokens are billed as input: input += tool.
-//!   cache_read = cached; reasoning = thoughts (priced as output, not inside `output`). No cache-write field.
+//!   cache_read = cached. `thoughts` is its own counter beside `output`/`candidates` (the `total` check above is input+output+thoughts+tool;
+//!   tokscale and ccusage both book it separately), and Gemini bills it as output, so output = output + thoughts and
+//!   reasoning = thoughts (display only). Same for the headless `stats` path. No cache-write field.
 //!   Alias keys (`prompt`, `candidates`, `*_tokens`, `reasoning`) are accepted as both sources do; floats are truncated.
 //! - Session id = `sessionId` (file stem if absent). Dedupe key `gemini:<sessionId>:<message id or #index>`.
 //! - Project: the `<tmp>/<id>` folder name when it is a readable name; newer CLIs name it after the project, older ones use the
@@ -96,7 +98,7 @@ fn message_tokens(t: &Value) -> Option<(u64, u64, u64, u64)> {
     let total = first(t, &["total", "total_tokens"]);
     let inclusive = input.saturating_add(output).saturating_add(thoughts).saturating_add(tool);
     let input = if cached > 0 && total == Some(inclusive) && total != Some(inclusive.saturating_add(cached)) { input - input.min(cached) } else { input };
-    let r = (input.saturating_add(tool), output, cached, thoughts);
+    let r = (input.saturating_add(tool), output.saturating_add(thoughts), cached, thoughts);
     (r != (0, 0, 0, 0)).then_some(r)
 }
 
@@ -111,7 +113,7 @@ fn stats_tokens(t: &Value) -> Option<(u64, u64, u64, u64)> {
     let cached = first(t, &["cached", "cached_tokens"]).unwrap_or(0);
     let thoughts = first(t, &["thoughts", "thoughts_tokens", "reasoning", "reasoning_tokens"]).unwrap_or(0);
     let tool = first(t, &["tool", "tool_tokens"]).unwrap_or(0);
-    let r = (input - input.min(cached) + tool, output, cached, thoughts);
+    let r = (input - input.min(cached) + tool, output.saturating_add(thoughts), cached, thoughts);
     (r != (0, 0, 0, 0)).then_some(r)
 }
 
@@ -274,7 +276,7 @@ mod tests {
         assert_eq!(ev.len(), 5);
         let sum = |f: fn(&Event) -> u64| ev.iter().map(f).sum::<u64>();
         // cache-inclusive input is split; the exclusive one (g3) is kept; tool is added to input
-        assert_eq!((sum(|e| e.2), sum(|e| e.3), sum(|e| e.4), sum(|e| e.7)), (1710, 150, 550, 35));
+        assert_eq!((sum(|e| e.2), sum(|e| e.3), sum(|e| e.4), sum(|e| e.7)), (1710, 185, 550, 35));
         assert_eq!(sum(|e| e.5 + e.6), 0);
     }
 
@@ -284,7 +286,7 @@ mod tests {
         let a = parse(&p.iter().find(|f| f.file.ends_with("session-a.json")).unwrap().file).unwrap();
         assert_eq!(a.events[0].0, ms("2026-11-30T10:00:00Z"));
         assert_eq!(a.events[0].1, "gemini-2.5-pro");
-        assert_eq!((a.events[0].2, a.events[0].3, a.events[0].4, a.events[0].7), (610, 50, 400, 30));
+        assert_eq!((a.events[0].2, a.events[0].3, a.events[0].4, a.events[0].7), (610, 80, 400, 30));
         assert_eq!(a.events[1].1, "gemini-2.5-flash");
         let b = parse(&p.iter().find(|f| f.file.ends_with("session-b.jsonl")).unwrap().file).unwrap();
         // g2 has no model of its own: the init line's model is used
@@ -316,7 +318,7 @@ mod tests {
         let g1: Vec<&Event> = b.events.iter().filter(|e| e.8 == "gemini:sess-b:g1").collect();
         assert_eq!(g1.len(), 1);
         // the later (rewritten) record wins: 600 input - 100 cached
-        assert_eq!((g1[0].2, g1[0].3, g1[0].4), (500, 60, 100));
+        assert_eq!((g1[0].2, g1[0].3, g1[0].4), (500, 65, 100));
     }
 
     #[test]

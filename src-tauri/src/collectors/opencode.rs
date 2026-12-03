@@ -8,7 +8,9 @@
 //!   `session_v2` or `session`; v1 `message` (payload `role == "assistant"`), joined to `session`. Row = `id, session_id, data(JSON)`,
 //!   optional `time_created`. Only payloads with a `tokens` object count. The db is only read through `common::sqlite_copy`.
 //! - Payload: `id`, `modelID` (or `model.id`), `tokens {input, output, reasoning, cache {read, write}}`, `time.created` (ms),
-//!   `path.root`. `reasoning` is its own counter (not inside `output`), as both sources book it. Any `cost` is ignored.
+//!   `path.root`. `reasoning` is its own counter beside `output` (not inside it): tokscale adds it as a separate bucket, ccusage as extra
+//!   tokens, and tokscale's v2 fixture has output 20 / reasoning 23, which a subset cannot be. It is billed as output, so
+//!   output = output + reasoning here and reasoning stays for display only. Any `cost` is ignored.
 //!   Differs from tokscale (drops a message whose `cache` object is missing or partial): a missing cache counts as 0 here, as in ccusage.
 //! - Project / session: `session.directory` (else the payload's `path.root`), shown as its last folder name; session id = row `session_id`
 //!   (JSON: `sessionID`, else the folder name). One db holds many projects, so events carry `with_project` and `Meta.sessions` is filled.
@@ -110,7 +112,7 @@ fn project_name(dir: Option<&str>) -> Option<String> {
 }
 
 fn event(m: &Msg, key: String, project: Option<&str>) -> Event {
-    let e = Event::new(m.ts, m.model.clone(), m.t.0, m.t.1, m.t.2, m.t.3, 0, m.t.4, key);
+    let e = Event::new(m.ts, m.model.clone(), m.t.0, m.t.1.saturating_add(m.t.4), m.t.2, m.t.3, 0, m.t.4, key);
     match project {
         Some(p) => e.with_project(p),
         None => e,
@@ -322,7 +324,7 @@ mod tests {
         let ev = counted(dir.path());
         assert_eq!(ev.len(), 5, "a1 (also a JSON file), a2 (forked), b1, c1, j1");
         let sum = |f: fn(&Event) -> u64| ev.iter().map(f).sum::<u64>();
-        assert_eq!((sum(|e| e.2), sum(|e| e.3), sum(|e| e.4), sum(|e| e.5), sum(|e| e.7)), (661, 167, 510, 25, 16));
+        assert_eq!((sum(|e| e.2), sum(|e| e.3), sum(|e| e.4), sum(|e| e.5), sum(|e| e.7)), (661, 183, 510, 25, 16));
         assert_eq!(sum(|e| e.6), 0);
     }
 
