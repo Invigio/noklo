@@ -1,0 +1,128 @@
+//! Reads the usage logs AI coding tools keep on disk.
+//! Every parser turns one file into events plus a little metadata (project, session).
+//! One file per tool; shared types and helpers live here.
+
+use serde::{Deserialize, Serialize};
+use serde_json::Value;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+mod antigravity;
+mod claude;
+mod codex;
+
+pub use antigravity::AG_DIRS;
+
+/// [tsMs, model, input, output, cacheRead, cacheWrite5m, cacheWrite1h, reasoning, dedupeKey]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+pub struct Event(pub i64, pub String, pub u64, pub u64, pub u64, pub u64, pub u64, pub u64, pub String);
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Session {
+    pub project: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub title: Option<String>,
+    pub last_ts: i64,
+    pub model: String,
+    pub context: u64,
+    pub context_window: Option<u64>,
+    pub calls: usize,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Meta {
+    pub project: Option<String>,
+    pub session: Option<Session>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub codex_limits: Option<Value>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct Parsed {
+    pub events: Vec<Event>,
+    pub meta: Meta,
+}
+
+pub struct FileRef {
+    pub app: &'static str,
+    pub file: PathBuf,
+    pub sig: String,
+}
+
+pub fn home() -> PathBuf {
+    dirs::home_dir().unwrap_or_else(|| PathBuf::from("."))
+}
+
+fn walk(dir: &Path, test: &dyn Fn(&str) -> bool, acc: &mut Vec<PathBuf>) {
+    let Ok(rd) = fs::read_dir(dir) else { return };
+    for e in rd.flatten() {
+        let p = e.path();
+        match e.file_type() {
+            Ok(t) if t.is_dir() => walk(&p, test, acc),
+            Ok(_) if test(&e.file_name().to_string_lossy()) => acc.push(p),
+            _ => {}
+        }
+    }
+}
+
+fn mtime_ms(meta: &fs::Metadata) -> f64 {
+    meta.modified().ok().and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs_f64() * 1000.0).unwrap_or(0.0)
+}
+
+/// size:mtime of the file (and extras such as the SQLite -wal), so unchanged files are not re-parsed.
+pub fn sig(files: &[PathBuf]) -> String {
+    files
+        .iter()
+        .map(|f| match fs::metadata(f) {
+            Ok(m) => format!("{}:{}", m.len(), mtime_ms(&m)),
+            Err(_) => "-".into(),
+        })
+        .collect::<Vec<_>>()
+        .join("|")
+}
+
+fn basename(p: &str) -> Option<String> {
+    p.split(['/', '\\']).filter(|s| !s.is_empty()).last().map(str::to_string)
+}
+
+fn parse_ts(s: Option<&Value>) -> i64 {
+    s.and_then(Value::as_str)
+        .and_then(|t| chrono::DateTime::parse_from_rfc3339(t).ok())
+        .map(|d| d.timestamp_millis())
+        .unwrap_or(0)
+}
+
+fn u(v: &Value, k: &str) -> u64 {
+    v.get(k).and_then(Value::as_u64).unwrap_or(0)
+}
+
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+pub type ListFn = fn() -> Vec<FileRef>;
+pub type ParseFn = fn(&Path) -> Result<Parsed, String>;
+
+pub fn sources() -> Vec<(&'static str, ListFn, ParseFn)> {
+    vec![
+        ("antigravity", antigravity::antigravity_files as ListFn, antigravity::parse_antigravity as ParseFn),
+        ("claude", claude::claude_files as ListFn, claude::parse_claude as ParseFn),
+        ("codex", codex::codex_files as ListFn, codex::parse_codex as ParseFn),
+    ]
+}
