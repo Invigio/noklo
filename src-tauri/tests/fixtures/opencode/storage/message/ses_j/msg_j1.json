@@ -1,0 +1,1 @@
+{"id":"msg_j1","sessionID":"ses_j","role":"assistant","modelID":"claude-haiku-4-5","providerID":"anthropic","cost":0.5,"path":{"cwd":"/home/u/proj-j","root":"/home/u/proj-j"},"time":{"created":1764500000000,"completed":1764500004000},"tokens":{"input":11,"output":2,"reasoning":1,"cache":{"read":3,"write":4}}}

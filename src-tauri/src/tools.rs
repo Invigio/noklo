@@ -89,6 +89,17 @@ static TOOLS: &[Tool] = &[
         limits: None,
         login_cmd: None,
     },
+    Tool {
+        id: "opencode",
+        name: "OpenCode",
+        color: ("#5F6B7A", "#A5B1C2"),
+        beta: true,
+        files: collectors::opencode_files,
+        parse: collectors::parse_opencode,
+        watch: collectors::watch_opencode,
+        limits: None,
+        login_cmd: None,
+    },
 ];
 
 pub fn all() -> &'static [Tool] {

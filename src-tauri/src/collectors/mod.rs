@@ -11,6 +11,7 @@ mod antigravity;
 pub mod common;
 mod claude;
 mod gemini;
+mod opencode;
 mod qwen;
 mod codex;
 
@@ -18,6 +19,7 @@ pub use antigravity::{antigravity_files, parse_antigravity, AG_DIRS};
 pub use claude::{claude_files, parse_claude};
 pub use codex::{codex_files, parse_codex};
 pub use gemini::{files as gemini_files, parse as parse_gemini, watch as watch_gemini};
+pub use opencode::{files as opencode_files, parse as parse_opencode, watch as watch_opencode};
 pub use qwen::{files as qwen_files, parse as parse_qwen, watch as watch_qwen};
 
 /// [tsMs, model, input, output, cacheRead, cacheWrite5m, cacheWrite1h, reasoning, dedupeKey, project]
@@ -33,7 +35,6 @@ impl Event {
     }
 
     /// The same event, counted under `project` instead of the file's project.
-    #[allow(dead_code)] // used by multi-project readers
     pub fn with_project(mut self, project: impl Into<String>) -> Event {
         self.9 = project.into();
         self
