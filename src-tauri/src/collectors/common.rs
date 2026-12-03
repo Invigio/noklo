@@ -1,26 +1,28 @@
-//! Helpers shared by the tool readers.
-// Readers arrive in the next tasks; until then some helpers have no caller outside tests.
-#![allow(dead_code)]
+//! Helpers shared by the tool readers. Items marked `allow(dead_code)` have no reader yet (SQLite and VS Code ones come with their tools).
 
 use serde_json::Value;
 use std::fs;
 use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 
+#[allow(dead_code)] // until a reader uses it
 fn with_suffix(p: &Path, suffix: &str) -> PathBuf {
     PathBuf::from(format!("{}{suffix}", p.to_string_lossy()))
 }
 
 /// Copy attempts before `sqlite_copy` gives up on a database that keeps changing under it.
+#[allow(dead_code)] // until a reader uses it
 const COPY_TRIES: usize = 3;
 
 /// (size, mtime) of the db and its -wal, taken before and after a copy.
+#[allow(dead_code)] // until a reader uses it
 #[derive(Debug, PartialEq)]
 struct Stamp {
     db: Option<(u64, std::time::SystemTime)>,
     wal: Option<(u64, std::time::SystemTime)>,
 }
 
+#[allow(dead_code)] // until a reader uses it
 fn stamp_of(p: &Path) -> Option<(u64, std::time::SystemTime)> {
     let m = fs::metadata(p).ok()?;
     Some((m.len(), m.modified().ok()?))
@@ -28,6 +30,7 @@ fn stamp_of(p: &Path) -> Option<(u64, std::time::SystemTime)> {
 
 /// A copy is consistent only if neither file moved while it was made (a checkpoint rewrites the db and then
 /// restarts the -wal; copies taken across that would mix old and new pages).
+#[allow(dead_code)] // until a reader uses it
 fn unchanged(before: &Stamp, after: &Stamp) -> bool {
     before.db.is_some() && before == after
 }
@@ -36,11 +39,13 @@ fn unchanged(before: &Stamp, after: &Stamp) -> bool {
 /// blocked or touched. The copy lives in temp_dir()/tallyo-sqlite/<hash of path>/ and is overwritten each call.
 /// If the db or -wal changes while being copied it tries again, and after `COPY_TRIES` returns Err (the engine
 /// then keeps the previous data). No locks are taken on the original.
+#[allow(dead_code)] // until a reader uses it
 pub fn sqlite_copy(db: &Path) -> Result<rusqlite::Connection, String> {
     sqlite_copy_with(db, &|| {})
 }
 
 /// `sqlite_copy` with a hook run between the db and -wal copies (tests use it to write mid-copy).
+#[allow(dead_code)] // until a reader uses it
 fn sqlite_copy_with(db: &Path, between: &dyn Fn()) -> Result<rusqlite::Connection, String> {
     let mut h = std::collections::hash_map::DefaultHasher::new();
     db.hash(&mut h);
@@ -84,6 +89,7 @@ fn sqlite_copy_with(db: &Path, between: &dyn Fn()) -> Result<rusqlite::Connectio
 }
 
 /// Cumulative totals → per-step amounts. A drop (counter reset) restarts from the new value; never negative.
+#[allow(dead_code)] // until a reader uses it
 pub fn deltas(totals: &[(i64, u64)]) -> Vec<(i64, u64)> {
     let mut prev = 0u64;
     totals
@@ -106,6 +112,7 @@ pub fn jsonl_lines(path: &Path) -> Result<Vec<Value>, String> {
 
 /// globalStorage/<ext_id> of every VS Code flavour (Code, Code - Insiders, VSCodium, Cursor, Windsurf) in the
 /// OS config folder (%APPDATA%, ~/Library/Application Support, ~/.config), plus VS Code Server's. Not checked for existence.
+#[allow(dead_code)] // until a reader uses it
 pub fn vscode_storage_roots(ext_id: &str) -> Vec<PathBuf> {
     let mut out = Vec::new();
     if let Some(cfg) = dirs::config_dir() {
@@ -118,6 +125,7 @@ pub fn vscode_storage_roots(ext_id: &str) -> Vec<PathBuf> {
 }
 
 /// The folder in env var `var` when it is set and non-empty, else `default`.
+#[allow(dead_code)] // until a reader uses it
 pub fn env_dir(var: &str, default: PathBuf) -> PathBuf {
     match std::env::var_os(var) {
         Some(v) if !v.is_empty() => PathBuf::from(v),
@@ -126,6 +134,7 @@ pub fn env_dir(var: &str, default: PathBuf) -> PathBuf {
 }
 
 /// $XDG_DATA_HOME or ~/.local/share, on every OS (the tools that use it do the same).
+#[allow(dead_code)] // until a reader uses it
 pub fn data_home() -> PathBuf {
     env_dir("XDG_DATA_HOME", super::home().join(".local").join("share"))
 }

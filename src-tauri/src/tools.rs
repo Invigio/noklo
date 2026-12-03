@@ -78,6 +78,17 @@ static TOOLS: &[Tool] = &[
         limits: None,
         login_cmd: None,
     },
+    Tool {
+        id: "qwen",
+        name: "Qwen Code",
+        color: ("#C2255C", "#F06595"),
+        beta: true,
+        files: collectors::qwen_files,
+        parse: collectors::parse_qwen,
+        watch: collectors::watch_qwen,
+        limits: None,
+        login_cmd: None,
+    },
 ];
 
 pub fn all() -> &'static [Tool] {

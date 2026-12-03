@@ -11,12 +11,14 @@ mod antigravity;
 pub mod common;
 mod claude;
 mod gemini;
+mod qwen;
 mod codex;
 
 pub use antigravity::{antigravity_files, parse_antigravity, AG_DIRS};
 pub use claude::{claude_files, parse_claude};
 pub use codex::{codex_files, parse_codex};
 pub use gemini::{files as gemini_files, parse as parse_gemini, watch as watch_gemini};
+pub use qwen::{files as qwen_files, parse as parse_qwen, watch as watch_qwen};
 
 /// [tsMs, model, input, output, cacheRead, cacheWrite5m, cacheWrite1h, reasoning, dedupeKey, project]
 /// `project` ("" = the file's `Meta.project`) lets one file hold several projects. Caches written before it

@@ -1,0 +1,5 @@
+{"type":"user","sessionId":"q1","timestamp":"2026-11-30T08:59:00.000Z","message":{"role":"user"}}
+{"type":"assistant","sessionId":"q1","timestamp":"2026-11-30T09:00:00.000Z","model":"qwen3-coder-plus","usageMetadata":{"promptTokenCount":1000,"candidatesTokenCount":100,"thoughtsTokenCount":0,"cachedContentTokenCount":600,"totalTokenCount":1100}}
+{"type":"assistant","sessionId":"q1","timestamp":"2026-11-30T09:05:00.000Z","model":"qwen3-max","usageMetadata":{"promptTokenCount":500,"candidatesTokenCount":80,"thoughtsTokenCount":30,"cachedContentTokenCount":0,"totalTokenCount":580}}
+{"type":"assistant","sessionId":"q1","timestamp":"2026-11-30T09:10:00.000Z","model":"qwen3-max","usageMetadata":{"promptTokenCount":200,"candidatesTokenCount":20,"thoughtsTokenCount":10,"cachedContentTokenCount":0,"totalTokenCount":230}}
+{"type":"assistant","sessionId":"q1","timestamp":"2026-11-30T09:15:00.000Z","model":"qwen3-max","usageMetadata":{"promptTok
