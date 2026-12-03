@@ -1,0 +1,1 @@
+{"type":"span","traceId":"tq","spanId":"sq","name":"chat gpt-5","endTime":[1796036400,0],"attributes":{"gen_ai.operation.name":"chat","gen_ai.response.model":"gpt-5","gen_ai.response.id":"api9","github.copilot.service_request_id":"srq-1","gen_ai.conversation.id":"sess-srq","gen_ai.usage.input_tokens":704,"gen_ai.usage.output_tokens":101}}

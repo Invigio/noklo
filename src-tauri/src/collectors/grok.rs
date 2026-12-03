@@ -7,8 +7,8 @@
 //!   envelope `timestamp` (seconds, ccusage; tokscale accepts both), else summary.json `updated_at`, else file mtime.
 //! - Per-turn usage (newer builds): `params.update.sessionUpdate == "turn_completed"` with `params.update.usage {inputTokens, outputTokens,
 //!   cachedReadTokens, cacheCreationTokens, reasoningTokens, modelUsage{<model>: same fields}}`. Input includes cache reads AND writes
-//!   (ccusage, newer than tokscale which keeps writes on top) and output includes reasoning, so input = input - cached - creation,
-//!   output = output - reasoning. One event per model row (sorted by name), or one for the whole turn in the session model. The log's
+//!   (ccusage, newer than tokscale which keeps writes on top) and output includes reasoning, so input = input - cached - creation;
+//!   output stays whole and reasoning is the informational subset (Tallyo prices output only). One event per model row (sorted by name), or one for the whole turn in the session model. The log's
 //!   `costUsdTicks` is ignored. A turn can be sent again (retransmission): `params.update.promptId` (or `params._meta.promptId`)
 //!   identifies it and the larger copy wins (tokscale; ccusage keys on `eventId`, which tokscale found is reused by old builds).
 //! - Legacy cumulative counter: any record's `params._meta.totalTokens` (or `params.update._meta.totalTokens`, `params.update.totalTokens`,
@@ -159,7 +159,7 @@ fn split(u: &Value) -> Buckets {
     let cached = count(u, &["cachedReadTokens", "cacheReadTokens", "cache_read_input_tokens"]).min(input);
     let created = count(u, &["cacheCreationTokens", "cachedWriteTokens", "cacheWriteTokens", "cache_creation_input_tokens"]).min(input - cached);
     let reasoning = count(u, &["reasoningTokens", "thoughtTokens", "thinkingTokens"]).min(output);
-    (input - cached - created, output - reasoning, cached, created, reasoning)
+    (input - cached - created, output, cached, created, reasoning)
 }
 
 pub fn parse(file: &Path) -> Result<Parsed, String> {
@@ -308,8 +308,8 @@ mod tests {
     fn grok_totals() {
         // cumulative totals become per-turn deltas, recorded as input; signals.json adds what compaction hid (720 - 520)
         assert_eq!(totals(&parsed("sess-a")), [720, 0, 0, 0, 0, 0]);
-        // turn_completed rows: cache and reasoning are carved out of input and output
-        assert_eq!(totals(&parsed("sess-b")), [350, 160, 600, 100, 0, 50]);
+        // turn_completed rows: cache is carved out of input; output keeps its reasoning
+        assert_eq!(totals(&parsed("sess-b")), [350, 210, 600, 100, 0, 50]);
         assert!(parsed("sess-c").events.is_empty());
     }
 

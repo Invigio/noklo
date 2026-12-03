@@ -4,8 +4,8 @@
 //! - Roots: `$DROID_SESSIONS_DIR` (ccusage; one or a comma-separated list) else `~/.factory/sessions`. Every `*.settings.json` below a
 //!   root is a session (recursive, as ccusage); its sibling `<id>.jsonl` is the transcript. Only the settings file is listed.
 //! - Totals: `tokenUsage {inputTokens, outputTokens, cacheCreationTokens, cacheReadTokens, thinkingTokens}`. They are cumulative and
-//!   rewritten in place, so each parse yields the whole session. `thinkingTokens` is reported as reasoning on top of the others
-//!   (tokscale; ccusage folds it into a remainder bucket and reaches the same grand total). No tokens at all = no event.
+//!   rewritten in place, so each parse yields the whole session. `thinkingTokens` comes on top of `outputTokens` (tokscale, ccusage): output = outputTokens +
+//!   thinkingTokens (billed as output) and reasoning = thinkingTokens, an informational subset. No tokens at all = no event.
 //! - The transcript records no counts, only when each assistant reply happened. As tokscale does, the totals are spread over the
 //!   assistant replies: input, cache read and cache write by the conversation standing before the reply (bytes since the last
 //!   `compaction_state`), output and reasoning by the reply's own bytes; the last reply takes the rounding so the parts sum exactly
@@ -263,16 +263,16 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
             (_, Some(l)) => l,
             _ => chrono::Utc::now().timestamp_millis(),
         };
-        vec![Event::new(ts, model.clone(), input, output, cr, cw, 0, think, format!("droid:{sid}:total"))]
+        vec![Event::new(ts, model.clone(), input, output + think, cr, cw, 0, think, format!("droid:{sid}:total"))]
     } else {
         let reads: Vec<u128> = turns.iter().map(|t| t.read_w).collect();
         let writes: Vec<u128> = turns.iter().map(|t| t.write_w).collect();
         let (i, cr, cw) = (apportion(input, &reads), apportion(cr, &reads), apportion(cw, &reads));
-        let (o, r) = (apportion(output, &writes), apportion(think, &writes));
+        let (o, r) = (apportion(output, &writes), apportion(think, &writes)); // output below = o + r: thinking is billed as output
         turns
             .iter()
             .enumerate()
-            .map(|(n, t)| Event::new(t.ts, t.model.clone().unwrap_or_else(|| model.clone()), i[n], o[n], cr[n], cw[n], 0, r[n], format!("droid:{sid}:{n}")))
+            .map(|(n, t)| Event::new(t.ts, t.model.clone().unwrap_or_else(|| model.clone()), i[n], o[n] + r[n], cr[n], cw[n], 0, r[n], format!("droid:{sid}:{n}")))
             .collect()
     };
     let calls = if turns.is_empty() { 1 } else { turns.iter().map(|t| t.replies).sum() };
@@ -303,10 +303,10 @@ mod tests {
         // the transcript only spreads the settings totals over replies: nothing is lost or added
         let p = parsed("s1.settings.json");
         assert_eq!(p.events.len(), 3);
-        assert_eq!((sum(&p, |e| e.2), sum(&p, |e| e.3), sum(&p, |e| e.4), sum(&p, |e| e.5), sum(&p, |e| e.6), sum(&p, |e| e.7)), (1000, 400, 3000, 200, 0, 60));
+        assert_eq!((sum(&p, |e| e.2), sum(&p, |e| e.3), sum(&p, |e| e.4), sum(&p, |e| e.5), sum(&p, |e| e.6), sum(&p, |e| e.7)), (1000, 460, 3000, 200, 0, 60));
         let q = parsed("s2.settings.json");
         assert_eq!(q.events.len(), 1);
-        assert_eq!((q.events[0].2, q.events[0].3, q.events[0].4, q.events[0].5, q.events[0].7), (50, 10, 100, 0, 5));
+        assert_eq!((q.events[0].2, q.events[0].3, q.events[0].4, q.events[0].5, q.events[0].7), (50, 15, 100, 0, 5));
         assert!(parsed("s4.settings.json").events.is_empty(), "no tokens, no event");
     }
 
