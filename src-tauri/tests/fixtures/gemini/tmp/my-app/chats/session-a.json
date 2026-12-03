@@ -1,0 +1,13 @@
+{
+  "sessionId": "sess-a",
+  "projectHash": "9f2c0000000000000000000000000000000000000000000000000000000000aa",
+  "startTime": "2026-11-30T09:59:00.000Z",
+  "lastUpdated": "2026-11-30T10:05:10.000Z",
+  "messages": [
+    {"id": "m1", "timestamp": "2026-11-30T09:59:30.000Z", "type": "user", "content": "hello"},
+    {"id": "m2", "timestamp": "2026-11-30T10:00:00.000Z", "type": "gemini", "model": "gemini-2.5-pro", "content": "hi",
+     "tokens": {"input": 1000, "output": 50, "cached": 400, "thoughts": 30, "tool": 10, "total": 1090}},
+    {"id": "m3", "timestamp": "2026-11-30T10:05:00.000Z", "type": "gemini", "model": "gemini-2.5-flash", "content": "ok",
+     "tokens": {"input": 200, "output": 20, "cached": 0, "thoughts": 0, "tool": 0, "total": 220}}
+  ]
+}

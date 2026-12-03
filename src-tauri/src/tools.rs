@@ -67,6 +67,17 @@ static TOOLS: &[Tool] = &[
         limits: Some((limits::codex, 180_000)),
         login_cmd: None,
     },
+    Tool {
+        id: "gemini",
+        name: "Gemini CLI",
+        color: ("#8E44D6", "#B58CF2"),
+        beta: true,
+        files: collectors::gemini_files,
+        parse: collectors::parse_gemini,
+        watch: collectors::watch_gemini,
+        limits: None,
+        login_cmd: None,
+    },
 ];
 
 pub fn all() -> &'static [Tool] {

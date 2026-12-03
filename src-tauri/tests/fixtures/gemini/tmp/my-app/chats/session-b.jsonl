@@ -1,0 +1,7 @@
+{"sessionId":"sess-b","projectHash":"9f2c0000000000000000000000000000000000000000000000000000000000aa","startTime":"2026-11-30T10:59:00.000Z"}
+{"type":"init","session_id":"sess-b","model":"gemini-2.5-pro"}
+{"id":"g1","timestamp":"2026-11-30T11:00:00.000Z","type":"gemini","model":"gemini-2.5-pro","tokens":{"input":500,"output":40,"cached":100,"thoughts":5,"tool":0,"total":545}}
+{"id":"g1","timestamp":"2026-11-30T11:00:00.000Z","type":"gemini","model":"gemini-2.5-pro","tokens":{"input":600,"output":60,"cached":100,"thoughts":5,"tool":0,"total":665}}
+{"id":"g2","timestamp":"2026-11-30T11:10:00.000Z","type":"gemini","tokens":{"input":300,"output":10,"cached":0,"thoughts":0,"tool":0,"total":310}}
+{"id":"g3","timestamp":"2026-11-30T11:20:00.000Z","type":"gemini","model":"gemini-2.5-flash","tokens":{"input":100,"output":10,"cached":50,"thoughts":0,"tool":0,"total":160}}
+{"id":"g4","timestamp":"2026-11-30T11:30:00.000Z","type":"gemini","tokens":{"input":9
