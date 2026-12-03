@@ -15,8 +15,7 @@
 //!   - `session.shutdown`: per-model totals for the stretch since the session started or resumed, `data.modelMetrics.<model>.usage
 //!     {same fields}` and `.requests.count`. Used only when the file has no usage records at all and the shutdown carries no
 //!     `usageAccountingWatermarks` above zero (those totals repeat records, in this or another file: ccusage, #2108). `session.usage_checkpoint`
-//!     carries credits only. Not reconciled with OTEL files (ccusage matches calls by id and time): a person who has both kinds of file for
-//!     one session can see those calls twice.
+//!     carries credits only. Calls also present as OTEL spans share their dedupe key (see Dedupe keys).
 //! - OTEL records, one JSON object per line, with a flat `attributes` object: usage = `gen_ai.usage.input_tokens` (includes cache),
 //!   `.output_tokens`, `.cache_read.input_tokens`, `.cache_write.input_tokens` or `.cache_creation.input_tokens`, `.reasoning.output_tokens`
 //!   or `.reasoning_tokens`. Same arithmetic as above (tokscale carves out only the cache read; ccusage, newer, both). Four kinds of record
@@ -30,7 +29,8 @@
 //!   trailing `-1m` / `-1m-internal`. Session: the best of `gen_ai.conversation.id` / `copilot_chat.session_id` / `session.id` (prio 3),
 //!   `github.copilot.interaction_id` (2), `gen_ai.response.id` (1), of the record or its trace, else the trace id. Project: last folder
 //!   of `cwd` / `process.cwd` / `process.working_directory` / `working_directory` in `resource.attributes` or the attributes (tokscale).
-//! - Dedupe keys: `copilot:rec:<sourceSession>:<sequence>` for accounted records (so a session copied or resumed into another folder
+//! - Dedupe keys: `copilot:call:<response id>:<reported counts>` for a usage record with `apiCallId` and an OTEL chat span with `gen_ai.response.id`
+//!   (the same id, so a call seen in both kinds of file counts once); `copilot:rec:<sourceSession>:<sequence>` for other accounted records (so a session copied or resumed into another folder
 //!   counts once), else `copilot:rec:<session>:event:<id>` / `:line:<n>`; `copilot:shutdown:<session>:<event id>:<model>` (or the
 //!   timestamp + counts); OTEL: `copilot:span:<trace>:<span>`, `copilot:log:<trace>:<span>`, `copilot:turn:<trace>:<turn>`, or session +
 //!   time + record position when ids are missing.
@@ -124,6 +124,13 @@ fn event(ts: i64, model: String, t: Tokens, key: String) -> Event {
     Event::new(ts, model, t.0, t.1, t.2, t.3, 0, t.4, key)
 }
 
+/// One model call, whichever file reports it: `apiCallId` of a session-state usage record is `gen_ai.response.id` of the OTEL chat span
+/// (ccusage #2108), so both sources give the same key and the engine counts the call once. The reported counts keep apart calls that
+/// share a response id (VS Code reuses it across a turn).
+fn call_key(response_id: &str, raw: (u64, u64, u64, u64)) -> String {
+    format!("copilot:call:{response_id}:{}:{}:{}:{}", raw.0, raw.1, raw.2, raw.3)
+}
+
 fn is_state_file(file: &Path) -> bool {
     file.file_name().is_some_and(|n| n == "events.jsonl") && file.parent().and_then(Path::parent).and_then(Path::file_name).is_some_and(|n| n == "session-state")
 }
@@ -157,10 +164,12 @@ fn parse_state(lines: &[Value], sid: &str) -> Parsed {
                     continue;
                 }
                 let acc = u.get("accounting").and_then(|a| Some((text(a.get("sourceSessionId"))?, num(a.get("sequence"))))).filter(|(_, s)| *s > 0);
-                let key = match (acc, &id) {
-                    (Some((src, seq)), _) => format!("copilot:rec:{src}:{seq}"),
-                    (None, Some(id)) => format!("copilot:rec:{sid}:event:{id}"),
-                    (None, None) => format!("copilot:rec:{sid}:line:{n}"),
+                let raw = (num(u.get("inputTokens")), num(u.get("outputTokens")), num(u.get("cacheReadTokens")), num(u.get("cacheWriteTokens")));
+                let key = match (text(u.get("apiCallId")), acc, &id) {
+                    (Some(api), _, _) => call_key(&api, raw),
+                    (None, Some((src, seq)), _) => format!("copilot:rec:{src}:{seq}"),
+                    (None, None, Some(id)) => format!("copilot:rec:{sid}:event:{id}"),
+                    (None, None, None) => format!("copilot:rec:{sid}:line:{n}"),
                 };
                 if seen.insert(key.clone()) {
                     events.push(event(ts, model, t, key));
@@ -428,6 +437,7 @@ fn parse_otel(lines: &[Value], file: &Path) -> Parsed {
             continue;
         }
         let key = match (c.src, &c.trace, &c.span) {
+            (Src::Chat, _, _) if c.response.is_some() => call_key(c.response.as_deref().unwrap_or_default(), (c.raw.0, c.raw.1, c.raw.2, c.raw.3)),
             (Src::Chat | Src::Summary, Some(t), Some(s)) => format!("copilot:span:{t}:{s}"),
             (Src::Log, Some(t), Some(s)) => format!("copilot:log:{t}:{s}"),
             (Src::Turn, Some(t), _) => format!("copilot:turn:{t}:{}", c.turn.map_or_else(|| format!("idx-{}", c.index), |n| n.to_string())),
@@ -522,12 +532,28 @@ mod tests {
         let run = parsed(RUN);
         let copy = parsed("session-state/sess-copy/events.jsonl");
         assert_eq!(copy.events.len(), 1);
-        assert_eq!(copy.events[0].8, "copilot:rec:sess-run:1");
+        assert_eq!(copy.events[0].8, "copilot:call:api1:1000:200:600:100");
         assert_eq!(copy.events[0], run.events[0], "same (source session, sequence): the engine counts the copy once");
         let o = parsed(OTEL);
-        assert_eq!(o.events[0].8, "copilot:span:t1:s1", "full trace + span id");
+        assert_eq!(o.events[0].8, "copilot:call:resp1:2000:300:1500:100");
+        assert_eq!(o.events[1].8, "copilot:span:t2:s2", "no response id: full trace + span id");
         let keys: std::collections::HashSet<&String> = o.events.iter().map(|e| &e.8).collect();
         assert_eq!(keys.len(), o.events.len());
+    }
+
+    #[test]
+    fn copilot_session_state_and_otel_counted_once() {
+        // the same call (api1) is in the session log and in an OTEL span: after the engine's key-based dedupe it is one call
+        let state = parsed(RUN);
+        let otel = parsed("otel/dup.jsonl");
+        assert_eq!(otel.events.len(), 1);
+        assert_eq!(otel.events[0].8, state.events[0].8, "same call, same key");
+        let mut seen = std::collections::HashSet::new();
+        let both: Vec<Event> = state.events.iter().chain(&otel.events).filter(|e| seen.insert(e.8.clone())).cloned().collect();
+        assert_eq!(both.len(), state.events.len(), "the OTEL copy adds nothing");
+        let t = |v: &[Event]| (v.iter().map(|e| e.2).sum::<u64>(), v.iter().map(|e| e.3).sum::<u64>(), v.iter().map(|e| e.4).sum::<u64>(), v.iter().map(|e| e.5).sum::<u64>(), v.iter().map(|e| e.7).sum::<u64>());
+        assert_eq!(t(&both), t(&state.events));
+        assert_eq!((otel.events[0].2, otel.events[0].3, otel.events[0].4, otel.events[0].5, otel.events[0].7), (state.events[0].2, state.events[0].3, state.events[0].4, state.events[0].5, state.events[0].7), "both sources split the call the same way");
     }
 
     #[test]
@@ -553,7 +579,7 @@ mod tests {
     #[test]
     fn copilot_missing_dir_is_empty() {
         assert!(files_in(&root().join("nope"), None).is_empty());
-        assert_eq!(files_in(&root(), None).len(), 4, "3 session logs (not the lock-only folder) + 1 otel file");
+        assert_eq!(files_in(&root(), None).len(), 5, "3 session logs (not the lock-only folder) + 2 otel files");
         assert!(files_in(&root().join("nope"), Some("C:/definitely/not/here.jsonl")).is_empty());
     }
 
@@ -562,7 +588,7 @@ mod tests {
         let otel = root().join("otel").join("trace.jsonl");
         let l = files_in(&root().join("nope"), Some(&otel.to_string_lossy()));
         assert_eq!(l.len(), 1);
-        assert_eq!(files_in(&root(), Some(&otel.to_string_lossy())).len(), 4, "already under otel/: not twice");
+        assert_eq!(files_in(&root(), Some(&otel.to_string_lossy())).len(), 5, "already under otel/: not twice");
         assert_eq!(parse(&l[0].file).unwrap().events.len(), 3);
     }
 
