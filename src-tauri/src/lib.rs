@@ -7,6 +7,7 @@ mod i18n;
 mod limits;
 mod prices;
 mod protobuf;
+mod tools;
 mod updates;
 
 use engine::Engine;
@@ -25,7 +26,6 @@ use tauri_plugin_opener::OpenerExt as _;
 /// No GPU process: a dashboard doesn't need it and it costs ~250 MB on Windows.
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu --disable-gpu-compositing";
 const DEFAULT_RULES: &str = include_str!("../pricing-defaults.json");
-const TOOL: [(&str, &str); 3] = [("antigravity", "Antigravity"), ("claude", "Claude Code"), ("codex", "Codex")];
 
 struct Shell {
     engine: Arc<Engine>,
@@ -144,7 +144,7 @@ fn update_tray(app: &AppHandle) {
         let mut ws: Vec<_> = l2.windows.unwrap_or_default().into_iter().filter(|w| !w.paused && !w.resets_at.is_some_and(|r| r < now)).collect();
         ws.sort_by(|a, b| b.used_pct.total_cmp(&a.used_pct));
         if let Some(w) = ws.first() {
-            let name = TOOL.iter().find(|t| t.0 == tool).map(|t| t.1).unwrap_or("");
+            let name = tools::name(&tool);
             lines.push(format!("{name}: {}% {}", w.used_pct.round(), i18n::t(&l, &format!("kind.{}", w.kind))));
         }
     }
@@ -205,7 +205,7 @@ fn on_limits(app: &AppHandle) {
             let prev = prefs["alertSeen"][&key].clone();
             let level = if w.used_pct >= 95.0 { 95 } else if w.used_pct >= 80.0 { 80 } else { 0 };
             let period = w.resets_at.map(|r| r.to_string()).unwrap_or_default();
-            let tool_name = TOOL.iter().find(|t| t.0 == tool).map(|t| t.1).unwrap_or("");
+            let tool_name = tools::name(&tool);
             if alerts {
                 let prev_level = prev["level"].as_i64().unwrap_or(0);
                 if level > 0 && (prev["period"].as_str() != Some(&period) || prev_level < level) {
@@ -249,7 +249,7 @@ fn check_renewals(app: &AppHandle) {
     drop(prefs);
     shell.save_prefs();
     for (tool, w) in found {
-        let tool_name = TOOL.iter().find(|t| t.0 == tool).map(|t| t.1).unwrap_or("");
+        let tool_name = tools::name(&tool);
         notify(app, &format!("{tool_name}: {} {}", window_name(&l, &w), i18n::t(&l, "notify.renewed")), i18n::t(&l, "notify.renewedBody"));
     }
 }
@@ -530,11 +530,12 @@ fn start_workers(app: AppHandle) {
     }
     // Real time: watch the tools' log folders and rescan ~1 s after they change.
     let dirty = Arc::new(std::sync::atomic::AtomicBool::new(true));
-    let watcher = watch_logs(dirty.clone());
+    let watcher = Arc::new(Mutex::new(watch_logs(dirty.clone())));
     {
         let (e, a, d) = (engine.clone(), app.clone(), dirty.clone());
+        let watcher_keep = watcher.clone();
         std::thread::spawn(move || {
-            let _keep = watcher; // the watcher lives as long as this thread
+            let _keep = watcher_keep; // the watcher lives as long as this thread
             loop {
                 std::thread::sleep(Duration::from_millis(1200));
                 if d.swap(false, std::sync::atomic::Ordering::SeqCst) && e.scan() {
@@ -569,17 +570,43 @@ fn start_workers(app: AppHandle) {
                 engine.record_prices();
                 engine.fx.refresh(false);
             }
+            if tick % 15 == 14 {
+                // every ~5 min: watch the folders of tools installed since startup
+                if let Some(w) = watcher.lock().unwrap().as_mut() {
+                    w.add_new();
+                }
+            }
             tick += 1;
             std::thread::sleep(Duration::from_secs(20));
         }
     });
 }
 
-/// Watches every folder the tools write their logs to. Missing folders (tool not installed) are skipped;
-/// the 20-second rescan still picks them up if they appear later.
-fn watch_logs(dirty: Arc<std::sync::atomic::AtomicBool>) -> Option<notify::RecommendedWatcher> {
-    use notify::{RecursiveMode, Watcher};
-    let mut w = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
+/// Watches every log folder the registry lists. Missing folders (tool not installed) are skipped;
+/// `add_new` picks up the ones that appeared since (a tool installed while Tallyo runs).
+struct LogWatcher {
+    watcher: notify::RecommendedWatcher,
+    watched: std::collections::HashSet<PathBuf>,
+}
+
+impl LogWatcher {
+    fn add_new(&mut self) {
+        use notify::{RecursiveMode, Watcher};
+        for t in tools::all() {
+            for (root, recursive) in (t.watch)() {
+                if !self.watched.contains(&root) && root.is_dir() {
+                    let mode = if recursive { RecursiveMode::Recursive } else { RecursiveMode::NonRecursive };
+                    if self.watcher.watch(&root, mode).is_ok() {
+                        self.watched.insert(root);
+                    }
+                }
+            }
+        }
+    }
+}
+
+fn watch_logs(dirty: Arc<std::sync::atomic::AtomicBool>) -> Option<LogWatcher> {
+    let watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
         if let Ok(ev) = res {
             if ev.kind.is_modify() || ev.kind.is_create() {
                 dirty.store(true, std::sync::atomic::Ordering::SeqCst);
@@ -587,16 +614,8 @@ fn watch_logs(dirty: Arc<std::sync::atomic::AtomicBool>) -> Option<notify::Recom
         }
     })
     .ok()?;
-    let home = collectors::home();
-    let mut dirs = vec![(home.join(".claude").join("projects"), RecursiveMode::Recursive), (home.join(".codex").join("sessions"), RecursiveMode::Recursive)];
-    for d in collectors::AG_DIRS {
-        dirs.push((home.join(".gemini").join(d).join("conversations"), RecursiveMode::NonRecursive));
-    }
-    for (d, mode) in dirs {
-        if d.is_dir() {
-            let _ = w.watch(&d, mode);
-        }
-    }
+    let mut w = LogWatcher { watcher, watched: Default::default() };
+    w.add_new();
     Some(w)
 }
 

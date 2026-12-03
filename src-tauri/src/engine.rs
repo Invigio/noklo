@@ -120,7 +120,7 @@ impl Default for Settings {
             monthly_budget: 0.0,
             alerts: true,
             renew_alerts: false,
-            tools: items(&["antigravity", "claude", "codex"]),
+            tools: items(&crate::tools::all().iter().map(|t| t.id).collect::<Vec<_>>()),
             nav: items(&["overview", "projects", "limits", "sessions", "prices", "settings"]),
             overview_limits: None,
             project_groups: Vec::new(),
@@ -506,6 +506,7 @@ impl Engine {
             "limits": self.limits.json(),
             "fx": self.fx.json(),
             "settings": self.settings(),
+            "tools": crate::tools::json(),
             "dataDir": self.data_dir.to_string_lossy(),
         })
     }
@@ -552,6 +553,14 @@ fn merge_settings(base: &Settings, patch: &Value) -> Settings {
     }
     let mut s: Settings = serde_json::from_value(v).unwrap_or_else(|_| base.clone());
     s.project_groups = clean_groups(&s.project_groups);
+    // tools: drop unknown ids and repeats, append registry tools the saved list lacks (visible)
+    let mut seen = HashSet::new();
+    s.tools.retain(|t| crate::tools::get(&t.id).is_some() && seen.insert(t.id.clone()));
+    for t in crate::tools::all() {
+        if seen.insert(t.id.to_string()) {
+            s.tools.push(LayoutItem { id: t.id.into(), visible: true });
+        }
+    }
     // currency codes: three letters, upper case, each once, at most 8; never none
     let mut seen = HashSet::new();
     let codes: Vec<String> = s.currencies.iter().map(|c| c.trim().to_uppercase()).filter(|c| c.len() == 3 && c.chars().all(|x| x.is_ascii_alphabetic()) && seen.insert(c.clone())).take(8).collect();
@@ -564,6 +573,27 @@ mod tests {
     use super::*;
     use crate::collectors::{FileRef, Session};
     const T0: i64 = 1_795_000_000_000;
+
+    #[test]
+    fn old_settings_get_new_tools_appended() {
+        let patch = json!({"tools":[{"id":"codex","visible":false},{"id":"claude","visible":true},{"id":"antigravity","visible":true}]});
+        let s = merge_settings(&Settings::default(), &patch);
+        let ids: Vec<&str> = s.tools.iter().map(|t| t.id.as_str()).collect();
+        assert_eq!(&ids[..3], ["codex", "claude", "antigravity"]);
+        assert!(!s.tools[0].visible);
+        let rest: Vec<&str> = crate::tools::all().iter().map(|t| t.id).filter(|i| !["codex", "claude", "antigravity"].contains(i)).collect();
+        assert_eq!(&ids[3..], rest.as_slice());
+        assert!(s.tools[3..].iter().all(|t| t.visible));
+    }
+
+    #[test]
+    fn unknown_tool_ids_dropped() {
+        let patch = json!({"tools":[{"id":"ghost","visible":true},{"id":"claude","visible":false}]});
+        let s = merge_settings(&Settings::default(), &patch);
+        assert!(s.tools.iter().all(|t| t.id != "ghost"));
+        assert_eq!(s.tools[0].id, "claude");
+        assert_eq!(s.tools.len(), crate::tools::all().len());
+    }
 
     fn ev(ts: i64, key: &str) -> Event {
         Event(ts, "claude-opus-5-5".into(), 100, 10, 1000, 0, 0, 0, key.into())

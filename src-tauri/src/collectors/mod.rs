@@ -11,7 +11,9 @@ mod antigravity;
 mod claude;
 mod codex;
 
-pub use antigravity::AG_DIRS;
+pub use antigravity::{antigravity_files, parse_antigravity, AG_DIRS};
+pub use claude::{claude_files, parse_claude};
+pub use codex::{codex_files, parse_codex};
 
 /// [tsMs, model, input, output, cacheRead, cacheWrite5m, cacheWrite1h, reasoning, dedupeKey]
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -120,9 +122,5 @@ pub type ListFn = fn() -> Vec<FileRef>;
 pub type ParseFn = fn(&Path) -> Result<Parsed, String>;
 
 pub fn sources() -> Vec<(&'static str, ListFn, ParseFn)> {
-    vec![
-        ("antigravity", antigravity::antigravity_files as ListFn, antigravity::parse_antigravity as ParseFn),
-        ("claude", claude::claude_files as ListFn, claude::parse_claude as ParseFn),
-        ("codex", codex::codex_files as ListFn, codex::parse_codex as ParseFn),
-    ]
+    crate::tools::all().iter().map(|t| (t.id, t.files, t.parse)).collect()
 }

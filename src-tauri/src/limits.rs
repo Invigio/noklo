@@ -511,7 +511,7 @@ impl Limits {
             file,
             state: Mutex::new(state),
             last_run: Mutex::new(HashMap::new()),
-            sources: sources.unwrap_or_else(|| vec![("antigravity", antigravity as SourceFn, 60_000), ("codex", codex as SourceFn, 180_000), ("claude", claude as SourceFn, 180_000)]),
+            sources: sources.unwrap_or_else(|| crate::tools::all().iter().filter_map(|t| t.limits.map(|(f, ms)| (t.id, f, ms))).collect()),
         }
     }
 

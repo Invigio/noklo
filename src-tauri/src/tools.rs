@@ -1,0 +1,151 @@
+//! The one list of supported tools. Everything else (collectors, limits, watcher, settings, UI) reads it.
+
+use crate::{collectors, limits};
+use serde_json::{json, Value};
+use std::path::PathBuf;
+
+pub struct Tool {
+    pub id: &'static str,
+    pub name: &'static str,
+    /// (light, dark) hex "#RRGGBB"
+    pub color: (&'static str, &'static str),
+    pub beta: bool,
+    pub files: collectors::ListFn,
+    pub parse: collectors::ParseFn,
+    /// (root, recursive)
+    pub watch: fn() -> Vec<(PathBuf, bool)>,
+    /// (source, poll interval ms)
+    pub limits: Option<(limits::SourceFn, i64)>,
+    /// Run in a terminal to refresh the sign-in.
+    pub login_cmd: Option<&'static str>,
+}
+
+fn watch_antigravity() -> Vec<(PathBuf, bool)> {
+    let home = collectors::home();
+    collectors::AG_DIRS.iter().map(|d| (home.join(".gemini").join(d).join("conversations"), false)).collect()
+}
+
+fn watch_claude() -> Vec<(PathBuf, bool)> {
+    vec![(collectors::home().join(".claude").join("projects"), true)]
+}
+
+fn watch_codex() -> Vec<(PathBuf, bool)> {
+    vec![(collectors::home().join(".codex").join("sessions"), true)]
+}
+
+static TOOLS: &[Tool] = &[
+    Tool {
+        id: "antigravity",
+        name: "Antigravity",
+        color: ("#2E5BE6", "#6B8FF5"),
+        beta: false,
+        files: collectors::antigravity_files,
+        parse: collectors::parse_antigravity,
+        watch: watch_antigravity,
+        limits: Some((limits::antigravity, 60_000)),
+        login_cmd: None,
+    },
+    Tool {
+        id: "claude",
+        name: "Claude Code",
+        color: ("#C7860E", "#E2A43A"),
+        beta: false,
+        files: collectors::claude_files,
+        parse: collectors::parse_claude,
+        watch: watch_claude,
+        limits: Some((limits::claude, 180_000)),
+        login_cmd: Some("claude"),
+    },
+    Tool {
+        id: "codex",
+        name: "Codex",
+        color: ("#0B8A73", "#33B596"),
+        beta: false,
+        files: collectors::codex_files,
+        parse: collectors::parse_codex,
+        watch: watch_codex,
+        limits: Some((limits::codex, 180_000)),
+        login_cmd: None,
+    },
+];
+
+pub fn all() -> &'static [Tool] {
+    TOOLS
+}
+
+pub fn get(id: &str) -> Option<&'static Tool> {
+    TOOLS.iter().find(|t| t.id == id)
+}
+
+/// Display name; "" if unknown.
+pub fn name(id: &str) -> &'static str {
+    get(id).map(|t| t.name).unwrap_or("")
+}
+
+/// Any watch root exists, i.e. the tool is installed / has been used.
+pub fn detected(t: &Tool) -> bool {
+    (t.watch)().iter().any(|(p, _)| p.is_dir())
+}
+
+pub fn json() -> Value {
+    Value::Array(
+        TOOLS
+            .iter()
+            .map(|t| {
+                json!({
+                    "id": t.id,
+                    "name": t.name,
+                    "color": [t.color.0, t.color.1],
+                    "beta": t.beta,
+                    "detected": detected(t),
+                    "hasLimits": t.limits.is_some(),
+                    "loginCmd": t.login_cmd,
+                })
+            })
+            .collect(),
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::HashSet;
+
+    #[test]
+    fn ids_unique_and_lowercase() {
+        let mut seen = HashSet::new();
+        for t in all() {
+            assert!(seen.insert(t.id), "duplicate id {}", t.id);
+            assert!(!t.id.is_empty() && t.id.chars().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-' || c == '_'), "bad id {}", t.id);
+        }
+    }
+
+    #[test]
+    fn colors_are_hex_and_distinct() {
+        let hex = |c: &str| c.len() == 7 && c.starts_with('#') && c[1..].chars().all(|x| x.is_ascii_hexdigit());
+        let (mut l, mut d) = (HashSet::new(), HashSet::new());
+        for t in all() {
+            assert!(hex(t.color.0) && hex(t.color.1), "bad colour for {}", t.id);
+            assert!(l.insert(t.color.0.to_uppercase()), "light colour reused by {}", t.id);
+            assert!(d.insert(t.color.1.to_uppercase()), "dark colour reused by {}", t.id);
+        }
+    }
+
+    #[test]
+    fn first_three_are_the_old_tools() {
+        let a = all();
+        let want = [("antigravity", "#2E5BE6", "#6B8FF5"), ("claude", "#C7860E", "#E2A43A"), ("codex", "#0B8A73", "#33B596")];
+        for (t, w) in a.iter().zip(want) {
+            assert_eq!((t.id, t.color.0, t.color.1), w);
+        }
+        assert_eq!(name("claude"), "Claude Code");
+        assert_eq!(name("nope"), "");
+    }
+
+    #[test]
+    fn sources_match_registry() {
+        let s: Vec<&str> = collectors::sources().iter().map(|x| x.0).collect();
+        let a: Vec<&str> = all().iter().map(|t| t.id).collect();
+        assert_eq!(s, a);
+    }
+}
