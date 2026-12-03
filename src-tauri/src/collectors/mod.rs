@@ -21,6 +21,7 @@ mod qwen;
 mod codex;
 mod copilot;
 mod cline;
+mod zed;
 mod goose;
 mod kilo;
 mod kilocode;
@@ -42,6 +43,7 @@ pub use kilo::{files as kilo_files, parse as parse_kilo, watch as watch_kilo};
 pub use opencode::{files as opencode_files, parse as parse_opencode, watch as watch_opencode};
 pub use pi::{files as pi_files, parse as parse_pi, watch as watch_pi};
 pub use roocode::{files as roo_files, parse as parse_roo, watch as watch_roo};
+pub use zed::{files as zed_files, parse as parse_zed, watch as watch_zed};
 pub use qwen::{files as qwen_files, parse as parse_qwen, watch as watch_qwen};
 
 /// [tsMs, model, input, output, cacheRead, cacheWrite5m, cacheWrite1h, reasoning, dedupeKey, project]

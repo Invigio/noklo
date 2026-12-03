@@ -210,6 +210,17 @@ static TOOLS: &[Tool] = &[
         limits: None,
         login_cmd: None,
     },
+    Tool {
+        id: "zed",
+        name: "Zed Agent",
+        color: ("#0B5394", "#5C9EE6"),
+        beta: true,
+        files: collectors::zed_files,
+        parse: collectors::parse_zed,
+        watch: collectors::watch_zed,
+        limits: None,
+        login_cmd: None,
+    },
 ];
 
 pub fn all() -> &'static [Tool] {
