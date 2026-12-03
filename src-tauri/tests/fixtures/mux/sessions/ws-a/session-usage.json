@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "byModel": {
+    "anthropic:claude-opus-4-5": {
+      "input": { "tokens": 100, "cost_usd": 9.9 },
+      "cached": { "tokens": 5000, "cost_usd": 9.9 },
+      "cacheCreate": { "tokens": 200, "cost_usd": 9.9 },
+      "output": { "tokens": 300, "cost_usd": 9.9 },
+      "reasoning": { "tokens": 40, "cost_usd": 9.9 }
+    },
+    "openai:gpt-5": {
+      "input": { "tokens": 50 },
+      "output": { "tokens": 150 }
+    },
+    "anthropic:claude-haiku-4-5": {
+      "input": { "tokens": 0 },
+      "output": { "tokens": 0 }
+    }
+  },
+  "lastRequest": { "model": "anthropic:claude-opus-4-5", "timestamp": 1764500400000 }
+}

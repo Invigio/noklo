@@ -221,6 +221,17 @@ static TOOLS: &[Tool] = &[
         limits: None,
         login_cmd: None,
     },
+    Tool {
+        id: "mux",
+        name: "Mux",
+        color: ("#E64980", "#FAA2C1"),
+        beta: true,
+        files: collectors::mux_files,
+        parse: collectors::parse_mux,
+        watch: collectors::watch_mux,
+        limits: None,
+        login_cmd: None,
+    },
 ];
 
 pub fn all() -> &'static [Tool] {

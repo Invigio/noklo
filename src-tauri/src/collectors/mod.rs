@@ -21,6 +21,7 @@ mod qwen;
 mod codex;
 mod copilot;
 mod cline;
+mod mux;
 mod zed;
 mod goose;
 mod kilo;
@@ -40,6 +41,7 @@ pub use goose::{files as goose_files, parse as parse_goose, watch as watch_goose
 pub use grok::{files as grok_files, parse as parse_grok, watch as watch_grok};
 pub use kimi::{files as kimi_files, parse as parse_kimi, watch as watch_kimi};
 pub use kilo::{files as kilo_files, parse as parse_kilo, watch as watch_kilo};
+pub use mux::{files as mux_files, parse as parse_mux, watch as watch_mux};
 pub use opencode::{files as opencode_files, parse as parse_opencode, watch as watch_opencode};
 pub use pi::{files as pi_files, parse as parse_pi, watch as watch_pi};
 pub use roocode::{files as roo_files, parse as parse_roo, watch as watch_roo};
