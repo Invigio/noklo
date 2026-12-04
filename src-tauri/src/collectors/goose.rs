@@ -6,7 +6,7 @@
 //!   Windows `%APPDATA%\Block\goose\data\sessions\sessions.db` (`dirs::data_dir()` = Roaming), macOS
 //!   `~/Library/Application Support/goose/sessions/sessions.db` (and the older `.../Block/goose/sessions/`), Linux
 //!   `<XDG_DATA_HOME or ~/.local/share>/goose/sessions/sessions.db` (and the legacy `.../Block/goose/sessions/`). Every candidate that exists is
-//!   read, only through `common::sqlite_copy`, at most every 30 s.
+//!   read, only through `common::sqlite_copy`, at most every 30 s (longer for a big store, see `common::sqlite_interval_ms`).
 //! - Table `sessions`: `id`, `model_config_json` (`{"model_name": ...}`; rows without one are skipped), `created_at` (RFC 3339, `YYYY-MM-DD
 //!   HH:MM:SS` or a date, UTC), session totals `accumulated_input_tokens`/`accumulated_output_tokens` (else `input_tokens`/`output_tokens`).
 //!   Goose has no cache or reasoning column. tokscale/ccusage book `total - input - output` as reasoning/"residual"; nothing says it is
@@ -48,12 +48,7 @@ fn files_in(candidates: &[PathBuf]) -> Vec<FileRef> {
     let mut dbs: Vec<PathBuf> = candidates.iter().filter(|p| p.is_file()).cloned().collect();
     dbs.sort();
     dbs.dedup();
-    dbs.into_iter()
-        .map(|f| {
-            let wal = PathBuf::from(format!("{}-wal", f.to_string_lossy()));
-            FileRef { app: "goose", sig: sig(&[f.clone(), wal]), file: f, min_interval_ms: 30_000 }
-        })
-        .collect()
+    dbs.into_iter().map(|f| super::common::sqlite_ref("goose", f)).collect()
 }
 
 pub fn files() -> Vec<FileRef> {

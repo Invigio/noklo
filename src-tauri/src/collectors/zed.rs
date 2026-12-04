@@ -3,7 +3,7 @@
 //! Field map (source: tokscale `sessions/zed.rs` + `scanner.rs` (Zed paths); ccusage has no Zed adapter):
 //! - Database: Windows `%LOCALAPPDATA%\Zed\threads\threads.db`, macOS `~/Library/Application Support/Zed/threads/threads.db` (both are
 //!   `dirs::data_local_dir()/Zed/...`), Linux `<XDG_DATA_HOME or ~/.local/share>/zed/threads/threads.db`. Read only through
-//!   `common::sqlite_copy`, at most every 30 s.
+//!   `common::sqlite_copy`, at most every 30 s (longer for a big store, see `common::sqlite_interval_ms`).
 //! - Table `threads`: `id`, `updated_at` (RFC 3339), optional `created_at`, `folder_paths` (one path per line) and `folder_paths_order`
 //!   (comma separated ranks; the path with the lowest rank is the project), `summary`, `data_type` (`json` or `zstd`) and `data`
 //!   (the thread, JSON, zstd-compressed when `data_type` is `zstd`; larger than 32 MiB decoded is refused).
@@ -42,12 +42,7 @@ fn files_in(candidates: &[PathBuf]) -> Vec<FileRef> {
     let mut dbs: Vec<PathBuf> = candidates.iter().filter(|p| p.is_file()).cloned().collect();
     dbs.sort();
     dbs.dedup();
-    dbs.into_iter()
-        .map(|f| {
-            let wal = PathBuf::from(format!("{}-wal", f.to_string_lossy()));
-            FileRef { app: "zed", sig: sig(&[f.clone(), wal]), file: f, min_interval_ms: 30_000 }
-        })
-        .collect()
+    dbs.into_iter().map(|f| super::common::sqlite_ref("zed", f)).collect()
 }
 
 pub fn files() -> Vec<FileRef> {

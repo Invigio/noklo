@@ -18,7 +18,7 @@
 //!   Embedded ids survive forks and the JSON -> SQLite migration, so a message copied into another session, or present in both stores,
 //!   has one key and is counted once (inside a file here, across files by the key).
 
-use super::common::{data_home, sqlite_copy};
+use super::common::{data_home, sqlite_copy, sqlite_ref};
 use super::*;
 use std::collections::{HashMap, HashSet};
 
@@ -51,8 +51,7 @@ fn files_in(roots: &[PathBuf]) -> Vec<FileRef> {
     dbs.dedup();
     jsons.sort();
     jsons.dedup();
-    let wal = |db: &Path| PathBuf::from(format!("{}-wal", db.to_string_lossy()));
-    let mut out: Vec<FileRef> = dbs.into_iter().map(|f| FileRef { app: "opencode", sig: sig(&[f.clone(), wal(&f)]), file: f, min_interval_ms: 30_000 }).collect();
+    let mut out: Vec<FileRef> = dbs.into_iter().map(|f| sqlite_ref("opencode", f)).collect();
     out.extend(jsons.into_iter().map(|f| FileRef { app: "opencode", sig: sig(std::slice::from_ref(&f)), file: f, min_interval_ms: 0 }));
     out
 }
@@ -61,8 +60,14 @@ pub fn files() -> Vec<FileRef> {
     files_in(&roots())
 }
 
+/// The root itself (its db files) and the JSON message store; not the rest of the root recursively (`snapshot/` holds
+/// git stores with many folders, which would use up Linux's inotify watches).
+fn watch_in(roots: &[PathBuf]) -> Vec<(PathBuf, bool)> {
+    roots.iter().flat_map(|r| [(r.clone(), false), (r.join("storage").join("message"), true)]).collect()
+}
+
 pub fn watch() -> Vec<(PathBuf, bool)> {
-    roots().into_iter().map(|r| (r, true)).collect()
+    watch_in(&roots())
 }
 
 /// One assistant message's usage.
@@ -387,5 +392,11 @@ mod tests {
         assert_eq!(roots_from(None, h), vec![h.join("opencode")]);
         assert_eq!(roots_from(Some("/a, /b"), h), vec![PathBuf::from("/a"), PathBuf::from("/b")]);
         assert_eq!(roots_from(Some(" "), h), vec![h.join("opencode")]);
+    }
+
+    #[test]
+    fn opencode_watch_is_narrow() {
+        let r = PathBuf::from("/d/opencode");
+        assert_eq!(watch_in(std::slice::from_ref(&r)), vec![(r.clone(), false), (r.join("storage").join("message"), true)]);
     }
 }

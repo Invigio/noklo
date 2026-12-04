@@ -107,7 +107,7 @@ pub struct FileRef {
     pub app: &'static str,
     pub file: PathBuf,
     pub sig: String,
-    /// A changed file is parsed at most once per this many ms (0 for log files, 30 000 for SQLite stores).
+    /// A changed file is parsed at most once per this many ms (0 for log files, 30 000 or more for SQLite stores: `common::sqlite_interval_ms`).
     pub min_interval_ms: i64,
 }
 

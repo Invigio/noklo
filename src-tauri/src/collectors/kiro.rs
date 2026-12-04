@@ -12,7 +12,7 @@
 //!   entry's `request_metadata` holds the counts flat or under `token_usage`/`usage` (`input_tokens`|`uncached_input_tokens`|`input_token_count`,
 //!   `output_tokens`|`output_token_count`, `cache_read_input_tokens`|`cache_read_tokens`|`cache_read`,
 //!   `cache_write_input_tokens`|`cache_write_tokens`|`cache_creation_input_tokens`|`cache_write`) and `request_start_timestamp_ms` /
-//!   `stream_end_timestamp_ms`. Read only through `common::sqlite_copy`, at most every 30 s.
+//!   `stream_end_timestamp_ms`. Read only through `common::sqlite_copy`, at most every 30 s (longer for a big store, see `common::sqlite_interval_ms`).
 //! - Only counts the log really holds are used. tokscale also ESTIMATES a turn whose counts are zero (Kiro's Auto agent writes zeros) from
 //!   prompt/response byte sizes and the context percentage; those are guesses, not usage, so such turns are skipped here. A turn needs
 //!   input + output > 0. The reasoning field some rows carry only fills the event's reasoning (display); it is never added to output, since the sources do not say whether it is inside output.
@@ -51,10 +51,7 @@ fn files_in(cli: &Path, dbs: &[PathBuf]) -> Vec<FileRef> {
     dbs.sort();
     dbs.dedup();
     let mut out: Vec<FileRef> = sessions.into_iter().map(|f| FileRef { app: "kiro", sig: sig(std::slice::from_ref(&f)), file: f, min_interval_ms: 0 }).collect();
-    out.extend(dbs.into_iter().map(|f| {
-        let wal = PathBuf::from(format!("{}-wal", f.to_string_lossy()));
-        FileRef { app: "kiro", sig: sig(&[f.clone(), wal]), file: f, min_interval_ms: 30_000 }
-    }));
+    out.extend(dbs.into_iter().map(|f| super::common::sqlite_ref("kiro", f)));
     out
 }
 

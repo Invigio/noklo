@@ -169,6 +169,20 @@ fn sqlite_copy_in(root: &Path, db: &Path, between: &dyn Fn()) -> Result<SqliteCo
     Ok(SqliteCopy { conn: Some(c), dir })
 }
 
+/// How often a changed SQLite store may be re-read: 30 s, plus 1 s per 10 MB of db + -wal (each read copies it
+/// whole), at most 5 min.
+pub fn sqlite_interval_ms(bytes: u64) -> i64 {
+    (30_000 + (bytes / 10_000_000) as i64 * 1_000).min(300_000)
+}
+
+/// `FileRef` for a SQLite store: its sig covers the -wal, and the read interval scales with the size.
+pub fn sqlite_ref(app: &'static str, db: PathBuf) -> super::FileRef {
+    let wal = with_suffix(&db, "-wal");
+    let size = |p: &Path| fs::metadata(p).map(|m| m.len()).unwrap_or(0);
+    let min_interval_ms = sqlite_interval_ms(size(&db) + size(&wal));
+    super::FileRef { app, sig: super::sig(&[db.clone(), wal]), file: db, min_interval_ms }
+}
+
 /// Cumulative totals → per-step amounts. A drop (counter reset) restarts from the new value; never negative.
 pub fn deltas(totals: &[(i64, u64)]) -> Vec<(i64, u64)> {
     let mut prev = 0u64;
@@ -332,6 +346,22 @@ mod tests {
         assert!(sqlite_copy_in(&root, &db, &always).is_err());
         assert_eq!(fs::read_dir(&root).unwrap().count(), 0);
         assert!(db.exists(), "the original is untouched");
+    }
+
+    #[test]
+    fn sqlite_interval_scales_with_size() {
+        assert_eq!(sqlite_interval_ms(0), 30_000);
+        assert_eq!(sqlite_interval_ms(9_999_999), 30_000);
+        assert_eq!(sqlite_interval_ms(10_000_000), 31_000);
+        assert_eq!(sqlite_interval_ms(1_000_000_000), 130_000, "1 GB: 30 s + 100 s");
+        assert_eq!(sqlite_interval_ms(2_700_000_000), 300_000);
+        assert_eq!(sqlite_interval_ms(u64::MAX), 300_000, "capped at 5 min");
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("x.db");
+        fs::write(&db, vec![0u8; 6_000_000]).unwrap();
+        fs::write(with_suffix(&db, "-wal"), vec![0u8; 5_000_000]).unwrap();
+        let f = sqlite_ref("t", db.clone());
+        assert_eq!((f.min_interval_ms, f.file, f.app), (31_000, db, "t"), "db + -wal counted");
     }
 
     #[test]

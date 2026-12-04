@@ -3,7 +3,7 @@
 //! Field map for the CLI database (sources: tokscale `sessions/{kilo,opencode_schema}.rs`, ccusage `rust/adapters/kilo/{paths,parser,loader}.rs`
 //! and `docs/guide/kilo/index.md`):
 //! - Root: `$KILO_DATA_DIR` (ccusage; one directory or a comma-separated list) else `<XDG_DATA_HOME or ~/.local/share>/kilo` (tokscale and ccusage
-//!   use that path on every OS); the file is `kilo.db`. Read only through `common::sqlite_copy`, at most every 30 s.
+//!   use that path on every OS); the file is `kilo.db`. Read only through `common::sqlite_copy`, at most every 30 s (longer for a big store, see `common::sqlite_interval_ms`).
 //! - Kilo stores assistant turns in OpenCode's message schema (table `message`: `id`, `session_id`, `data` JSON with `role == "assistant"`,
 //!   `modelID`, `tokens {input, output, reasoning, cache {read, write}}`, `time.created`), so the OpenCode reader parses it
 //!   (`opencode::parse_db_as`): reasoning is its own counter beside `output` and is added to output, a missing cache object counts as 0, any
@@ -29,12 +29,7 @@ fn db_files(roots: &[PathBuf]) -> Vec<FileRef> {
     let mut dbs: Vec<PathBuf> = roots.iter().map(|r| r.join("kilo.db")).filter(|p| p.is_file()).collect();
     dbs.sort();
     dbs.dedup();
-    dbs.into_iter()
-        .map(|f| {
-            let wal = PathBuf::from(format!("{}-wal", f.to_string_lossy()));
-            FileRef { app: "kilo", sig: sig(&[f.clone(), wal]), file: f, min_interval_ms: 30_000 }
-        })
-        .collect()
+    dbs.into_iter().map(|f| super::common::sqlite_ref("kilo", f)).collect()
 }
 
 pub fn files() -> Vec<FileRef> {
