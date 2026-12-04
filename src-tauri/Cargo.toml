@@ -1,7 +1,7 @@
 [package]
 name = "tallyo"
-version = "0.2.1"
-description = "Token usage, API-price cost and plan limits for Antigravity, Claude Code and Codex"
+version = "0.3.0"
+description = "Token usage, API-price cost and plan limits for Claude Code, Codex, Antigravity and 16 more AI coding tools"
 authors = ["Tallyo contributors"]
 license = "MIT"
 edition = "2021"

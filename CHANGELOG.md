@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.3.0 beta (2026-12-04)
+
+Sixteen more AI coding tools, in beta. If you only use Antigravity, Claude Code and Codex, nothing changes on screen: a tool shows up only once it has usage on your computer.
+
+### New
+- **19 tools.** Besides Claude Code, Codex and Antigravity, Tallyo now reads Gemini CLI, Qwen Code, OpenCode, Pi (and Oh My Pi), Kimi CLI / Kimi Code, Factory Droid, GitHub Copilot CLI, Grok CLI, Amp, Cline, Roo Code, Kilo (VS Code and CLI), Goose, Zed Agent, Mux and Kiro CLI. They count everywhere the first three do: totals, projects, sessions, budgets, notifications, tray, CSV.
+- **Beta badge.** The new readers follow the file formats published by the open-source trackers [tokscale](https://github.com/junhoyeo/tokscale) and [ccusage](https://github.com/ryoppippi/ccusage), and have not been checked on real files yet. Settings shows a "beta" badge next to them. Numbers look wrong? There is a new issue form, "A tool counts wrong", that shows how to cut a log excerpt without your messages.
+- **Gemini CLI and Copilot limits.** Gemini CLI's daily quota per model (from the Gemini CLI sign-in) and Copilot's monthly premium requests (only when Copilot CLI keeps its sign-in in plain text, not in the system keychain). The README says which file is read and where each token goes. Google no longer serves Gemini CLI quotas for personal, AI Pro and Ultra accounts; the card says so instead of an error.
+- **"Fetch limits" switch** per tool in Settings → Layout → Tools. Off: Tallyo stops asking that service and drops the limits it saved at the next check.
+- **"Refresh sign-in" for any tool that renews its sign-in when started** (Claude Code, Gemini CLI): the button opens a terminal with the tool's own command.
+- **Settings → Layout → Tools** lists the tools found on this computer first; "Show all supported tools" unfolds the rest, marked "Not found on this computer".
+
+### Changed
+- Each tool has its own colour, readable in the light and dark theme. Antigravity, Claude Code and Codex keep theirs.
+- Your usage numbers for Antigravity, Claude Code and Codex are unchanged (checked against 0.2.1 on the same logs).
+
+### Not supported yet
+JetBrains AI Assistant (limits only, planned), Cursor and Windsurf (no local usage logs), Crush (logs cost only, no tokens), the Kiro IDE (no token counts; Kiro CLI is supported).
+
 ## 0.2.1 beta (2026-12-03)
 
 A small fix release: better wording, animations that keep up with fast clicking, and a quicker way back when the Claude Code sign-in expires.

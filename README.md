@@ -3,7 +3,7 @@
 <h1 align="center">Tallyo</h1>
 
 <p align="center">
-  <b>How many tokens you burn in Antigravity, Claude Code and Codex, what that would cost at API prices, and how much of each plan limit is left.</b>
+  <b>How many tokens you burn in Claude Code, Codex, Antigravity and 16 more AI coding tools, what that would cost at API prices, and how much of each plan limit is left.</b>
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-lightgrey"></a>
 </p>
 
-<p align="center">Local and private · about 5 MB · 20 languages · 24 currencies · <b>beta (0.2)</b></p>
+<p align="center">Local and private · about 5 MB · 19 tools · 20 languages · 24 currencies · <b>beta (0.3)</b></p>
 
 <p align="center"><img src="docs/overview.png" alt="Overview: today's tokens and cost, plan limits for each tool, chart" width="900"></p>
 
@@ -50,7 +50,8 @@ Tallyo checks GitHub every few hours for a newer version and tells you in the si
 
 | | |
 |---|---|
-| **Plan limits, live** | Antigravity 5-hour and weekly quota per model group, Claude Code 5-hour, weekly and per-model limits, Codex limits and reset credits. Pin the ones you want on Overview. |
+| **19 tools** | Claude Code, Codex, Antigravity, and in beta Gemini CLI, Qwen Code, OpenCode, Pi, Kimi, Factory Droid, GitHub Copilot CLI, Grok CLI, Amp, Cline, Roo Code, Kilo, Goose, Zed Agent, Mux and Kiro CLI. Only the tools you use show up; the rest wait under Settings → Layout → "Show all supported tools". |
+| **Plan limits, live** | Antigravity 5-hour and weekly quota per model group, Claude Code 5-hour, weekly and per-model limits, Codex limits and reset credits, Gemini CLI daily quota per model, Copilot monthly premium requests. Pin the ones you want on Overview, or switch a tool's limits off. |
 | **Pace warning** | "At this pace it runs out tomorrow 20:05, 4 h before it renews." Weekly limits are averaged over the whole period. |
 | **Renewal notification** | Optional: a system notification as soon as a limit you have used starts over. |
 | **Any period, any range** | Today to all time, or your own range picked in a calendar. Bars per hour, day, week, month or year. |
@@ -78,23 +79,57 @@ Tallyo checks GitHub every few hours for a newer version and tells you in the si
 
 ## Where the numbers come from
 
-Everything is read from files the tools already write on your computer. Nothing about your usage is uploaded.
+Everything is read from files the tools already write on your computer. Nothing about your usage is uploaded. `~` is your home folder; on Windows `%APPDATA%` is `AppData\Roaming` and `%LOCALAPPDATA%` is `AppData\Local`.
 
-| Tool | Usage (tokens) | Plan limits |
-|---|---|---|
-| **Claude Code** | `~/.claude/projects/**/*.jsonl` (duplicates from resumed sessions are counted once) | Anthropic's usage endpoint, with your Claude Code login |
-| **Codex** | `~/.codex/sessions/**/*.jsonl(.zst)` | ChatGPT's usage endpoint, with your Codex login |
-| **Antigravity** (app, IDE, CLI) | `~/.gemini/antigravity*/conversations/*.db` | Antigravity's local language server, while Antigravity is open |
+<p align="center"><img src="docs/tools.png" alt="Overview with six tools (synthetic data)" width="900"></p>
+
+| Tool | Usage (tokens) read from | Plan limits | Checked on |
+|---|---|---|---|
+| **Claude Code** | `~/.claude/projects/**/*.jsonl` (duplicates from resumed sessions are counted once) | Anthropic's usage endpoint, with your Claude Code login | real data |
+| **Codex** | `~/.codex/sessions/**/*.jsonl(.zst)` | ChatGPT's usage endpoint, with your Codex login | real data |
+| **Antigravity** (app, IDE, CLI) | `~/.gemini/antigravity*/conversations/*.db` | Antigravity's local language server, while Antigravity is open | real data |
+| **Gemini CLI** <sup>beta</sup> | `~/.gemini/tmp/*/chats/*.json(l)` (`$GEMINI_CLI_HOME`) | Google Code Assist quota, with the Gemini CLI login (see below) | published format |
+| **Qwen Code** <sup>beta</sup> | `~/.qwen/projects/*/chats/**/*.jsonl` | | published format |
+| **OpenCode** <sup>beta</sup> | `~/.local/share/opencode/opencode*.db` and the older `storage/message/**/*.json` | | published format |
+| **Pi** and Oh My Pi <sup>beta</sup> | `~/.pi/agent/sessions/**/*.jsonl`, `~/.omp/agent/sessions/**/*.jsonl` | | published format |
+| **Kimi CLI** / Kimi Code <sup>beta</sup> | `~/.kimi/sessions/**/wire.jsonl`, `~/.kimi-code/sessions/**/wire.jsonl` | | published format |
+| **Factory Droid** <sup>beta</sup> | `~/.factory/sessions/**/*.settings.json` | | published format |
+| **GitHub Copilot CLI** <sup>beta</sup> | `~/.copilot/session-state/*/events.jsonl`, `~/.copilot/otel/**/*.jsonl` | GitHub's Copilot quota, with the Copilot CLI login (see below) | published format |
+| **Grok CLI** <sup>beta</sup> | `~/.grok/sessions/**/updates.jsonl` | | published format |
+| **Amp** <sup>beta</sup> | `~/.local/share/amp/threads/*.json` | | published format |
+| **Cline** <sup>beta</sup> | VS Code `globalStorage/saoudrizwan.claude-dev/tasks/*/ui_messages.json` (also Insiders, VSCodium, Cursor, Windsurf), `~/.cline` | | published format |
+| **Roo Code** <sup>beta</sup> | VS Code `globalStorage/rooveterinaryinc.roo-cline/tasks/*/ui_messages.json` | | published format |
+| **Kilo** <sup>beta</sup> | VS Code `globalStorage/kilocode.kilo-code/tasks/*/ui_messages.json`, Kilo CLI `~/.local/share/kilo/kilo.db` | | published format |
+| **Goose** <sup>beta</sup> | `sessions.db`: Windows `%APPDATA%\Block\goose\data\sessions`, macOS `~/Library/Application Support/goose/sessions`, Linux `~/.local/share/goose/sessions` | | published format |
+| **Zed Agent** <sup>beta</sup> | `threads.db`: Windows `%LOCALAPPDATA%\Zed\threads`, macOS `~/Library/Application Support/Zed/threads`, Linux `~/.local/share/zed/threads` | | published format |
+| **Mux** <sup>beta</sup> | `~/.mux/sessions/*/session-usage.json` | | published format |
+| **Kiro CLI** <sup>beta</sup> | `~/.kiro/sessions/cli/*.json`, `kiro-cli/data.sqlite3` in `~/.local/share` or `%LOCALAPPDATA%` | | published format |
+
+Most of these tools also accept an environment variable for their data folder (`$QWEN_DATA_DIR`, `$OPENCODE_DATA_DIR`, `$COPILOT_HOME`, `$GROK_HOME` and so on); Tallyo honours the same ones.
+
+**Beta tools.** "Published format" means the reader follows the file formats that the open-source trackers [tokscale](https://github.com/junhoyeo/tokscale) and [ccusage](https://github.com/ryoppippi/ccusage) document and test against, but nobody has checked it on real files from that tool yet. They carry a "beta" badge in Settings. If the numbers look wrong, please [open an issue](https://github.com/Invigio/tallyo/issues/new?template=wrong-numbers.yml) with a short excerpt of the log, with the message text removed (the form shows how). Things to know:
+
+- SQLite stores (OpenCode, Kilo CLI, Goose, Zed, Kiro CLI) are copied together with their `-wal` file and read at most every 30 seconds, never opened for writing.
+- Zed counts only threads run on Zed's hosted models (zed.dev) or a ChatGPT subscription; threads on your own API keys are not counted.
+- Mux and Zed keep lifetime totals rather than per-request numbers, so a workspace's usage lands on its last request (Mux) or a thread's on its start (Zed).
+- Kiro CLI turns without real token counts are skipped. The Kiro IDE is not read (its logs have no token counts).
+- Projects come from the working folder when the log has one. Amp and Droid logs don't, nor do older Gemini CLI logs (they name the project by a hash), so that usage goes under "no project".
+
+**Not supported yet:** JetBrains AI Assistant (limits only, planned), Cursor and Windsurf (no local usage logs), Crush (logs cost only, no tokens), the Kiro IDE (no token counts; Kiro CLI is supported).
 
 The only other requests:
 
 - price lists and the price history once a day;
 - exchange rates per 1 USD every 12 hours ([open.er-api.com](https://www.exchangerate-api.com), fallback: ECB via [Frankfurter](https://frankfurter.dev));
-- the GitHub releases list every few hours, if the update check is on.
+- the GitHub releases list every few hours, if the update check is on;
+- plan limits, for the tools that have them (switch any tool's limits off in Settings → Layout → Tools).
 
-Each login token goes **only** to its own provider and is never stored, logged or shown.
+Each login token goes **only** to its own provider and is never stored, logged or shown:
 
-"Cost" means what the same requests would cost on the pay-as-you-go API. It is not your subscription bill.
+- **Gemini CLI:** the access token in `~/.gemini/oauth_creds.json` goes to Google's Code Assist API (`cloudcode-pa.googleapis.com`) only. Tallyo never refreshes it, because the refresh would race Gemini CLI's own. The token lasts about an hour, so the card often says "Run gemini to refresh it", and there is a button for that. Google no longer serves Gemini CLI quotas for personal, AI Pro and Ultra accounts; for those the card says so and asks once an hour at most.
+- **Copilot CLI:** the token goes to `api.github.com` only, and only a github.com one (never a GitHub Enterprise token). Tallyo can read it only when Copilot CLI keeps its sign-in in plain text in `~/.copilot/config.json` (`store_token_plaintext`). By default Copilot CLI keeps it in the system keychain, and then Copilot shows usage without limits.
+
+"Cost" means what the same requests would cost on the pay-as-you-go API. It is not your subscription bill. Logs that report their own cost (OpenCode, Pi, Mux) are ignored on that point, so every tool is priced the same way.
 
 ## FAQ
 
@@ -112,6 +147,9 @@ No price list knows that model yet. Set its price under **Prices**; your value s
 
 **Why did old costs change after updating to 0.2?**
 Usage from before a price change is now priced at the list price of that day, not today's.
+
+**A tool I use doesn't show up.**
+Tools appear once they have usage on this computer. Settings → Layout → Tools lists the ones found here; "Show all supported tools" lists the rest, marked "Not found on this computer". If yours is there but never fills, it may keep its logs somewhere else: please open an issue.
 
 **My language is missing.**
 Translations live in `renderer/i18n*.js`, one block per language. Missing keys fall back to English, so a partial translation already works. Pull requests welcome.
@@ -137,6 +175,10 @@ renderer/        UI; bridge.js is the only door to the Rust side; i18n*.js are t
 tests/stress/    the input stress test and its synthetic data generator
 ```
 
+## Credits
+
+The readers for the beta tools follow the formats worked out by [tokscale](https://github.com/junhoyeo/tokscale) (MIT) and [ccusage](https://github.com/ryoppippi/ccusage) (MIT); each reader names the files it follows. The Gemini and Copilot quota endpoints are documented by [CodexBar](https://github.com/steipete/CodexBar) (MIT), and Copilot's account selection follows [vercel/ai](https://github.com/vercel/ai). Thank you.
+
 ## License
 
 MIT. The Archivo font is © The Archivo Project Authors, SIL Open Font License (`renderer/fonts/OFL.txt`). Historical prices: [llm-prices.com](https://www.llm-prices.com) by Simon Willison (Apache-2.0).
@@ -145,7 +187,7 @@ MIT. The Archivo font is © The Archivo Project Authors, SIL Open Font License (
 
 ### 🇵🇱 Po polsku
 
-**Tallyo** (wcześniej Token Tracker) pokazuje, ile tokenów zużywasz w Antigravity, Claude Code i Codex, ile kosztowałoby to w cenach API i ile zostało z limitów planów, z odliczaniem do odnowienia.
+**Tallyo** (wcześniej Token Tracker) pokazuje, ile tokenów zużywasz w Claude Code, Codex, Antigravity i 16 innych narzędziach AI do programowania (Gemini CLI, Copilot CLI, OpenCode, Cline, Roo Code, Kilo, Goose, Zed i inne, w becie), ile kosztowałoby to w cenach API i ile zostało z limitów planów, z odliczaniem do odnowienia.
 
 - Pobierz z **[Releases](https://github.com/Invigio/tallyo/releases)**: instalator albo wersja portable (bez instalacji) na Windows, macOS i Linux.
 - Na Windows 10/11 i macOS nic nie trzeba doinstalowywać.
@@ -154,4 +196,6 @@ MIT. The Archivo font is © The Archivo Project Authors, SIL Open Font License (
 - Stare zużycie liczone po cenie z tamtego dnia (historia cen).
 - 20 języków, 24 waluty z ulubionymi.
 - Ostrzega, jeśli w obecnym tempie limit skończy się przed odnowieniem, i ile wcześniej. Na życzenie powiadamia, gdy limit się odnowi.
+- Widać tylko narzędzia, których używasz; resztę pokazuje Ustawienia → Układ → „Pokaż wszystkie obsługiwane narzędzia”.
+- Narzędzia z odznaką „beta” są czytane według formatów opisanych przez tokscale i ccusage, jeszcze niesprawdzonych na prawdziwych danych. Liczby wyglądają źle? Zgłoś problem.
 - Wszystko czyta z plików na Twoim komputerze. Język zmienisz w **Ustawieniach**.

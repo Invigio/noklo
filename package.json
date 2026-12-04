@@ -1,8 +1,8 @@
 {
   "name": "tallyo",
   "productName": "Tallyo",
-  "version": "0.2.1",
-  "description": "See how many tokens you burn and what they would cost in Antigravity, Claude Code and Codex, with live plan limits. Local, private, cross-platform.",
+  "version": "0.3.0",
+  "description": "See how many tokens you burn and what they would cost in Claude Code, Codex, Antigravity, Gemini CLI, Copilot CLI and 14 more AI coding tools, with live plan limits. Local, private, cross-platform.",
   "author": {
     "name": "Tallyo contributors",
     "email": "tallyo@users.noreply.github.com"

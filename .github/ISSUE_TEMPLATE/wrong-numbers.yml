@@ -1,0 +1,102 @@
+name: A tool counts wrong
+description: Tallyo shows wrong or missing tokens, cost or limits for a tool (most useful for the beta tools).
+title: "[wrong numbers] <tool>: "
+labels: ["wrong numbers"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks! The beta tools are read from formats published by other open-source trackers, so a short excerpt of a real log is the most useful thing you can send.
+        **Never paste a whole log, a sign-in file (`oauth_creds.json`, `config.json`, `.credentials.json`, `auth.json`) or anything with a token in it.**
+  - type: dropdown
+    id: tool
+    attributes:
+      label: Tool
+      options:
+        - Claude Code
+        - Codex
+        - Antigravity
+        - Gemini CLI
+        - Qwen Code
+        - OpenCode
+        - Pi / Oh My Pi
+        - Kimi CLI / Kimi Code
+        - Factory Droid
+        - GitHub Copilot CLI
+        - Grok CLI
+        - Amp
+        - Cline
+        - Roo Code
+        - Kilo (VS Code or CLI)
+        - Goose
+        - Zed Agent
+        - Mux
+        - Kiro CLI
+    validations:
+      required: true
+  - type: input
+    id: tool-version
+    attributes:
+      label: Version of the tool
+      description: For example the output of `gemini --version`, or the extension version in VS Code.
+      placeholder: "0.21.0"
+    validations:
+      required: true
+  - type: input
+    id: tallyo-version
+    attributes:
+      label: Tallyo version
+      description: Settings → About.
+      placeholder: "0.3.0"
+    validations:
+      required: true
+  - type: dropdown
+    id: os
+    attributes:
+      label: Operating system
+      options:
+        - Windows 11
+        - Windows 10
+        - macOS (Apple Silicon)
+        - macOS (Intel)
+        - Linux
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What is wrong
+      description: What Tallyo shows, and what you expected (for example the tool's own `/stats` or usage command). Wrong tokens, wrong model, missing sessions, counted twice, wrong project, wrong limits?
+    validations:
+      required: true
+  - type: textarea
+    id: path
+    attributes:
+      label: Where the tool keeps its logs on your computer
+      description: The folder or file, with your user name replaced by `<me>`. The table in the README lists where Tallyo looks.
+      placeholder: "C:\Users\<me>\.qwen\projects\my-app\chats\\"
+  - type: textarea
+    id: excerpt
+    attributes:
+      label: Log excerpt, with the message text removed
+      description: |
+        Two or three records that carry token counts are enough. Before pasting, **remove what you and the model wrote** and keep the structure and the numbers:
+        1. Copy a few lines (JSONL) or one message object (JSON) that contain fields like `usage`, `tokens`, `inputTokens`, `usageMetadata`.
+        2. Replace the value of every text field (`text`, `content`, `prompt`, `message`, `summary`, `title`, `cwd`, file paths) with `"..."`.
+        3. Keep ids, timestamps, model names and every number as they are.
+        4. For a SQLite store (OpenCode, Kilo CLI, Goose, Zed, Kiro CLI), describe the table and paste one row's JSON column the same way, e.g. with `sqlite3 <file> "select data from message limit 2"` on a copy of the file.
+
+        Example (Qwen Code):
+        ```
+        {"type":"assistant","timestamp":"2026-12-01T10:00:00Z","sessionId":"abc","model":"qwen3-coder-plus","message":{"parts":[{"text":"..."}]},"usageMetadata":{"promptTokenCount":1200,"candidatesTokenCount":300,"cachedContentTokenCount":800}}
+        ```
+      render: json
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Privacy check
+      options:
+        - label: The excerpt contains no message text, no tokens or keys, and no private paths.
+          required: true
