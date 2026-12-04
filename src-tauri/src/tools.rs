@@ -125,7 +125,7 @@ static TOOLS: &[Tool] = &[
     Tool {
         id: "droid",
         name: "Factory Droid",
-        color: ("#5C940D", "#A9E34B"),
+        color: ("#4F7F0B", "#A9E34B"),
         beta: true,
         files: collectors::droid_files,
         parse: collectors::parse_droid,
@@ -191,7 +191,7 @@ static TOOLS: &[Tool] = &[
     Tool {
         id: "kilo",
         name: "Kilo Code",
-        color: ("#B08900", "#FCC419"),
+        color: ("#946F00", "#FCC419"),
         beta: true,
         files: collectors::kilo_files,
         parse: collectors::parse_kilo,
@@ -224,7 +224,7 @@ static TOOLS: &[Tool] = &[
     Tool {
         id: "mux",
         name: "Mux",
-        color: ("#E64980", "#FAA2C1"),
+        color: ("#C8368A", "#FAA2C1"),
         beta: true,
         files: collectors::mux_files,
         parse: collectors::parse_mux,
@@ -263,17 +263,36 @@ pub fn detected(t: &Tool) -> bool {
     (t.watch)().iter().any(|(p, _)| p.is_dir())
 }
 
+/// `detected` for every tool, re-checked at most once a minute: a check stats a few folders per tool (the VS Code
+/// extensions several per editor), ~3 ms in all, and `json()` goes out with every state.
+fn detected_all() -> Vec<bool> {
+    use std::sync::Mutex;
+    use std::time::{Duration, Instant};
+    static CACHE: Mutex<Option<(Instant, Vec<bool>)>> = Mutex::new(None);
+    let mut c = CACHE.lock().unwrap_or_else(|e| e.into_inner());
+    match &*c {
+        Some((at, v)) if at.elapsed() < Duration::from_secs(60) => v.clone(),
+        _ => {
+            let v: Vec<bool> = TOOLS.iter().map(detected).collect();
+            *c = Some((Instant::now(), v.clone()));
+            v
+        }
+    }
+}
+
 pub fn json() -> Value {
+    let found = detected_all();
     Value::Array(
         TOOLS
             .iter()
-            .map(|t| {
+            .zip(found)
+            .map(|(t, found)| {
                 json!({
                     "id": t.id,
                     "name": t.name,
                     "color": [t.color.0, t.color.1],
                     "beta": t.beta,
-                    "detected": detected(t),
+                    "detected": found,
                     "hasLimits": t.limits.is_some(),
                     "loginCmd": t.login_cmd,
                 })

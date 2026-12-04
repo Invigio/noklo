@@ -3,11 +3,31 @@
 /* global tt: provided by electron/preload.js */
 const $ = id => document.getElementById(id);
 const DAY = 864e5;
+// The tools, from the app's registry (state.tools). Without it (an older state, ?mock= screenshots) the first three.
+// The first three keep their own colour variables (--ag/--cl/--cx, used beyond the tools too) and Codex its label.
+const OLD_VAR = { antigravity: 'ag', claude: 'cl', codex: 'cx' };
 const APPS = {
-  antigravity: { name: 'Antigravity', color: 'var(--ag)' },
-  claude: { name: 'Claude Code', color: 'var(--cl)' },
-  codex: { name: 'Codex (ChatGPT)', color: 'var(--cx)' },
+  antigravity: { name: 'Antigravity', color: 'var(--ag)', detected: true },
+  claude: { name: 'Claude Code', color: 'var(--cl)', detected: true, loginCmd: 'claude' },
+  codex: { name: 'Codex (ChatGPT)', color: 'var(--cx)', detected: true },
 };
+const colorVar = id => OLD_VAR[id] || 'tool-' + id;
+function syncTools(list) {
+  if (!Array.isArray(list) || !list.length) return;
+  for (const x of list) {
+    if (!x || typeof x.id !== 'string' || !/^[a-z0-9_-]+$/.test(x.id)) continue;
+    APPS[x.id] = {
+      name: x.id === 'codex' ? 'Codex (ChatGPT)' : String(x.name || x.id), color: `var(--${colorVar(x.id)})`,
+      colors: Array.isArray(x.color) ? x.color : null, beta: !!x.beta, detected: !!x.detected, hasLimits: !!x.hasLimits, loginCmd: x.loginCmd || null,
+    };
+  }
+  setToolColors();
+}
+// --tool-<id> on :root in the current theme's colour (the first three keep --ag/--cl/--cx from style.css).
+function setToolColors() {
+  const dark = document.documentElement.dataset.theme === 'dark', st = document.documentElement.style;
+  for (const [id, a] of Object.entries(APPS)) if (!OLD_VAR[id] && a.colors) st.setProperty('--tool-' + id, a.colors[dark ? 1 : 0]);
+}
 const PERIODS = ['today', 'yesterday', 'week', 'month', 'year', 'all'];
 const VIEWS = ['overview', 'projects', 'limits', 'sessions', 'prices', 'settings'];
 const MINI = !!window.__TT_MINI__ || new URLSearchParams(location.search).has('mini');
@@ -371,6 +391,7 @@ function applyPrefs() {
   document.documentElement.lang = lang;
   const dark = s.theme === 'dark' || (s.theme !== 'light' && DARK.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  if (dark !== applyPrefs.dark) setToolColors();
   document.documentElement.classList.toggle('no-motion', REDUCED.matches);
   if (dark !== applyPrefs.dark) { applyPrefs.dark = dark; tt.setChrome?.(dark); }
   if (applyPrefs.lang === lang) return; // static texts only change with the language
@@ -656,7 +677,7 @@ function renderChart(el, titleEl, period0, project, period, p) {
     return;
   }
   el._sig = sig;
-  const css = getComputedStyle(document.documentElement), col = k => css.getPropertyValue('--' + { antigravity: 'ag', claude: 'cl', codex: 'cx' }[k]).trim();
+  const css = getComputedStyle(document.documentElement), col = k => css.getPropertyValue('--' + colorVar(k)).trim();
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(titleEl.textContent)}" class="${motionOn() ? 'grow' : ''}">`;
   for (let i = 1; i <= 3; i++) { const v = top * i / 3; s += `<line class="gl" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L - 10}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`; }
   const every = Math.max(1, Math.ceil(n / Math.floor((W - L) / 34)));
@@ -887,8 +908,25 @@ function sortWindows(wins) {
   const scopes = [...new Set(wins.map(w => w.scope || ''))];
   return wins.slice().sort((a, b) => scopes.indexOf(a.scope || '') - scopes.indexOf(b.scope || '') || winHours(a) - winHours(b));
 }
-// Default Overview set: Antigravity's Gemini quota, Claude Code's 5 h + weekly, every Codex limit.
-const defaultPinned = (tool, w) => tool === 'antigravity' ? w.scope === 'Gemini' : tool === 'claude' ? !w.scope : true;
+// Default Overview set: Antigravity's Gemini quota, Claude Code's 5 h + weekly, every Codex limit; any other tool's
+// limits only once it has usage here.
+const defaultPinned = (tool, w) => tool === 'antigravity' ? w.scope === 'Gemini' : tool === 'claude' ? !w.scope : tool === 'codex' ? true : !!state.usedApps?.has(tool);
+const limitsOff = id => (state.data?.settings?.limitsOff || []).includes(id);
+// Tools whose limits Tallyo reads (and the user hasn't switched off).
+const showsLimits = id => APPS[id]?.hasLimits !== false && !limitsOff(id);
+// Status text: the tool's own one when there is one (Antigravity, Claude, Codex), otherwise a shared one.
+function limitMsg(k, l) {
+  const own = `status.${k}.${l.status}`;
+  if (I18N.en[own]) return t(own, { detail: l.detail || '' });
+  const a = APPS[k] || {};
+  switch (l.status) {
+    case 'expired': return a.loginCmd ? t('limits.loginRun', { cmd: a.loginCmd }) : t('limits.expired', { tool: a.name || k });
+    case 'login': return t('limits.noLogin', { tool: a.name || k });
+    case 'unsupported': return t('limits.unsupported');
+    case 'busy': return t('limits.busy');
+    default: return t('limits.error', { detail: l.detail || l.status || '' });
+  }
+}
 function pinned(tool, w) {
   const list = state.data.settings?.overviewLimits;
   return Array.isArray(list) ? list.includes(winKey(tool, w)) : defaultPinned(tool, w);
@@ -946,23 +984,24 @@ function localWindow(app, hours) {
 }
 function renderLimits(el, compact) {
   const L = state.data.limits || {};
-  el.innerHTML = appList().map(([k, a]) => {
+  el.innerHTML = appList().filter(([k]) => showsLimits(k)).map(([k, a]) => {
     const l = L[k] || { status: 'loading' };
     let wins = sortWindows(l.windows || []);
     if (compact) {
       wins = wins.filter(w => pinned(k, w));
-      if (!wins.length && l.status === 'ok') return '';
+      // the Overview shows the first three's sign-in problems as before; other tools only their pinned limits
+      if (!wins.length && (l.status === 'ok' || !OLD_VAR[k])) return '';
     }
     const plan = l.plan ? `<span class="plan">${esc(l.plan[0].toUpperCase() + l.plan.slice(1))}</span>` : '';
     let body = wins.map(w => limitRow(w, k, !compact)).join('');
     if (l.status === 'ok' && !(l.windows || []).length) body += `<p class="note">${t('limit.none')}</p>`;
     if (l.status === 'loading') body += `<p class="note">${t('limit.loading')}</p>`;
     else if (l.status !== 'ok') {
-      const msg = t(`status.${k}.${l.status}`, { detail: l.detail || '' });
-      body += `<p class="warn-msg">${esc(msg)}${l.windows && l.lastOkAt ? ' ' + t('limit.stale', { when: whenText(l.lastOkAt) }) : ''}</p>`;
-      if (k === 'claude' && (l.status === 'expired' || l.status === 'login') && tt.platform) body += claudeLoginTried
-        ? `<p class="note extra">${t('limit.claudeLoginNote')}</p>`
-        : `<button class="ghost relogin" data-claude-login>${t('limit.claudeLogin')}</button>`;
+      body += `<p class="warn-msg">${esc(limitMsg(k, l))}${l.windows && l.lastOkAt ? ' ' + t('limit.stale', { when: whenText(l.lastOkAt) }) : ''}</p>`;
+      // A tool that renews its sign-in when started (`claude`, `gemini`): a button that opens a terminal running it.
+      if (a.loginCmd && (l.status === 'expired' || l.status === 'login') && tt.platform) body += loginTried.has(k)
+        ? `<p class="note extra">${k === 'claude' ? t('limit.claudeLoginNote') : t('limit.loginNote', { tool: esc(a.name) })}</p>`
+        : `<button class="ghost relogin" data-tool-login="${k}">${t('limit.claudeLogin')}</button>`;
     }
     if (k === 'claude' && l.status !== 'ok' && !compact) {
       const h5 = localWindow('claude', 5), d7 = localWindow('claude', 24 * 7);
@@ -971,17 +1010,18 @@ function renderLimits(el, compact) {
     body += resetCredits(l, compact);
     if (!compact && l.credits) body += `<p class="note extra">${t('limit.credits', { p: fmtInt(l.credits.prompt), f: fmtInt(l.credits.flow) })}</p>`;
     const checked = !compact && l.checkedAt ? `<span class="note">${t('limit.checkedAt', { when: new Date(l.checkedAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) })}</span>` : '';
-    return `<div class="lim-col" style="--c:${a.color}"><div class="lim-head"><span class="who"><i></i>${a.name}</span><span class="lim-head-r">${checked}${plan}</span></div>${body}</div>`;
+    return `<div class="lim-col" style="--c:${a.color}"><div class="lim-head"><span class="who"><i></i>${esc(a.name)}</span><span class="lim-head-r">${checked}${plan}</span></div>${body}</div>`;
   }).join('') || `<p class="note">${t('limit.nonePinned')}</p>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest('.pin[data-pin]'); if (b) togglePin(b.dataset.tool, b.dataset.pin); });
-// Claude's login ran out: open a terminal with `claude`, which refreshes it. The engine re-reads Claude as soon as
-// the login file changes, so the limits come back without another click.
-let claudeLoginTried = false;
+// A sign-in ran out: open a terminal with the tool's own CLI (`claude`, `gemini`), which refreshes it. The engine
+// re-reads the tool as soon as its login file changes, so the limits come back without another click.
+const loginTried = new Set();
 document.addEventListener('click', e => {
-  if (!e.target.closest('[data-claude-login]')) return;
-  claudeLoginTried = true; render();
-  Promise.resolve(tt.claudeLogin?.()).catch(() => { }).finally(() => setTimeout(() => { claudeLoginTried = false; render(); }, 90e3));
+  const b = e.target.closest('[data-tool-login]'); if (!b) return;
+  const id = b.dataset.toolLogin;
+  loginTried.add(id); render();
+  Promise.resolve(tt.toolLogin?.(id)).catch(() => { }).finally(() => setTimeout(() => { loginTried.delete(id); render(); }, 90e3));
 });
 
 // ---------------------------------------------------------------- projects
@@ -1599,7 +1639,7 @@ function renderSettings() {
   state.exportPeriod ||= state.period;
   $('expPeriod').innerHTML = PERIODS.map(p => `<button data-p="${p}" aria-pressed="${p === state.exportPeriod}">${t('period.' + p)}</button>`).join('');
   $('csvBtn').textContent = t('export.btn2');
-  renderOrderList($('toolOrder'), 'tools', toolOrder().map(id => ({ id, label: APPS[id].name, color: APPS[id].color, note: isUsed(id) ? '' : t('layout.unused') })));
+  renderToolList();
   const navOrder = (st.nav || []).map(x => x.id).filter(v => VIEWS.includes(v)); for (const v of VIEWS) if (!navOrder.includes(v)) navOrder.push(v);
   renderOrderList($('navOrder'), 'nav', navOrder.map(id => ({ id, label: t('nav.' + id), locked: id === 'overview' || id === 'settings' })));
   $('dataDir').textContent = state.data.dataDir || '';
@@ -1636,20 +1676,54 @@ $('setAlerts').onchange = e => saveSettings({ alerts: e.target.checked });
 $('setRenew').onchange = e => saveSettings({ renewAlerts: e.target.checked });
 
 $('expPeriod').addEventListener('click', e => { const p = e.target.dataset.p; if (p) { state.exportPeriod = p; renderSettings(); } });
-// Reorder / show-hide list used for tools and the side menu.
+// Settings → Layout → Tools: the tools found on this computer (or with usage) first, in your order; the other
+// supported ones folded under "Show all supported tools". Beta tools carry a badge, tools with limits a
+// "Fetch limits" switch (off = not asked, saved numbers dropped at the next check).
+let showAllTools = false;
+function renderToolList() {
+  const ids = toolOrder(), found = id => APPS[id].detected !== false || isUsed(id);
+  const items = [...ids.filter(found), ...ids.filter(id => !found(id))].map(id => {
+    const a = APPS[id], missing = !found(id);
+    return {
+      id, label: a.name, color: a.color, hidden: missing && !showAllTools, dim: missing,
+      note: missing ? t('tools.notFound') : isUsed(id) ? '' : t('layout.unused'),
+      badge: a.beta ? `<span class="badge beta" title="${esc(t('tools.betaNote'))}">${t('tools.beta')}</span>` : '',
+      extra: a.hasLimits ? `<label class="ord-lim"><span>${t('tools.fetchLimits')}</span><input type="checkbox" class="toggle-sw sm" data-lim="${id}" ${limitsOff(id) ? '' : 'checked'} aria-label="${esc(t('tools.fetchLimits') + ': ' + a.name)}"></label>` : '',
+    };
+  });
+  renderOrderList($('toolOrder'), 'tools', items);
+  const nNf = items.filter(it => it.dim).length, anyLim = items.some(it => !it.hidden && it.extra), anyBeta = items.some(it => !it.hidden && it.badge);
+  $('toolsAll').hidden = !nNf;
+  $('toolsAll').setAttribute('aria-expanded', showAllTools);
+  $('toolsAll').textContent = `${showAllTools ? '▾' : '▸'} ${t('tools.showAll')}: ${nNf}`;
+  $('toolsLimNote').hidden = !anyLim; $('toolsLimNote').textContent = t('tools.fetchLimitsNote');
+  $('toolsBetaNote').hidden = !anyBeta; $('toolsBetaText').textContent = t('tools.betaNote');
+}
+$('toolsAll').onclick = () => { showAllTools = !showAllTools; renderToolList(); };
+$('toolsIssue').onclick = () => tt.openUrl('https://github.com/Invigio/tallyo/issues/new?template=wrong-numbers.yml');
+// Reorder / show-hide list used for tools and the side menu. Hidden rows (tools not found) keep their place after
+// the shown ones and are skipped by drag and the arrow keys.
 function renderOrderList(el, field, items) {
   const cur = state.data.settings?.[field] || [];
   const vis = id => cur.find(x => x.id === id)?.visible !== false;
   if (el._dragging) return; // never rebuild under the pointer
   const grip = `<svg viewBox="0 0 10 16" aria-hidden="true"><circle cx="3" cy="3" r="1.4"/><circle cx="7" cy="3" r="1.4"/><circle cx="3" cy="8" r="1.4"/><circle cx="7" cy="8" r="1.4"/><circle cx="3" cy="13" r="1.4"/><circle cx="7" cy="13" r="1.4"/></svg>`;
-  el.innerHTML = items.map(it => `<div class="ord ${vis(it.id) ? '' : 'off'}" data-id="${it.id}">
+  el.innerHTML = items.map(it => `<div class="ord ${vis(it.id) ? '' : 'off'} ${it.dim ? 'nf' : ''}" data-id="${it.id}"${it.hidden ? ' hidden' : ''}>
       <button class="ord-grip" title="${t('layout.drag')}" aria-label="${t('layout.drag')}: ${esc(it.label)}">${grip}</button>
-      ${it.color ? `<i style="background:${it.color}"></i>` : ''}<span class="ord-name">${esc(it.label)}${it.note ? `<small>${esc(it.note)}</small>` : ''}</span>
+      ${it.color ? `<i style="background:${it.color}"></i>` : ''}<span class="ord-name">${esc(it.label)}${it.badge || ''}${it.note ? `<small>${esc(it.note)}</small>` : ''}</span>${it.extra || ''}
       <input type="checkbox" class="toggle-sw" ${vis(it.id) ? 'checked' : ''} ${it.locked ? 'disabled' : ''} aria-label="${t('layout.show')} ${esc(it.label)}"></div>`).join('');
   const save = ids => saveSettings({ [field]: ids.map(id => ({ id, visible: vis(id) })) });
   const ids = () => [...el.querySelectorAll('.ord')].map(r => r.dataset.id);
+  const shown = () => [...el.querySelectorAll('.ord:not([hidden])')].map(r => r.dataset.id);
+  const withHidden = list => list.concat(ids().filter(id => !list.includes(id)));
   el.onchange = e => {
     if (!e.target.matches('input[type=checkbox]')) return;
+    const lim = e.target.dataset.lim;
+    if (lim) {
+      const off = (state.data.settings?.limitsOff || []).filter(x => x !== lim);
+      saveSettings({ limitsOff: e.target.checked ? off : [...off, lim] });
+      return;
+    }
     const id = e.target.closest('.ord').dataset.id;
     saveSettings({ [field]: ids().map(x => ({ id: x, visible: x === id ? e.target.checked : vis(x) })) });
   };
@@ -1657,18 +1731,18 @@ function renderOrderList(el, field, items) {
   el.onkeydown = e => {
     const g = e.target.closest('.ord-grip'); if (!g || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
     e.preventDefault();
-    const list = ids(), i = list.indexOf(g.closest('.ord').dataset.id), j = i + (e.key === 'ArrowUp' ? -1 : 1);
+    const list = shown(), i = list.indexOf(g.closest('.ord').dataset.id), j = i + (e.key === 'ArrowUp' ? -1 : 1);
     if (j < 0 || j >= list.length) return;
     [list[i], list[j]] = [list[j], list[i]];
     const id = list[j];
-    save(list);
+    save(withHidden(list));
     afterRender(() => el.querySelector(`.ord[data-id="${id}"] .ord-grip`)?.focus());
   };
   // Mouse / touch: drag the whole row by its grip; the others slide out of the way.
   el.onpointerdown = e => {
     const g = e.target.closest('.ord-grip'); if (!g || e.button !== 0) return;
     e.preventDefault();
-    const row = g.closest('.ord'), rows = [...el.querySelectorAll('.ord')], from = rows.indexOf(row);
+    const row = g.closest('.ord'), rows = [...el.querySelectorAll('.ord:not([hidden])')], from = rows.indexOf(row);
     const tops = rows.map(r => r.offsetTop), h = row.offsetHeight + 4, y0 = e.clientY;
     let to = from;
     el._dragging = true; el.classList.add('dragging'); row.classList.add('lift');
@@ -1691,7 +1765,7 @@ function renderOrderList(el, field, items) {
       if (to === from) return;
       const list = rows.map(r => r.dataset.id), [id] = list.splice(from, 1);
       list.splice(to, 0, id);
-      save(list);
+      save(withHidden(list));
     };
     g.addEventListener('pointermove', move); g.addEventListener('pointerup', end); g.addEventListener('pointercancel', end);
   };
@@ -1736,7 +1810,7 @@ function renderMini() {
     appList().map(([k, a]) => {
       const w = worst(k), pct = w ? (w.resetsAt && w.resetsAt < Date.now() ? 0 : w.usedPct) : null;
       const lim = w ? meter(pct, pct >= 95 ? 'full' : pct >= 75 ? 'hi' : '', 'mini-' + k) + `<span class="note">${esc(windowName(w))}: ${t('limit.left', { pct: nf(0).format(100 - pct) })}${w.resetsAt ? ', ' + untilText(w.resetsAt) : ''}</span>`
-        : `<span class="note">${esc(L[k] ? t(`status.${k}.${L[k].status}`, { detail: '' }) : t('limit.loading'))}</span>`;
+        : !showsLimits(k) || L[k]?.status === 'ok' || (!OLD_VAR[k] && L[k]) ? '' : `<span class="note">${esc(L[k] ? limitMsg(k, { ...L[k], detail: '' }) : t('limit.loading'))}</span>`;
       const fig = tokens ? num('mini-tok-' + k, s.apps[k]?.tokens || 0, 'tok') : money('mini-' + k, s.apps[k]?.cost || 0);
       return `<div class="mini-row" style="--c:${a.color}"><span class="who"><i></i>${a.name}</span><b>${fig}</b>${lim}</div>`;
     }).join('');
@@ -1794,7 +1868,8 @@ async function loadOnce() {
     if (!first && settingsBusy()) d.settings = state.data.settings; // a save is on its way: keep what the user just picked
     // Same data as on screen (e.g. the echo of a setting we just saved): don't redraw.
     const same = sameJson;
-    if (!first && d.scannedAt === state.data.scannedAt && same(d.settings, state.data.settings) && same(d.limits, state.data.limits) && same(d.fx, state.data.fx) && same(d.prices, state.data.prices) && same(d.update, state.data.update)) return;
+    if (!first && d.scannedAt === state.data.scannedAt && same(d.settings, state.data.settings) && same(d.limits, state.data.limits) && same(d.fx, state.data.fx) && same(d.prices, state.data.prices) && same(d.update, state.data.update) && (!d.tools || same(d.tools, state.data.tools))) return;
+    if (d.tools) syncTools(d.tools); else if (!first) d.tools = state.data.tools;
     state.data = d; state.allRows = d.rows; state.usedApps = new Set(d.rows.map(r => r[1])); if (rules) state.rules = rules;
     document.body.classList.toggle('platform-' + tt.platform, true);
     if (first && tt.win && tt.platform !== 'darwin' && tt.platform !== 'browser') {

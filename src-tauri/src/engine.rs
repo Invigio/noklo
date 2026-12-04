@@ -895,4 +895,48 @@ mod tests {
         e.scan_with(&[("claude", list_sql, parse_sql)]);
         assert_eq!(SQL_PARSES.load(SeqCst), 2);
     }
+
+    /// The price of the registry on this computer's real logs: a steady-state scan (nothing changed) with every
+    /// tool vs only the first three (what 0.2.x scanned), plus the `tools` list sent with every state.
+    /// `cargo test --release scan_cost_without_new_tools -- --ignored --nocapture`
+    #[test]
+    #[ignore]
+    fn scan_cost_without_new_tools() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Engine::new(dir.path().into(), include_str!("../pricing-defaults.json"), Some(vec![]));
+        let all = collectors::sources();
+        let old: Vec<_> = all.iter().filter(|s| ["antigravity", "claude", "codex"].contains(&s.0)).cloned().collect();
+        let t0 = std::time::Instant::now();
+        e.scan();
+        println!("first full scan (parses everything): {} ms", t0.elapsed().as_millis());
+        // Average of 10 scans, best of 7 rounds, the two variants taken in turn (the OS file cache and other
+        // programs make single runs noisy).
+        let time = |f: &dyn Fn()| {
+            let n = 10;
+            let t = std::time::Instant::now();
+            for _ in 0..n {
+                f();
+            }
+            t.elapsed().as_secs_f64() * 1000.0 / n as f64
+        };
+        let (mut only_old, mut every) = (f64::MAX, f64::MAX);
+        for _ in 0..7 {
+            only_old = only_old.min(time(&|| { e.scan_with(&old); }));
+            every = every.min(time(&|| { e.scan_with(&all); }));
+        }
+        let json = time(&|| { std::hint::black_box(crate::tools::json()); });
+        println!("steady scan, first three only: {only_old:.2} ms");
+        println!("steady scan, all {} tools:      {every:.2} ms (+{:.2} ms)", all.len(), every - only_old);
+        println!("tools::json() per state push:    {json:.3} ms (detected cached for a minute)");
+        let mut new_lists = 0.0;
+        for t in crate::tools::all() {
+            let l = (0..7).map(|_| time(&|| { std::hint::black_box((t.files)()); })).fold(f64::MAX, f64::min);
+            if !["antigravity", "claude", "codex"].contains(&t.id) {
+                new_lists += l;
+            }
+            println!("  {:<12} detected={:<5} list {l:.3} ms", t.id, crate::tools::detected(t));
+        }
+        println!("listing the {} new tools: {new_lists:.2} ms", all.len() - 3);
+        assert!(every - only_old <= 5.0, "new tools add {:.2} ms to a scan", every - only_old);
+    }
 }
