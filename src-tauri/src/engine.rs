@@ -303,8 +303,7 @@ impl Engine {
         let cache = self.cache.lock().unwrap();
         let mut seen: HashSet<&str> = HashSet::new();
         let mut buckets: HashMap<(i64, &str, &str, &str), Row> = HashMap::new();
-        // (app, explicit id or None, shown id, project, session, file): sessions with an explicit id are merged per (app, id) below
-        let mut found: Vec<(&str, Option<String>, String, String, crate::collectors::Session, &str)> = Vec::new();
+        let mut found: Vec<FoundSession> = Vec::new();
         let mut codex_limits: Option<Value> = None;
         for (file, e) in cache.iter() {
             if let Some(l) = &e.meta.codex_limits {
@@ -316,7 +315,7 @@ impl Engine {
             let file_project = e.meta.project.as_deref().unwrap_or("");
             let file_id: String = Path::new(file).file_name().map(|n| n.to_string_lossy().split('.').next().unwrap_or("").chars().take(12).collect()).unwrap_or_default();
             let mut push = |s: &crate::collectors::Session, project: Option<String>| {
-                found.push((e.app.as_str(), s.id.clone(), s.id.clone().unwrap_or_else(|| file_id.clone()), project.unwrap_or_default(), s.clone(), file.as_str()));
+                found.push(FoundSession { app: e.app.as_str(), shown_id: s.id.clone().unwrap_or_else(|| file_id.clone()), project: project.unwrap_or_default(), session: s.clone(), file: file.as_str() });
             };
             if let Some(s) = &e.meta.session {
                 push(s, e.meta.project.clone().or_else(|| s.project.clone()));
@@ -590,7 +589,17 @@ fn merge_settings(base: &Settings, patch: &Value) -> Settings {
 /// session-state + OTEL). The merged entry takes model, context and context window from the newest part, the first
 /// non-empty title and project (newest first), and the sum of the calls. Sessions without an id (one per file, id from
 /// the file name: Antigravity, Claude Code, Codex) are never merged, since shortened file names can repeat.
-fn merge_sessions(found: Vec<(&str, Option<String>, String, String, crate::collectors::Session, &str)>) -> Vec<Value> {
+/// A session as one file reports it, before merging.
+struct FoundSession<'a> {
+    app: &'a str,
+    /// The reader's id, else the shortened file name.
+    shown_id: String,
+    project: String,
+    session: crate::collectors::Session,
+    file: &'a str,
+}
+
+fn merge_sessions(found: Vec<FoundSession>) -> Vec<Value> {
     let to_value = |app: &str, id: &str, project: &str, s: &crate::collectors::Session| {
         let mut v = serde_json::to_value(s).unwrap_or(Value::Null);
         v["app"] = json!(app);
@@ -599,20 +608,20 @@ fn merge_sessions(found: Vec<(&str, Option<String>, String, String, crate::colle
         v
     };
     let mut out = Vec::new();
-    let mut groups: HashMap<(&str, String), Vec<(String, crate::collectors::Session, &str)>> = HashMap::new();
-    for (app, explicit, shown, project, s, file) in found {
-        match explicit {
-            Some(id) => groups.entry((app, id)).or_default().push((project, s, file)),
-            None => out.push(to_value(app, &shown, &project, &s)),
+    let mut groups: HashMap<(&str, String), Vec<FoundSession>> = HashMap::new();
+    for f in found {
+        match f.session.id.clone() {
+            Some(id) => groups.entry((f.app, id)).or_default().push(f),
+            None => out.push(to_value(f.app, &f.shown_id, &f.project, &f.session)),
         }
     }
     for ((app, id), mut parts) in groups {
         // newest first; the file path breaks ties so the result does not depend on map order
-        parts.sort_by(|a, b| b.1.last_ts.cmp(&a.1.last_ts).then_with(|| a.2.cmp(b.2)));
-        let mut merged = parts[0].1.clone();
-        merged.calls = parts.iter().map(|p| p.1.calls).sum();
-        merged.title = parts.iter().find_map(|p| p.1.title.clone().filter(|t| !t.is_empty()));
-        let project = parts.iter().map(|p| p.0.as_str()).find(|p| !p.is_empty()).unwrap_or("");
+        parts.sort_by(|a, b| b.session.last_ts.cmp(&a.session.last_ts).then_with(|| a.file.cmp(b.file)));
+        let mut merged = parts[0].session.clone();
+        merged.calls = parts.iter().map(|p| p.session.calls).sum();
+        merged.title = parts.iter().find_map(|p| p.session.title.clone().filter(|t| !t.is_empty()));
+        let project = parts.iter().map(|p| p.project.as_str()).find(|p| !p.is_empty()).unwrap_or("");
         out.push(to_value(app, &id, project, &merged));
     }
     out
