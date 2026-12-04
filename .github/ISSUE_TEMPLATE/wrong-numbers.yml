@@ -74,7 +74,7 @@ body:
     attributes:
       label: Where the tool keeps its logs on your computer
       description: The folder or file, with your user name replaced by `<me>`. The table in the README lists where Tallyo looks.
-      placeholder: "C:\Users\<me>\.qwen\projects\my-app\chats\\"
+      placeholder: 'C:\Users\<me>\.qwen\projects\my-app\chats\'
   - type: textarea
     id: excerpt
     attributes:

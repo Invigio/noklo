@@ -635,7 +635,7 @@ function renderSplit(el, s) {
     appList().map(([k, a]) => `<span data-wk="rail-${el.id}-${k}" style="width:${((s.apps[k]?.tokens || 0) / T0 * 100).toFixed(2)}%;background:${a.color}"></span>`).join('') +
     `</div><div class="tools">` + appList().map(([k, a]) => {
       const v = s.apps[k] || blank();
-      return `<div class="tool ${v.calls ? '' : 'none'}" style="--c:${a.color}"><div class="who"><i></i>${a.name}</div>
+      return `<div class="tool ${v.calls ? '' : 'none'}" style="--c:${a.color}"><div class="who"><i></i>${esc(a.name)}</div>
         <div class="fig">${money('split-' + el.id + k, v.cost)}</div><div class="sub">${t('split.sub', { tok: fmtTok(v.tokens), pct: Math.round(v.tokens / T0 * 100) })}</div></div>`;
     }).join('') + '</div>';
 }
@@ -696,7 +696,7 @@ function renderChart(el, titleEl, period0, project, period, p) {
     h.onmousemove = e => {
       const i = +h.dataset.i, b = el._bs[i], f = el._fmt;
       tip.innerHTML = `<div class="h">${blabel(b.t, el._unit, true)}</div>` + appList().filter(([k]) => b.v[k]).map(([k, a]) =>
-        `<div class="r"><span><i style="background:${a.color}"></i>${a.name}</span><b>${f(b.v[k])}</b></div>`).join('') +
+        `<div class="r"><span><i style="background:${a.color}"></i>${esc(a.name)}</span><b>${f(b.v[k])}</b></div>`).join('') +
         (el._tot[i] ? '' : `<div class="r"><span>${t('chart.none')}</span></div>`) +
         (el._prev ? `<div class="r prev-r"><span>${t('chart.prev')}</span><b>${f(el._prev[i] || 0)}</b></div>` : '');
       tip.hidden = false;
@@ -855,7 +855,7 @@ function renderModels(el, noteEl, { models, total }) {
   el.innerHTML = '<thead><tr>' + COLS.map((c, i) => `<th data-sort="${c}" class="${i ? 'n' : ''} ${c === k ? 'on' : ''}" aria-sort="${c === k ? 'descending' : 'none'}">${t('col.' + c)}</th>`).join('') + '</tr></thead><tbody>' +
     models.map(m => {
       const p = priceOf(m.model), est = p.source === 'estimate' || p.source === 'none';
-      return `<tr><td class="model" style="--c:${APPS[m.app].color}" title="${APPS[m.app].name}"><i></i>${esc(m.model)}</td>
+      return `<tr><td class="model" style="--c:${APPS[m.app]?.color || 'var(--graphite)'}" title="${esc(APPS[m.app]?.name || m.app)}"><i></i>${esc(m.model)}</td>
       <td class="n">${fmtTok(m.in)}</td><td class="n">${fmtTok(m.out)}</td><td class="n dim">${fmtTok(m.cr)}</td><td class="n dim">${fmtTok(m.cw)}</td>
       <td class="n dim">${fmtInt(m.calls)}</td><td class="n">${fmtTok(m.tokens)}</td>
       <td class="n money">${money('m-' + el.id + m.app + m.model, m.cost)}${est ? `<span class="src" title="${t('price.estimateTip')}">${t('price.est')}</span>` : ''}</td></tr>`;
@@ -1365,7 +1365,7 @@ $('projSearch').addEventListener('input', e => { state.projectQuery = e.target.v
 function renderSessionChips() {
   const chips = $('sessFilter');
   if (!appIds().includes(state.sessionApp)) state.sessionApp = 'all';
-  chips.innerHTML = `<button data-app="all" aria-pressed="${state.sessionApp === 'all'}">${t('sessions.all')}</button>` + appList().map(([k, a]) => `<button data-app="${k}" aria-pressed="${state.sessionApp === k}">${a.name}</button>`).join('');
+  chips.innerHTML = `<button data-app="all" aria-pressed="${state.sessionApp === 'all'}">${t('sessions.all')}</button>` + appList().map(([k, a]) => `<button data-app="${k}" aria-pressed="${state.sessionApp === k}">${esc(a.name)}</button>`).join('');
 }
 function renderSessions(el, project, max) {
   if (el.id === 'sessionsAll') renderSessionChips();
@@ -1376,12 +1376,12 @@ function renderSessions(el, project, max) {
     Date.now() - s.lastTs < 7 * DAY && (s.calls >= 8 || Date.now() - s.lastTs < 10 * 60e3)).slice(0, max);
   if (!list.length) { el.innerHTML = `<p class="note">${t('sessions.none')}</p>`; return; }
   el.innerHTML = list.map(s => {
-    const a = APPS[s.app], live = Date.now() - s.lastTs < 10 * 60e3;
+    const a = APPS[s.app] || { name: s.app, color: 'var(--graphite)' }, live = Date.now() - s.lastTs < 10 * 60e3;
     const pct = s.contextWindow ? Math.min(100, s.context / s.contextWindow * 100) : null;
     const ctx = pct != null ? meter(pct, pct >= 90 ? 'full' : pct >= 70 ? 'hi' : '', 'ses-' + s.app + s.id) + `<span class="note">${t('sessions.ctx', { a: fmtTok(s.context), b: fmtTok(s.contextWindow) })}</span>`
       : `<span class="note">${t('sessions.ctxOnly', { a: fmtTok(s.context) })}</span>`;
     return `<div class="sess ${live ? 'live' : ''}" style="--c:${a.color}">
-      <div class="s-main"><b>${esc(s.title || s.project || t('project.none'))}</b><span class="note">${a.name}, ${esc(s.model)}</span></div>
+      <div class="s-main"><b>${esc(s.title || s.project || t('project.none'))}</b><span class="note">${esc(a.name)}, ${esc(s.model)}</span></div>
       <div class="s-ctx">${ctx}</div>
       <div class="s-when">${live ? `<span class="live-dot">${t('sessions.live')}</span>` : ago(s.lastTs)}<span class="note">${fmtInt(s.calls)} ${plural(s.calls, T.calls)}</span></div></div>`;
   }).join('');
@@ -1812,7 +1812,7 @@ function renderMini() {
       const lim = w ? meter(pct, pct >= 95 ? 'full' : pct >= 75 ? 'hi' : '', 'mini-' + k) + `<span class="note">${esc(windowName(w))}: ${t('limit.left', { pct: nf(0).format(100 - pct) })}${w.resetsAt ? ', ' + untilText(w.resetsAt) : ''}</span>`
         : !showsLimits(k) || L[k]?.status === 'ok' || (!OLD_VAR[k] && L[k]) ? '' : `<span class="note">${esc(L[k] ? limitMsg(k, { ...L[k], detail: '' }) : t('limit.loading'))}</span>`;
       const fig = tokens ? num('mini-tok-' + k, s.apps[k]?.tokens || 0, 'tok') : money('mini-' + k, s.apps[k]?.cost || 0);
-      return `<div class="mini-row" style="--c:${a.color}"><span class="who"><i></i>${a.name}</span><b>${fig}</b>${lim}</div>`;
+      return `<div class="mini-row" style="--c:${a.color}"><span class="who"><i></i>${esc(a.name)}</span><b>${fig}</b>${lim}</div>`;
     }).join('');
   $('miniClose').onclick = () => tt.closeMini();
   $('mini').querySelectorAll('.mini-seg').forEach(g => { g.onclick = e => {

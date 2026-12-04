@@ -234,7 +234,7 @@ static TOOLS: &[Tool] = &[
     },
     Tool {
         id: "kiro",
-        name: "Kiro",
+        name: "Kiro CLI",
         color: ("#5F3DC4", "#9775FA"),
         beta: true,
         files: collectors::kiro_files,
