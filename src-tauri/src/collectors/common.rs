@@ -1,4 +1,4 @@
-//! Helpers shared by the tool readers. Items marked `allow(dead_code)` have no reader yet (SQLite and VS Code ones come with their tools).
+//! Helpers shared by the tool readers.
 
 use serde_json::Value;
 use std::fs;
@@ -30,20 +30,107 @@ fn unchanged(before: &Stamp, after: &Stamp) -> bool {
     before.db.is_some() && before == after
 }
 
-/// Opens a private copy of a SQLite database (with its -wal and -shm) so a tool that has it open is never
-/// blocked or touched. The copy lives in temp_dir()/tallyo-sqlite/<hash of path>/ and is overwritten each call.
-/// If the db or -wal changes while being copied it tries again, and after `COPY_TRIES` returns Err (the engine
-/// then keeps the previous data). No locks are taken on the original.
-pub fn sqlite_copy(db: &Path) -> Result<rusqlite::Connection, String> {
-    sqlite_copy_with(db, &|| {})
+/// A connection to a private copy of a SQLite database. Derefs to the `Connection`; when dropped it closes the
+/// connection and deletes the copy (db, -wal, -shm and its folder), so a multi-GB store is not left on disk.
+pub struct SqliteCopy {
+    conn: Option<rusqlite::Connection>,
+    dir: PathBuf,
 }
 
-/// `sqlite_copy` with a hook run between the db and -wal copies (tests use it to write mid-copy).
-fn sqlite_copy_with(db: &Path, between: &dyn Fn()) -> Result<rusqlite::Connection, String> {
+impl std::ops::Deref for SqliteCopy {
+    type Target = rusqlite::Connection;
+    fn deref(&self) -> &rusqlite::Connection {
+        self.conn.as_ref().expect("connection is only taken on drop")
+    }
+}
+
+impl Drop for SqliteCopy {
+    fn drop(&mut self) {
+        drop(self.conn.take()); // close first: Windows cannot delete open files
+        let _ = fs::remove_dir_all(&self.dir);
+    }
+}
+
+/// Deletes the folder on drop; guards the copy until the connection is open.
+struct DirGuard(Option<PathBuf>);
+
+impl Drop for DirGuard {
+    fn drop(&mut self) {
+        if let Some(d) = self.0.take() {
+            let _ = fs::remove_dir_all(d);
+        }
+    }
+}
+
+/// `<cache dir>/tallyo/sqlite` (`~/.cache`, `~/Library/Caches`, `%LOCALAPPDATA%`), else the temp folder: per user, not shared.
+fn copies_root() -> PathBuf {
+    match dirs::cache_dir() {
+        Some(c) => c.join("tallyo").join("sqlite"),
+        None => std::env::temp_dir().join(format!("tallyo-sqlite-{}", whoami_hash())),
+    }
+}
+
+/// Something per user for the rare system without a cache folder (the temp folder may be shared).
+fn whoami_hash() -> String {
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    super::home().hash(&mut h);
+    format!("{:016x}", h.finish())
+}
+
+/// Creates `dir` and its parents; on Unix the folders are private (0700), since they hold copies of chat stores.
+fn create_private_dir(dir: &Path) -> std::io::Result<()> {
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
+        fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
+        // a folder that already existed keeps its old bits: tighten the ones we own
+        for d in [dir, dir.parent().unwrap_or(dir)] {
+            let _ = fs::set_permissions(d, fs::Permissions::from_mode(0o700));
+        }
+        Ok(())
+    }
+    #[cfg(not(unix))]
+    {
+        fs::create_dir_all(dir)
+    }
+}
+
+/// Removes copies a crashed run left behind (older than an hour; a live copy lasts one parse), and the shared
+/// temp folder older versions used. Once per process.
+fn sweep_stale(root: &Path) {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    ONCE.call_once(|| {
+        let _ = fs::remove_dir_all(std::env::temp_dir().join("tallyo-sqlite"));
+        let Ok(rd) = fs::read_dir(root) else { return };
+        let hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
+        for e in rd.flatten() {
+            if e.metadata().and_then(|m| m.modified()).map(|t| t < hour_ago).unwrap_or(false) {
+                let _ = fs::remove_dir_all(e.path());
+            }
+        }
+    });
+}
+
+/// Opens a private copy of a SQLite database (with its -wal and -shm) so a tool that has it open is never
+/// blocked or touched. The copy lives in `<cache dir>/tallyo/sqlite/<pid>-<n>-<hash of path>/` (private to the
+/// user, 0700 on Unix) and is deleted when the returned `SqliteCopy` is dropped.
+/// If the db or -wal changes while being copied it tries again, and after `COPY_TRIES` returns Err (the engine
+/// then keeps the previous data). No locks are taken on the original.
+pub fn sqlite_copy(db: &Path) -> Result<SqliteCopy, String> {
+    sqlite_copy_in(&copies_root(), db, &|| {})
+}
+
+/// `sqlite_copy` into `root`, with a hook run between the db and -wal copies (tests use it to write mid-copy).
+fn sqlite_copy_in(root: &Path, db: &Path, between: &dyn Fn()) -> Result<SqliteCopy, String> {
+    static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+    sweep_stale(root);
     let mut h = std::collections::hash_map::DefaultHasher::new();
     db.hash(&mut h);
-    let dir = std::env::temp_dir().join("tallyo-sqlite").join(format!("{:016x}", h.finish()));
-    fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
+    let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = root.join(format!("{}-{n}-{:016x}", std::process::id(), h.finish()));
+    let _ = fs::remove_dir_all(&dir);
+    create_private_dir(&dir).map_err(|e| e.to_string())?;
+    let mut guard = DirGuard(Some(dir.clone()));
     let name = db.file_name().ok_or("no file name")?;
     let copy = dir.join(name);
     let wal = with_suffix(db, "-wal");
@@ -78,11 +165,11 @@ fn sqlite_copy_with(db: &Path, between: &dyn Fn()) -> Result<rusqlite::Connectio
     use rusqlite::OpenFlags as F;
     let c = rusqlite::Connection::open_with_flags(&copy, F::SQLITE_OPEN_READ_WRITE | F::SQLITE_OPEN_NO_MUTEX).map_err(|e| e.to_string())?;
     c.execute_batch("PRAGMA query_only = 1;").map_err(|e| e.to_string())?;
-    Ok(c)
+    guard.0 = None; // SqliteCopy owns the folder from here
+    Ok(SqliteCopy { conn: Some(c), dir })
 }
 
 /// Cumulative totals → per-step amounts. A drop (counter reset) restarts from the new value; never negative.
-#[allow(dead_code)] // until a reader uses it
 pub fn deltas(totals: &[(i64, u64)]) -> Vec<(i64, u64)> {
     let mut prev = 0u64;
     totals
@@ -200,7 +287,7 @@ mod tests {
             n.set(n.get() + 1);
             a.execute("INSERT INTO t VALUES (9)", []).unwrap();
         };
-        assert!(sqlite_copy_with(&db, &always).is_err());
+        assert!(sqlite_copy_in(&dir.path().join("copies"), &db, &always).is_err());
         assert_eq!(n.get(), COPY_TRIES);
         // it writes only during the first try: the retry gives a good copy with everything committed
         let n = std::cell::Cell::new(0);
@@ -210,10 +297,41 @@ mod tests {
                 a.execute("INSERT INTO t VALUES (9)", []).unwrap();
             }
         };
-        let c = sqlite_copy_with(&db, &once).unwrap();
+        let c = sqlite_copy_in(&dir.path().join("copies"), &db, &once).unwrap();
         assert_eq!(n.get(), 2);
         let rows: i64 = c.query_row("SELECT count(*) FROM t", [], |r| r.get(0)).unwrap();
         assert_eq!(rows, 1 + COPY_TRIES as i64 + 1);
+    }
+
+    #[test]
+    fn sqlite_copy_deleted_on_drop() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("state.db");
+        let a = rusqlite::Connection::open(&db).unwrap();
+        a.query_row("PRAGMA journal_mode=WAL", [], |r| r.get::<_, String>(0)).unwrap();
+        a.execute_batch("PRAGMA wal_autocheckpoint=0; CREATE TABLE t(x INTEGER); INSERT INTO t VALUES (1);").unwrap();
+        let root = dir.path().join("copies");
+        let c = sqlite_copy_in(&root, &db, &|| {}).unwrap();
+        let n: i64 = c.query_row("SELECT count(*) FROM t", [], |r| r.get(0)).unwrap();
+        assert_eq!(n, 1);
+        let copy_dir = fs::read_dir(&root).unwrap().flatten().next().unwrap().path();
+        assert!(copy_dir.join("state.db").exists() && copy_dir.join("state.db-wal").exists());
+        assert!(copy_dir.file_name().unwrap().to_string_lossy().starts_with(&format!("{}-", std::process::id())));
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            assert_eq!(fs::metadata(&copy_dir).unwrap().permissions().mode() & 0o777, 0o700);
+        }
+        drop(c);
+        assert!(!copy_dir.exists(), "db, -wal, -shm and their folder are gone");
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 0);
+        // a refused (torn) copy leaves nothing either
+        let always = || {
+            a.execute("INSERT INTO t VALUES (9)", []).unwrap();
+        };
+        assert!(sqlite_copy_in(&root, &db, &always).is_err());
+        assert_eq!(fs::read_dir(&root).unwrap().count(), 0);
+        assert!(db.exists(), "the original is untouched");
     }
 
     #[test]
