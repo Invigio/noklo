@@ -1011,7 +1011,14 @@ function renderLimits(el, compact) {
     if (!compact && l.credits) body += `<p class="note extra">${t('limit.credits', { p: fmtInt(l.credits.prompt), f: fmtInt(l.credits.flow) })}</p>`;
     const checked = !compact && l.checkedAt ? `<span class="note">${t('limit.checkedAt', { when: new Date(l.checkedAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) })}</span>` : '';
     return `<div class="lim-col" style="--c:${a.color}"><div class="lim-head"><span class="who"><i></i>${esc(a.name)}</span><span class="lim-head-r">${checked}${plan}</span></div>${body}</div>`;
-  }).join('') || `<p class="note">${t('limit.nonePinned')}</p>`;
+  }).join('') || `<p class="note">${t(limitsAllOff() ? 'limit.allOff' : 'limit.nonePinned')}</p>`;
+}
+// Limits are switched off (Settings → Tools) for every listed tool that has them, or for every tool when none is listed.
+function limitsAllOff() {
+  const has = k => APPS[k]?.hasLimits !== false;
+  const listed = appList().map(([k]) => k).filter(has);
+  const ids = listed.length ? listed : Object.keys(APPS).filter(has);
+  return ids.length > 0 && ids.every(limitsOff);
 }
 document.addEventListener('click', e => { const b = e.target.closest('.pin[data-pin]'); if (b) togglePin(b.dataset.tool, b.dataset.pin); });
 // A sign-in ran out: open a terminal with the tool's own CLI (`claude`, `gemini`), which refreshes it. The engine
