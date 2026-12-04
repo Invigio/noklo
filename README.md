@@ -50,7 +50,7 @@ Tallyo checks GitHub every few hours for a newer version and tells you in the si
 
 | | |
 |---|---|
-| **19 tools** | Claude Code, Codex, Antigravity, and in beta Gemini CLI, Qwen Code, OpenCode, Pi, Kimi, Factory Droid, GitHub Copilot CLI, Grok CLI, Amp, Cline, Roo Code, Kilo, Goose, Zed Agent, Mux and Kiro CLI. Only the tools you use show up; the rest wait under Settings → Layout → "Show all supported tools". |
+| **19 tools** | Claude Code, Codex, Antigravity, and in beta Gemini CLI, Qwen Code, OpenCode, Pi, Kimi, Factory Droid, GitHub Copilot CLI, Grok CLI, Amp, Cline, Roo Code, Kilo Code, Goose, Zed Agent, Mux and Kiro CLI. Only the tools you use show up; the rest wait under Settings → Layout → "Show all supported tools". |
 | **Plan limits, live** | Antigravity 5-hour and weekly quota per model group, Claude Code 5-hour, weekly and per-model limits, Codex limits and reset credits, Gemini CLI daily quota per model, Copilot monthly premium requests. Pin the ones you want on Overview, or switch a tool's limits off. |
 | **Pace warning** | "At this pace it runs out tomorrow 20:05, 4 h before it renews." Weekly limits are averaged over the whole period. |
 | **Renewal notification** | Optional: a system notification as soon as a limit you have used starts over. |
@@ -92,14 +92,14 @@ Everything is read from files the tools already write on your computer. Nothing 
 | **Qwen Code** <sup>beta</sup> | `~/.qwen/projects/*/chats/**/*.jsonl` | | published format |
 | **OpenCode** <sup>beta</sup> | `~/.local/share/opencode/opencode*.db` and the older `storage/message/**/*.json` | | published format |
 | **Pi** and Oh My Pi <sup>beta</sup> | `~/.pi/agent/sessions/**/*.jsonl`, `~/.omp/agent/sessions/**/*.jsonl` | | published format |
-| **Kimi CLI** / Kimi Code <sup>beta</sup> | `~/.kimi/sessions/**/wire.jsonl`, `~/.kimi-code/sessions/**/wire.jsonl` | | published format |
+| **Kimi** (Kimi CLI and Kimi Code) <sup>beta</sup> | `~/.kimi/sessions/**/wire.jsonl`, `~/.kimi-code/sessions/**/wire.jsonl` | | published format |
 | **Factory Droid** <sup>beta</sup> | `~/.factory/sessions/**/*.settings.json` | | published format |
 | **GitHub Copilot CLI** <sup>beta</sup> | `~/.copilot/session-state/*/events.jsonl`, `~/.copilot/otel/**/*.jsonl` | GitHub's Copilot quota, with the Copilot CLI login (see below) | published format |
 | **Grok CLI** <sup>beta</sup> | `~/.grok/sessions/**/updates.jsonl` | | published format |
 | **Amp** <sup>beta</sup> | `~/.local/share/amp/threads/*.json` | | published format |
 | **Cline** <sup>beta</sup> | VS Code `globalStorage/saoudrizwan.claude-dev/tasks/*/ui_messages.json` (also Insiders, VSCodium, Cursor, Windsurf), `~/.cline` | | published format |
 | **Roo Code** <sup>beta</sup> | VS Code `globalStorage/rooveterinaryinc.roo-cline/tasks/*/ui_messages.json` | | published format |
-| **Kilo** <sup>beta</sup> | VS Code `globalStorage/kilocode.kilo-code/tasks/*/ui_messages.json`, Kilo CLI `~/.local/share/kilo/kilo.db` | | published format |
+| **Kilo Code** <sup>beta</sup> | VS Code `globalStorage/kilocode.kilo-code/tasks/*/ui_messages.json`, Kilo CLI `~/.local/share/kilo/kilo.db` | | published format |
 | **Goose** <sup>beta</sup> | `sessions.db`: Windows `%APPDATA%\Block\goose\data\sessions`, macOS `~/Library/Application Support/goose/sessions`, Linux `~/.local/share/goose/sessions` | | published format |
 | **Zed Agent** <sup>beta</sup> | `threads.db`: Windows `%LOCALAPPDATA%\Zed\threads`, macOS `~/Library/Application Support/Zed/threads`, Linux `~/.local/share/zed/threads` | | published format |
 | **Mux** <sup>beta</sup> | `~/.mux/sessions/*/session-usage.json` | | published format |
@@ -109,7 +109,8 @@ Most of these tools also accept an environment variable for their data folder (`
 
 **Beta tools.** "Published format" means the reader follows the file formats that the open-source trackers [tokscale](https://github.com/junhoyeo/tokscale) and [ccusage](https://github.com/ryoppippi/ccusage) document and test against, but nobody has checked it on real files from that tool yet. They carry a "beta" badge in Settings. If the numbers look wrong, please [open an issue](https://github.com/Invigio/tallyo/issues/new?template=wrong-numbers.yml) with a short excerpt of the log, with the message text removed (the form shows how). Things to know:
 
-- SQLite stores (OpenCode, Kilo CLI, Goose, Zed, Kiro CLI) are copied together with their `-wal` file and read at most every 30 seconds, never opened for writing.
+- SQLite stores (OpenCode, Kilo CLI, Goose, Zed, Kiro CLI) are copied together with their `-wal` file into Tallyo's own cache folder and read at most every 30 seconds (a little longer for big stores: 1 s more per 10 MB), never opened for writing. The copy is deleted as soon as it has been read.
+- Copilot CLI with its OpenTelemetry export turned on writes most calls twice (session log and OTEL file). They are matched by the service request id; a call that carries that id in one file but not in the other may be counted twice.
 - Zed counts only threads run on Zed's hosted models (zed.dev) or a ChatGPT subscription; threads on your own API keys are not counted.
 - Mux and Zed keep lifetime totals rather than per-request numbers, so a workspace's usage lands on its last request (Mux) or a thread's on its start (Zed).
 - Kiro CLI turns without real token counts are skipped. The Kiro IDE is not read (its logs have no token counts).
@@ -187,7 +188,7 @@ MIT. The Archivo font is © The Archivo Project Authors, SIL Open Font License (
 
 ### 🇵🇱 Po polsku
 
-**Tallyo** (wcześniej Token Tracker) pokazuje, ile tokenów zużywasz w Claude Code, Codex, Antigravity i 16 innych narzędziach AI do programowania (Gemini CLI, Copilot CLI, OpenCode, Cline, Roo Code, Kilo, Goose, Zed i inne, w becie), ile kosztowałoby to w cenach API i ile zostało z limitów planów, z odliczaniem do odnowienia.
+**Tallyo** (wcześniej Token Tracker) pokazuje, ile tokenów zużywasz w Claude Code, Codex, Antigravity i 16 innych narzędziach AI do programowania (Gemini CLI, Copilot CLI, OpenCode, Cline, Roo Code, Kilo Code, Goose, Zed i inne, w becie), ile kosztowałoby to w cenach API i ile zostało z limitów planów, z odliczaniem do odnowienia.
 
 - Pobierz z **[Releases](https://github.com/Invigio/tallyo/releases)**: instalator albo wersja portable (bez instalacji) na Windows, macOS i Linux.
 - Na Windows 10/11 i macOS nic nie trzeba doinstalowywać.
