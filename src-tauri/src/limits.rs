@@ -381,23 +381,24 @@ pub fn claude() -> ToolLimits {
 // ---------------------------------------------------------------- shared HTTP seam (tests feed recorded JSON)
 #[derive(Debug)]
 pub enum HttpErr {
-    Status(u16),
+    /// HTTP status and the response body (Google's error details say why a call was refused).
+    Status(u16, String),
     Net(String),
 }
 
 fn to_http_err(e: ureq::Error) -> HttpErr {
-    match http_status(&e) {
-        Some(c) => HttpErr::Status(c),
-        None => HttpErr::Net(e.to_string()),
+    match e {
+        ureq::Error::Status(c, r) => HttpErr::Status(c, r.into_string().unwrap_or_default()),
+        e => HttpErr::Net(e.to_string()),
     }
 }
 
 /// A failed call as a limits status, the same way Claude's is reported.
 fn http_fail(e: HttpErr, plan: Option<String>) -> ToolLimits {
     match e {
-        HttpErr::Status(401) => ToolLimits { plan, ..status("expired") },
-        HttpErr::Status(429) => ToolLimits { plan, ..status("busy") },
-        HttpErr::Status(c) => ToolLimits { plan, detail: Some(format!("HTTP {c}")), ..status("error") },
+        HttpErr::Status(401, _) => ToolLimits { plan, ..status("expired") },
+        HttpErr::Status(429, _) => ToolLimits { plan, ..status("busy") },
+        HttpErr::Status(c, _) => ToolLimits { plan, detail: Some(format!("HTTP {c}")), ..status("error") },
         HttpErr::Net(e) => ToolLimits { plan, detail: Some(e), ..status("error") },
     }
 }
@@ -488,10 +489,22 @@ pub fn gemini_from(creds: Option<Value>, now: i64, post: &dyn Fn(&str, &str, &Va
     // Tier and project; a failure here still lets the quota call try (CodexBar does the same).
     let ca = match post(&format!("{CODE_ASSIST}:loadCodeAssist"), token, &json!({ "metadata": { "ideType": "GEMINI_CLI", "pluginType": "GEMINI" } })) {
         Ok(v) => v,
-        Err(HttpErr::Status(401)) => return status("expired"),
+        Err(HttpErr::Status(401, _)) => return status("expired"),
         Err(_) => Value::Null,
     };
     let plan = gemini_plan(&ca);
+    // Google's June 2026 shutdown of Gemini CLI sign-in for individual / AI Pro / Ultra accounts
+    // (CodexBar docs/gemini.md "Consumer-tier migration", GeminiStatusProbe.swift isConsumerClientUnsupported):
+    // a 200 loadCodeAssist with `ineligibleTiers[].reasonCode == "UNSUPPORTED_CLIENT"`. Not for a named paid tier
+    // or a Workspace / education account (`hd` claim in the id token), which keep working.
+    let covered = ca.pointer("/paidTier/name").and_then(Value::as_str).map_or(true, |n| n.trim().is_empty()) && id_token_hd(&c).is_none();
+    let standard = ca.pointer("/currentTier/id").and_then(Value::as_str) == Some("standard-tier");
+    let unsupported_client = ca.get("ineligibleTiers").and_then(Value::as_array).into_iter().flatten().any(|t| {
+        ["reasonCode", "reasonMessage"].iter().filter_map(|k| t.get(*k).and_then(Value::as_str)).any(|v| v.to_lowercase().contains("unsupported_client"))
+    });
+    if covered && !standard && unsupported_client {
+        return ToolLimits { plan, ..status("unsupported") };
+    }
     let project = ca
         .get("cloudaicompanionProject")
         .and_then(|p| p.as_str().or_else(|| p.get("id").and_then(Value::as_str)))
@@ -500,8 +513,39 @@ pub fn gemini_from(creds: Option<Value>, now: i64, post: &dyn Fn(&str, &str, &Va
     let body = project.map_or_else(|| json!({}), |p| json!({ "project": p }));
     match post(&format!("{CODE_ASSIST}:retrieveUserQuota"), token, &body) {
         Ok(j) => ToolLimits { status: "ok".into(), plan, windows: Some(parse_gemini_quota(&j)), ..Default::default() },
+        // The same shutdown seen from the quota call: 403 with ErrorInfo reason SUBSCRIPTION_REQUIRED
+        // (CodexBar GeminiAPITestHelpers.quotaSubscriptionRequiredResponse). A licensed account's 403 stays an error.
+        Err(HttpErr::Status(403, body)) if covered && !standard && body.contains("SUBSCRIPTION_REQUIRED") => ToolLimits { plan, ..status("unsupported") },
         Err(e) => http_fail(e, plan),
     }
+}
+
+/// The `hd` (hosted domain: Workspace / education) claim of the id token Gemini CLI saved. The token is only
+/// decoded locally, never verified or sent anywhere.
+fn id_token_hd(creds: &Value) -> Option<String> {
+    let payload = creds.get("id_token")?.as_str()?.split('.').nth(1)?;
+    let mut bits = 0u32;
+    let mut n = 0;
+    let mut bytes = Vec::new();
+    for ch in payload.bytes() {
+        let v = match ch {
+            b'A'..=b'Z' => ch - b'A',
+            b'a'..=b'z' => ch - b'a' + 26,
+            b'0'..=b'9' => ch - b'0' + 52,
+            b'-' | b'+' => 62,
+            b'_' | b'/' => 63,
+            b'=' => break,
+            _ => return None,
+        };
+        bits = (bits << 6) | v as u32;
+        n += 6;
+        if n >= 8 {
+            n -= 8;
+            bytes.push((bits >> n) as u8);
+        }
+    }
+    let claims: Value = serde_json::from_slice(&bytes).ok()?;
+    claims.get("hd").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string)
 }
 
 fn post_json(url: &str, token: &str, body: &Value) -> Result<Value, HttpErr> {
@@ -518,8 +562,11 @@ pub fn gemini() -> ToolLimits {
 // `Authorization: token <GitHub OAuth token>` -> {copilot_plan, quota_reset_date (YYYY-MM-DD or ISO),
 // quota_snapshots:{premium_interactions|chat|completions:{entitlement, remaining, percent_remaining, unlimited}}}.
 // Token: Copilot CLI keeps its sign-in in the OS keychain; only when the user agreed to plain-text storage
-// (`storeTokenPlaintext`, github/copilot-cli changelog) is it in `~/.copilot/config.json` under `copilot_tokens`
-// ("<host>:<login>" -> token). Tallyo reads only that file, never the keychain, and never starts a device sign-in.
+// (`storeTokenPlaintext` / `store_token_plaintext`: github/copilot-cli changelog.md, github/CopilotForXcode
+// .agent-plugin/.acp.json) is it in `$COPILOT_HOME|~/.copilot/config.json` under `copilot_tokens` ("<origin>:<login>"
+// -> token). Account selection and key format as vercel/ai packages/harness-github-copilot/src/
+// github-copilot-subscription.ts (which tries the keychain first, then this plain-text map). Tallyo reads only the
+// file, never the keychain, and never starts a device sign-in.
 // Only github.com tokens are used, and only sent to api.github.com.
 const GITHUB: &str = "https://github.com";
 
@@ -527,16 +574,35 @@ fn copilot_config_file() -> PathBuf {
     std::env::var("COPILOT_HOME").ok().filter(|s| !s.trim().is_empty()).map(PathBuf::from).unwrap_or_else(|| home().join(".copilot")).join("config.json")
 }
 
+/// A host as Copilot CLI saves it ("github.com", "https://github.com/") -> origin ("https://github.com"),
+/// as vercel/ai `normalizeGitHubOrigin` does.
+fn github_origin(host: &str) -> Option<String> {
+    let h = host.trim();
+    let (scheme, rest) = h.split_once("://").unwrap_or(("https", h));
+    let authority = rest.split(['/', '?', '#']).next()?.to_lowercase();
+    (!authority.is_empty() && !scheme.is_empty()).then(|| format!("{}://{authority}", scheme.to_lowercase()))
+}
+
 /// The github.com token from Copilot CLI's config.json text (which starts with `//` comment lines), if stored there.
+/// Account: `last_logged_in_user` / `lastLoggedInUser`, else the first valid entry of `logged_in_users` /
+/// `loggedInUsers` ({host, login}); token: `copilot_tokens` / `copilotTokens["<origin>:<login>"]` (vercel/ai).
 pub fn copilot_token(text: &str) -> Option<String> {
     let body: String = text.lines().filter(|l| !l.trim_start().starts_with("//")).collect::<Vec<_>>().join("\n");
     let j: Value = serde_json::from_str(&body).ok()?;
-    let tokens = j.get("copilot_tokens").or_else(|| j.get("copilotTokens"))?.as_object()?;
-    let last = j.get("last_logged_in_user").or_else(|| j.get("lastLoggedInUser"));
-    let last_key = last.and_then(|u| Some(format!("{}:{}", u.get("host")?.as_str()?, u.get("login")?.as_str()?)));
-    let ok = |k: &str| k.strip_prefix(GITHUB).is_some_and(|r| r.starts_with(':'));
-    let pick = last_key.filter(|k| ok(k)).and_then(|k| tokens.get(&k)).or_else(|| tokens.iter().find(|(k, _)| ok(k)).map(|(_, v)| v));
-    pick.and_then(Value::as_str).filter(|t| !t.is_empty()).map(str::to_string)
+    let account = |u: &Value| -> Option<(String, String)> {
+        let host = github_origin(u.get("host")?.as_str().filter(|s| !s.trim().is_empty())?)?;
+        let login = u.get("login")?.as_str().filter(|s| !s.is_empty())?;
+        Some((host, login.to_string()))
+    };
+    let (host, login) = ["last_logged_in_user", "lastLoggedInUser"]
+        .iter()
+        .find_map(|k| j.get(*k).and_then(account))
+        .or_else(|| ["logged_in_users", "loggedInUsers"].iter().find_map(|k| j.get(*k)?.as_array()?.iter().find_map(account)))?;
+    if host != GITHUB {
+        return None; // GitHub Enterprise: its token must not go to api.github.com
+    }
+    let key = format!("{host}:{login}");
+    ["copilot_tokens", "copilotTokens"].iter().find_map(|k| j.get(*k)?.get(&key)?.as_str().filter(|t| !t.is_empty()).map(str::to_string))
 }
 
 fn copilot_reset(v: Option<&Value>) -> Option<i64> {
@@ -546,7 +612,7 @@ fn copilot_reset(v: Option<&Value>) -> Option<i64> {
 
 /// copilot_internal/user response -> monthly windows (premium requests, chat, completions).
 pub fn parse_copilot(j: &Value) -> ToolLimits {
-    let reset = copilot_reset(j.get("quota_reset_date").or_else(|| j.get("quota_reset_date_utc")));
+    let reset = copilot_reset(j.get("quota_reset_date"));
     // Length of the month that ends at the reset (for the pace forecast).
     let hours = reset.and_then(|r| {
         let end = chrono::DateTime::from_timestamp_millis(r)?;
@@ -576,6 +642,8 @@ pub fn copilot_from(token: Option<String>, get: &dyn Fn(&str, &str) -> Result<Va
     let Some(token) = token else { return status("login") };
     match get("https://api.github.com/copilot_internal/user", &token) {
         Ok(j) => parse_copilot(&j),
+        // CodexBar CopilotUsageFetcher: 401 and 403 both mean the sign-in is no longer accepted.
+        Err(HttpErr::Status(403, _)) => status("expired"),
         Err(e) => http_fail(e, None),
     }
 }
@@ -768,8 +836,11 @@ impl Limits {
         let now = now_ms();
         let is_off = |k: &str| off.iter().any(|o| o == k);
         let mut dropped = false;
+        // Accounts the provider has shut out ("unsupported"): asked at most once an hour, unless the sign-in changes.
+        let shut: Vec<String>;
         {
             let mut state = self.state.lock().unwrap();
+            shut = state.iter().filter(|(_, v)| v.status == "unsupported").map(|(k, _)| k.clone()).collect();
             let before = state.len();
             state.retain(|k, _| !is_off(k));
             if state.len() != before {
@@ -784,7 +855,10 @@ impl Limits {
                 .iter()
                 .filter(|(k, _, _)| !is_off(k))
                 // Also as soon as the tool's login file changes (a refreshed sign-in): no waiting out the 3 minutes.
-                .filter(|(k, _, every)| lr.get(*k).map_or(true, |t| now - t >= if force { 30_000 } else { *every } || login_file_changed_at(k).is_some_and(|m| m > *t)))
+                .filter(|(k, _, every)| {
+                    let wait = if shut.iter().any(|s| s == k) { (*every).max(3_600_000) } else if force { 30_000 } else { *every };
+                    lr.get(*k).map_or(true, |t| now - t >= wait || login_file_changed_at(k).is_some_and(|m| m > *t))
+                })
                 .map(|(k, f, _)| (*k, *f))
                 .collect();
             for (k, _) in &due {
@@ -1020,7 +1094,7 @@ mod tests {
         let calls = RefCell::new(Vec::<String>::new());
         let http = |url: &str, _: &str, _: &Value| -> Result<Value, HttpErr> {
             calls.borrow_mut().push(url.to_string());
-            Err(HttpErr::Status(401))
+            Err(HttpErr::Status(401, String::new()))
         };
         // token still valid on paper, server says 401
         let l = gemini_from(Some(gemini_creds(now_ms() + H)), now_ms(), &http);
@@ -1073,16 +1147,123 @@ mod tests {
 { "last_logged_in_user": { "host": "https://github.com", "login": "b" },
   "copilot_tokens": { "https://github.com:a": "gho_a", "https://github.com:b": "gho_b", "https://ghe.example.com:b": "ghu_x" } }"#;
         assert_eq!(copilot_token(cfg).as_deref(), Some("gho_b"));
-        // only GitHub.com tokens: an enterprise-only sign-in gets no limits
-        assert_eq!(copilot_token(r#"{ "copilot_tokens": { "https://ghe.example.com:b": "ghu_x" } }"#), None);
-        assert_eq!(copilot_token(r#"{ "copilot_tokens": { "https://github.com:a": "gho_a" } }"#).as_deref(), Some("gho_a"));
+        // only GitHub.com sign-ins: an enterprise account gets no limits
+        assert_eq!(copilot_token(r#"{ "last_logged_in_user": { "host": "https://ghe.example.com", "login": "b" }, "copilot_tokens": { "https://ghe.example.com:b": "ghu_x" } }"#), None);
+        // no signed-in account named: no guessing among stored tokens (as vercel/ai)
+        assert_eq!(copilot_token(r#"{ "copilot_tokens": { "https://github.com:a": "gho_a" } }"#), None);
         let http = |_: &str, _: &str| -> Result<Value, HttpErr> { panic!("no token, no request") };
         assert_eq!(copilot_from(None, &http).status, "login");
-        let http = |url: &str, tok: &str| -> Result<Value, HttpErr> {
-            assert_eq!((url, tok), ("https://api.github.com/copilot_internal/user", "gho_a"));
-            Err(HttpErr::Status(401))
+        for code in [401, 403] {
+            let http = |url: &str, tok: &str| -> Result<Value, HttpErr> {
+                assert_eq!((url, tok), ("https://api.github.com/copilot_internal/user", "gho_a"));
+                Err(HttpErr::Status(code, String::new()))
+            };
+            assert_eq!(copilot_from(Some("gho_a".into()), &http).status, "expired", "HTTP {code} = sign in again (CodexBar)");
+        }
+    }
+
+    #[test]
+    fn copilot_account_fallbacks() {
+        // camelCase keys, bare host normalised to an origin
+        assert_eq!(copilot_token(r#"{ "lastLoggedInUser": { "host": "github.com", "login": "a" }, "copilotTokens": { "https://github.com:a": "gho_a" } }"#).as_deref(), Some("gho_a"));
+        // no last user: first valid entry of logged_in_users / loggedInUsers
+        assert_eq!(copilot_token(r#"{ "logged_in_users": [ { "host": "" }, { "host": "https://github.com/", "login": "c" } ], "copilot_tokens": { "https://github.com:c": "gho_c" } }"#).as_deref(), Some("gho_c"));
+        assert_eq!(copilot_token(r#"{ "loggedInUsers": [ { "host": "github.com", "login": "d" } ], "copilot_tokens": { "https://github.com:d": "gho_d" } }"#).as_deref(), Some("gho_d"));
+        assert_eq!(github_origin("github.com").as_deref(), Some("https://github.com"));
+        assert_eq!(github_origin("https://GitHub.com/login").as_deref(), Some("https://github.com"));
+        assert_eq!(github_origin("http://github.com").as_deref(), Some("http://github.com"));
+    }
+
+    // loadCodeAssist / retrieveUserQuota bodies from CodexBar Tests/CodexBarTests/GeminiAPITestHelpers.swift
+    // (loadCodeAssistUnsupportedClientResponse, quotaSubscriptionRequiredResponse).
+    fn unsupported_ca() -> Value {
+        json!({
+            "allowedTiers": [ { "id": "standard-tier", "name": "Gemini Code Assist", "isDefault": true } ],
+            "ineligibleTiers": [ { "reasonCode": "UNSUPPORTED_CLIENT", "reasonMessage": "This client is no longer supported for Gemini Code Assist for individuals. To continue using Gemini, please migrate to the Antigravity suite of products: https://antigravity.google", "tierId": "free-tier", "tierName": "Gemini Code Assist for individuals" } ]
+        })
+    }
+    fn subscription_required() -> String {
+        json!({ "error": { "code": 403, "message": "You do not have a valid license of this product. Please contact your administrator to request a license. (#3501)", "status": "PERMISSION_DENIED",
+            "details": [ { "@type": "type.googleapis.com/google.rpc.ErrorInfo", "reason": "SUBSCRIPTION_REQUIRED", "domain": "cloudaicompanion.googleapis.com" } ] } }).to_string()
+    }
+    fn id_token(claims: Value) -> String {
+        const A: &[u8] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_";
+        let b = claims.to_string().into_bytes();
+        let mut out = String::new();
+        for c in b.chunks(3) {
+            let n = (c[0] as u32) << 16 | (*c.get(1).unwrap_or(&0) as u32) << 8 | *c.get(2).unwrap_or(&0) as u32;
+            for i in 0..=c.len() {
+                out.push(A[(n >> (18 - 6 * i) & 63) as usize] as char);
+            }
+        }
+        format!("eyJhbGciOiJSUzI1NiJ9.{out}.sig")
+    }
+
+    #[test]
+    fn gemini_unsupported_client_skips_quota() {
+        let calls = RefCell::new(Vec::<String>::new());
+        let ca = RefCell::new(unsupported_ca());
+        let http = |url: &str, _: &str, _: &Value| -> Result<Value, HttpErr> {
+            calls.borrow_mut().push(url.to_string());
+            Ok(if url.ends_with(":loadCodeAssist") { ca.borrow().clone() } else { gemini_quota() })
         };
-        assert_eq!(copilot_from(Some("gho_a".into()), &http).status, "expired");
+        let creds = gemini_creds(now_ms() + H);
+        assert_eq!(gemini_from(Some(creds.clone()), now_ms(), &http).status, "unsupported");
+        assert_eq!(calls.borrow().len(), 1, "quota not asked: {:?}", calls.borrow());
+        // a Workspace / education account (hd claim) is outside the shutdown
+        calls.borrow_mut().clear();
+        let mut ws = creds.clone();
+        ws["id_token"] = json!(id_token(json!({ "email": "a@school.edu", "hd": "school.edu" })));
+        assert_eq!(gemini_from(Some(ws), now_ms(), &http).status, "ok");
+        assert_eq!(calls.borrow().len(), 2);
+        // so is a named paid tier
+        ca.borrow_mut()["paidTier"] = json!({ "name": "Gemini Code Assist Standard" });
+        let l = gemini_from(Some(creds), now_ms(), &http);
+        assert_eq!((l.status.as_str(), l.plan.as_deref()), ("ok", Some("Gemini Code Assist Standard")));
+    }
+
+    #[test]
+    fn gemini_quota_403_subscription_required() {
+        let tier = RefCell::new("free-tier");
+        let body = RefCell::new(subscription_required());
+        let http = |url: &str, _: &str, _: &Value| -> Result<Value, HttpErr> {
+            if url.ends_with(":loadCodeAssist") {
+                Ok(json!({ "currentTier": { "id": *tier.borrow() } }))
+            } else {
+                Err(HttpErr::Status(403, body.borrow().clone()))
+            }
+        };
+        let creds = gemini_creds(now_ms() + H);
+        assert_eq!(gemini_from(Some(creds.clone()), now_ms(), &http).status, "unsupported");
+        // a licensed (standard) account's 403 stays an ordinary error
+        *tier.borrow_mut() = "standard-tier";
+        let l = gemini_from(Some(creds.clone()), now_ms(), &http);
+        assert_eq!((l.status.as_str(), l.detail.as_deref()), ("error", Some("HTTP 403")));
+        // another 403 stays an ordinary error
+        *tier.borrow_mut() = "free-tier";
+        *body.borrow_mut() = json!({ "error": { "code": 403, "status": "PERMISSION_DENIED" } }).to_string();
+        assert_eq!(gemini_from(Some(creds), now_ms(), &http).status, "error");
+    }
+
+    static UNSUPPORTED_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    fn fake_unsupported() -> ToolLimits {
+        UNSUPPORTED_CALLS.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        status("unsupported")
+    }
+
+    #[test]
+    fn unsupported_polled_hourly() {
+        let dir = tempfile::tempdir().unwrap();
+        let l = Limits::new(dir.path(), Some(vec![("gemini", fake_unsupported as SourceFn, 0)]));
+        let n = || UNSUPPORTED_CALLS.load(std::sync::atomic::Ordering::SeqCst);
+        l.poll(false, &[]);
+        assert_eq!((n(), l.get()["gemini"].status.as_str()), (1, "unsupported"));
+        l.poll(false, &[]);
+        l.poll(true, &[]);
+        assert_eq!(n(), 1, "at most once an hour while the account is shut out");
+        l.last_run.lock().unwrap().insert("gemini".into(), now_ms() - 3_600_001);
+        l.poll(false, &[]);
+        assert_eq!(n(), 2);
     }
 
     static GEMINI_CALLS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
