@@ -303,7 +303,8 @@ impl Engine {
         let cache = self.cache.lock().unwrap();
         let mut seen: HashSet<&str> = HashSet::new();
         let mut buckets: HashMap<(i64, &str, &str, &str), Row> = HashMap::new();
-        let mut sessions: Vec<Value> = Vec::new();
+        // (app, explicit id or None, shown id, project, session, file): sessions with an explicit id are merged per (app, id) below
+        let mut found: Vec<(&str, Option<String>, String, String, crate::collectors::Session, &str)> = Vec::new();
         let mut codex_limits: Option<Value> = None;
         for (file, e) in cache.iter() {
             if let Some(l) = &e.meta.codex_limits {
@@ -315,11 +316,7 @@ impl Engine {
             let file_project = e.meta.project.as_deref().unwrap_or("");
             let file_id: String = Path::new(file).file_name().map(|n| n.to_string_lossy().split('.').next().unwrap_or("").chars().take(12).collect()).unwrap_or_default();
             let mut push = |s: &crate::collectors::Session, project: Option<String>| {
-                let mut v = serde_json::to_value(s).unwrap_or(Value::Null);
-                v["app"] = json!(e.app);
-                v["id"] = json!(s.id.clone().unwrap_or_else(|| file_id.clone()));
-                v["project"] = json!(project.unwrap_or_default());
-                sessions.push(v);
+                found.push((e.app.as_str(), s.id.clone(), s.id.clone().unwrap_or_else(|| file_id.clone()), project.unwrap_or_default(), s.clone(), file.as_str()));
             };
             if let Some(s) = &e.meta.session {
                 push(s, e.meta.project.clone().or_else(|| s.project.clone()));
@@ -344,6 +341,7 @@ impl Engine {
                 b.9 += 1;
             }
         }
+        let mut sessions = merge_sessions(found);
         sessions.sort_by_key(|s| std::cmp::Reverse(s.get("lastTs").and_then(Value::as_i64).unwrap_or(0)));
         sessions.truncate(60);
         Snapshot { rows: buckets.into_values().collect(), sessions, codex_limits, files: cache.len(), ..Default::default() }
@@ -585,6 +583,39 @@ fn merge_settings(base: &Settings, patch: &Value) -> Settings {
     let mut seen = HashSet::new();
     s.limits_off.retain(|id| crate::tools::get(id).is_some_and(|t| t.limits.is_some()) && seen.insert(id.clone()));
     s
+}
+
+/// One entry per session for the UI. Sessions whose reader set an explicit id are merged per (app, id): a tool can
+/// spread one session over many files (OpenCode's one-JSON-per-message store, Kimi's per-agent logs, Copilot's
+/// session-state + OTEL). The merged entry takes model, context and context window from the newest part, the first
+/// non-empty title and project (newest first), and the sum of the calls. Sessions without an id (one per file, id from
+/// the file name: Antigravity, Claude Code, Codex) are never merged, since shortened file names can repeat.
+fn merge_sessions(found: Vec<(&str, Option<String>, String, String, crate::collectors::Session, &str)>) -> Vec<Value> {
+    let to_value = |app: &str, id: &str, project: &str, s: &crate::collectors::Session| {
+        let mut v = serde_json::to_value(s).unwrap_or(Value::Null);
+        v["app"] = json!(app);
+        v["id"] = json!(id);
+        v["project"] = json!(project);
+        v
+    };
+    let mut out = Vec::new();
+    let mut groups: HashMap<(&str, String), Vec<(String, crate::collectors::Session, &str)>> = HashMap::new();
+    for (app, explicit, shown, project, s, file) in found {
+        match explicit {
+            Some(id) => groups.entry((app, id)).or_default().push((project, s, file)),
+            None => out.push(to_value(app, &shown, &project, &s)),
+        }
+    }
+    for ((app, id), mut parts) in groups {
+        // newest first; the file path breaks ties so the result does not depend on map order
+        parts.sort_by(|a, b| b.1.last_ts.cmp(&a.1.last_ts).then_with(|| a.2.cmp(b.2)));
+        let mut merged = parts[0].1.clone();
+        merged.calls = parts.iter().map(|p| p.1.calls).sum();
+        merged.title = parts.iter().find_map(|p| p.1.title.clone().filter(|t| !t.is_empty()));
+        let project = parts.iter().map(|p| p.0.as_str()).find(|p| !p.is_empty()).unwrap_or("");
+        out.push(to_value(app, &id, project, &merged));
+    }
+    out
 }
 
 #[cfg(test)]
@@ -867,6 +898,62 @@ mod tests {
         ids.sort();
         assert_eq!(ids, ["s1", "s2", "s3"]);
         assert!(st["sessions"].as_array().unwrap().iter().all(|s| s["app"] == "claude"));
+    }
+
+    fn parse_shared_session(f: &Path) -> Result<Parsed, String> {
+        // file "a": an older part with title and project; file "b": the newest part, no title or project
+        let a = f == Path::new("a");
+        let s = Session {
+            id: Some("ses_1".into()),
+            project: a.then(|| "proj".into()),
+            title: a.then(|| "Fix bug".into()),
+            last_ts: if a { T0 } else { T0 + 5 },
+            model: if a { "old-model" } else { "new-model" }.into(),
+            context: if a { 10 } else { 20 },
+            calls: if a { 2 } else { 1 },
+            ..Default::default()
+        };
+        let other = Session { id: Some("ses_2".into()), last_ts: T0 + 1, model: "m".into(), calls: 1, ..Default::default() };
+        let mut meta = Meta { session: Some(s), ..Default::default() };
+        if a {
+            meta.sessions = vec![other];
+        }
+        Ok(Parsed { events: vec![ev(T0, if a { "k1" } else { "k2" })], meta })
+    }
+
+    #[test]
+    fn sessions_merged_by_app_and_id() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Engine::new(dir.path().into(), include_str!("../pricing-defaults.json"), Some(vec![]));
+        e.scan_with(&[("claude", list, parse_shared_session)]);
+        let st = e.state();
+        let ss = st["sessions"].as_array().unwrap();
+        assert_eq!(ss.len(), 2, "{ss:?}");
+        let s = ss.iter().find(|s| s["id"] == "ses_1").unwrap();
+        assert_eq!((s["calls"].as_u64(), s["lastTs"].as_i64(), s["model"].as_str(), s["context"].as_u64()), (Some(3), Some(T0 + 5), Some("new-model"), Some(20)));
+        assert_eq!((s["title"].as_str(), s["project"].as_str(), s["app"].as_str()), (Some("Fix bug"), Some("proj"), Some("claude")));
+        assert_eq!(ss[0]["id"], "ses_1", "newest first");
+    }
+
+    fn parse_no_id(_: &Path) -> Result<Parsed, String> {
+        let s = Session { id: None, last_ts: T0, model: "m".into(), calls: 1, ..Default::default() };
+        Ok(Parsed { events: vec![], meta: Meta { session: Some(s), ..Default::default() } })
+    }
+    fn list_same_prefix() -> Vec<FileRef> {
+        // Codex file names share their first 12 characters; sessions without an id must stay one per file
+        let f = |n: &str| FileRef { app: "codex", file: n.into(), sig: "1".into(), min_interval_ms: 0 };
+        vec![f("rollout-2025-11-30T10-00-00-aaa.jsonl"), f("rollout-2025-11-30T11-00-00-bbb.jsonl")]
+    }
+
+    #[test]
+    fn sessions_without_id_never_merged() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Engine::new(dir.path().into(), include_str!("../pricing-defaults.json"), Some(vec![]));
+        e.scan_with(&[("codex", list_same_prefix, parse_no_id)]);
+        let st = e.state();
+        let ss = st["sessions"].as_array().unwrap();
+        assert_eq!(ss.len(), 2);
+        assert!(ss.iter().all(|s| s["id"] == "rollout-2025" && s["calls"] == 1));
     }
 
     static SQL_SIG: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
