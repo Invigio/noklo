@@ -15,7 +15,7 @@
 //!   `stream_end_timestamp_ms`. Read only through `common::sqlite_copy`, at most every 30 s (longer for a big store, see `common::sqlite_interval_ms`).
 //! - Only counts the log really holds are used. tokscale also ESTIMATES a turn whose counts are zero (Kiro's Auto agent writes zeros) from
 //!   prompt/response byte sizes and the context percentage; those are guesses, not usage, so such turns are skipped here. A turn needs
-//!   input + output > 0. The reasoning field some rows carry only fills the event's reasoning (display); it is never added to output, since the sources do not say whether it is inside output.
+//!   input + output > 0. Reasoning is always 0: the sources name no reasoning field for Kiro.
 //! - The IDE (`%APPDATA%\Kiro\User\globalStorage\kiro.kiroagent`, `~/.kiro/sessions/<workspace>/sess_*/`) stores no token counts at all (tokscale
 //!   estimates every number from text length), so it is not read. Credits (`metering_usage`) are ignored.
 //! - Dedupe key `kiro:<session id>:<turn index>` (the SQLite store: conversation id and history index); a session file copied elsewhere
@@ -150,13 +150,12 @@ fn parse_db(file: &Path) -> Result<Parsed, String> {
             }
             let cr = get(&["cache_read_input_tokens", "cache_read_tokens", "cache_read"]);
             let cw = get(&["cache_write_input_tokens", "cache_write_tokens", "cache_creation_input_tokens", "cache_write"]);
-            let reasoning = get(&["reasoning_tokens", "reasoning_token_count", "thinking_tokens"]);
             let ts = time_value(m.get("request_start_timestamp_ms")).or_else(|| time_value(m.get("stream_end_timestamp_ms"))).unwrap_or(fallback);
             let k = format!("kiro:{cid}:{i}");
             if !seen.insert(k.clone()) {
                 continue;
             }
-            let mut e = Event::new(ts, model.clone(), input, output, cr, cw, 0, reasoning, k);
+            let mut e = Event::new(ts, model.clone(), input, output, cr, cw, 0, 0, k);
             if let Some(p) = &project {
                 e = e.with_project(p.clone());
             }
@@ -199,7 +198,7 @@ mod tests {
         let v1 = serde_json::json!({
             "model_info": {"model_id": "claude-opus-4-5"},
             "history": [
-                {"request_metadata": {"input_tokens": 1000, "output_tokens": 100, "cache_read_input_tokens": 50, "cache_write_input_tokens": 5, "request_start_timestamp_ms": A1}},
+                {"request_metadata": {"input_tokens": 1000, "output_tokens": 100, "cache_read_input_tokens": 50, "cache_write_input_tokens": 5, "reasoning_tokens": 7, "request_start_timestamp_ms": A1}},
                 {"request_metadata": {"input_tokens": 0, "output_tokens": 0, "response_size": 4000, "user_prompt_length": 80, "context_usage_percentage": 20.0, "request_start_timestamp_ms": A1 + 1000}},
                 {"request_metadata": {"token_usage": {"input_token_count": 10, "output_token_count": 2}, "stream_end_timestamp_ms": A1 + 60_000}},
                 {"assistant": {"Response": {"content": "no metadata"}}}
@@ -223,7 +222,7 @@ mod tests {
         assert_eq!(a.events.len(), 2);
         assert_eq!(sums(&a), (300, 130, 400, 20, 0));
         assert_eq!(sums(&cli_parsed("sess-b.json")), (5, 5, 0, 0, 0));
-        // SQLite: flat counts, nested token_usage counts; zero and metadata-less turns add nothing
+        // SQLite: flat counts, nested token_usage counts; zero and metadata-less turns add nothing; an unsourced reasoning field is ignored
         assert_eq!(sums(&db_parsed(&db())), (1010, 102, 50, 5, 0));
     }
 

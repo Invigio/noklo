@@ -216,7 +216,8 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
             continue;
         }
         note(&s.id, s.created, &model);
-        let gap = s.reported_total.saturating_sub(s.total.input + s.total.output);
+        // with a ledger the dated calls already carry their own gaps; the session's would count them a second time
+        let gap = if has_ledger { 0 } else { s.reported_total.saturating_sub(s.total.input + s.total.output) };
         let mut e = Event::new(s.created, model, input, output, 0, 0, 0, gap, format!("goose:{}", s.id));
         if let Some(p) = &s.project {
             e = e.with_project(p.clone());
@@ -254,7 +255,7 @@ mod tests {
              INSERT INTO sessions VALUES ('s3','','','NULL','x','2025-11-30',5,5,5,5,5,5);
              INSERT INTO sessions VALUES ('s4','','','{\"model_name\":\"gpt-5\"}','openai','2025-11-30',0,0,0,0,0,0);
              INSERT INTO usage_ledger(session_id, created_timestamp, model, input_tokens, output_tokens, total_tokens, cost_source) VALUES
-               ('s1', 1764496800, 'claude-sonnet-4-5', 400, 80, 480, NULL),
+               ('s1', 1764496800, 'claude-sonnet-4-5', 400, 80, 500, NULL),
                ('s1', 1764497100, NULL, 300, 60, 360, 'recorded'),
                ('s1', 1764497400, 'claude-sonnet-4-5', 100, 20, 120, 'carried_forward'),
                ('s9', 1764497400, 'gpt-5', 7, 7, 14, NULL);",
@@ -276,7 +277,8 @@ mod tests {
         let p = parsed(&dir);
         // s1: dated calls 400+300 in / 80+60 out, and what they do not cover (1000-700 in, 200-140 out) on the session; s2: the plain columns
         let s = p.events.iter().fold((0, 0, 0, 0, 0), |a, e| (a.0 + e.2, a.1 + e.3, a.2 + e.4, a.3 + e.5, a.4 + e.7));
-        assert_eq!(s, (1000 + 50, 200 + 10, 0, 0, 300), "the 1500 - 1000 - 200 gap is display-only reasoning, not in output");
+        // reasoning: only the dated call's own 500 - 400 - 80 gap; the session's 1500 - 1000 - 200 is not added again with a ledger
+        assert_eq!(s, (1000 + 50, 200 + 10, 0, 0, 20), "the gap is display-only reasoning, not in output");
     }
 
     #[test]
@@ -310,14 +312,15 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let c = rusqlite::Connection::open(dir.path().join("sessions.db")).unwrap();
         c.execute_batch(
-            "CREATE TABLE sessions (id TEXT PRIMARY KEY, model_config_json TEXT, provider_name TEXT, created_at TEXT, input_tokens INTEGER, output_tokens INTEGER);
-             INSERT INTO sessions VALUES ('a','{\"model_name\":\"gpt-5\"}','openai','2025-11-30',12,3);",
+            "CREATE TABLE sessions (id TEXT PRIMARY KEY, model_config_json TEXT, provider_name TEXT, created_at TEXT, input_tokens INTEGER, output_tokens INTEGER, total_tokens INTEGER);
+             INSERT INTO sessions VALUES ('a','{\"model_name\":\"gpt-5\"}','openai','2025-11-30',12,3,20);",
         )
         .unwrap();
         drop(c);
         let p = parsed(&dir);
         assert_eq!(p.events.len(), 1);
         assert_eq!((p.events[0].0, p.events[0].2, p.events[0].3), (1_764_460_800_000, 12, 3));
+        assert_eq!(p.events[0].7, 5, "no ledger: the session's 20 - 12 - 3 gap is the display-only reasoning");
         assert!(p.events[0].9.is_empty());
     }
 
