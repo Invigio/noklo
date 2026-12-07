@@ -173,6 +173,13 @@ fn update_tray(app: &AppHandle) {
         }
     }
     check_budgets(app, cost, from);
+    // status.json for other programs and tallyo-cli
+    let week = {
+        use chrono::Datelike;
+        from - chrono::Local::now().weekday().num_days_from_monday() as i64 * 86_400_000
+    };
+    let (m0, m1) = month_bounds_ms();
+    e.write_status(&[("today", from, from + 86_400_000), ("week", week, week + 7 * 86_400_000), ("month", m0, m1)], now);
 }
 
 // ---------------------------------------------------------------- notifications

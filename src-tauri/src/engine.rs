@@ -532,6 +532,37 @@ impl Engine {
     }
 
     /// Tokens and USD cost in [from, to).
+    /// What `status.json` holds (for other programs and `tallyo-cli`): totals per period, the currency and every
+    /// live limit window.
+    pub fn status_json(&self, periods: &[(&str, i64, i64)], now: i64) -> Value {
+        let rate = self.usd_rate();
+        let currency = if rate.is_some() { self.settings().currency } else { "USD".into() };
+        let mut ps = serde_json::Map::new();
+        for (name, from, to) in periods {
+            let (tokens, usd) = self.totals(*from, *to);
+            ps.insert((*name).into(), json!({ "tokens": tokens, "costUsd": usd, "cost": usd * rate.unwrap_or(1.0), "from": from, "to": to }));
+        }
+        let off = self.settings().limits_off;
+        let mut limits: Vec<Value> = Vec::new();
+        let mut all: Vec<(String, crate::limits::ToolLimits)> = self.limits.get().into_iter().filter(|(k, _)| !off.contains(k)).collect();
+        all.sort_by(|a, b| a.0.cmp(&b.0));
+        for (tool, l) in all {
+            for w in l.windows.iter().flatten().filter(|w| !w.paused && w.resets_at.map_or(true, |r| r > now)) {
+                limits.push(json!({ "tool": tool, "name": crate::tools::name(&tool), "status": l.status, "kind": w.kind, "scope": w.scope, "usedPct": w.used_pct, "resetsAt": w.resets_at, "runsOutAt": w.runs_out_at }));
+            }
+        }
+        json!({ "updatedAt": now, "currency": currency, "periods": ps, "limits": limits })
+    }
+
+    /// Writes `status.json` in the data folder (whole, then renamed: readers never see half a file).
+    pub fn write_status(&self, periods: &[(&str, i64, i64)], now: i64) {
+        let file = self.data_dir.join("status.json");
+        let tmp = self.data_dir.join("status.json.tmp");
+        if std::fs::write(&tmp, serde_json::to_vec_pretty(&self.status_json(periods, now)).unwrap_or_default()).is_ok() {
+            let _ = std::fs::rename(&tmp, &file);
+        }
+    }
+
     pub fn totals(&self, from: i64, to: i64) -> (u64, f64) {
         let (t, _) = self.price_table();
         let hist = self.effective_history(&t);
@@ -782,6 +813,25 @@ mod tests {
     }
     fn new_engine(dir: &Path) -> Engine {
         Engine::new(dir.into(), include_str!("../pricing-defaults.json"), Some(vec![]))
+    }
+
+    #[test]
+    fn status_file_has_periods_and_limits() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = new_engine(dir.path());
+        e.scan_with(&[("claude", list, parse)]);
+        let periods = [("today", T0 - HOUR, T0 + HOUR), ("month", 0, T0 + 10 * HOUR)];
+        let v = e.status_json(&periods, T0 + 3 * HOUR);
+        assert_eq!(v["updatedAt"], T0 + 3 * HOUR);
+        assert_eq!(v["periods"]["today"]["tokens"], 2 * 1110, "k1 and k2 in the first hour");
+        assert_eq!(v["periods"]["month"]["tokens"], 3 * 1110);
+        assert!(v["periods"]["month"]["costUsd"].as_f64().unwrap() > 0.0);
+        assert_eq!(v["currency"], "USD");
+        assert!(v["limits"].as_array().unwrap().is_empty());
+        // written whole to status.json
+        e.write_status(&periods, T0);
+        let back: Value = serde_json::from_slice(&std::fs::read(dir.path().join("status.json")).unwrap()).unwrap();
+        assert_eq!(back["periods"]["today"]["tokens"], 2 * 1110);
     }
 
     #[test]

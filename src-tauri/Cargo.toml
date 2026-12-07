@@ -6,6 +6,7 @@ authors = ["Tallyo contributors"]
 license = "MIT"
 edition = "2021"
 rust-version = "1.80"
+default-run = "tallyo"
 
 [lib]
 name = "tallyo_lib"

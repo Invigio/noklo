@@ -24,7 +24,7 @@
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
-    "build:exe": "tauri build --no-bundle && node scripts/copy-build.mjs",
+    "build:exe": "tauri build --no-bundle && cargo build --release --manifest-path src-tauri/Cargo.toml --bin tallyo-cli && node scripts/copy-build.mjs",
     "copy-build": "node scripts/copy-build.mjs",
     "test": "cargo test --manifest-path src-tauri/Cargo.toml",
     "test:stress": "node tests/stress/stress.mjs",

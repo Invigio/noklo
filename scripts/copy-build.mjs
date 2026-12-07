@@ -5,20 +5,22 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const ext = process.platform === 'win32' ? '.exe' : '';
-const from = path.join(root, process.env.CARGO_TARGET_DIR || 'src-tauri/target', 'release', 'tallyo' + ext);
-const to = path.join(root, 'Tallyo' + ext);
-
-if (!fs.existsSync(from)) {
-  console.error(`No build at ${from}. Run "npm run build:exe" first.`);
-  process.exit(1);
-}
-try {
-  fs.copyFileSync(from, to);
-} catch (e) {
-  if (e.code === 'EBUSY' || e.code === 'EPERM') {
-    console.error(`${to} is in use: close Tallyo and run "npm run copy-build" again.`);
-    process.exit(1);
+const built = path.join(root, process.env.CARGO_TARGET_DIR || 'src-tauri/target', 'release');
+let failed = false;
+// the app, and the terminal companion next to it (it finds the portable data folder from there)
+for (const [src, dst, needed] of [['tallyo', 'Tallyo', true], ['tallyo-cli', 'tallyo-cli', false]]) {
+  const from = path.join(built, src + ext), to = path.join(root, dst + ext);
+  if (!fs.existsSync(from)) {
+    if (needed) { console.error(`No build at ${from}. Run "npm run build:exe" first.`); process.exit(1); }
+    continue;
   }
-  throw e;
+  try {
+    fs.copyFileSync(from, to);
+    console.log(`Copied ${path.relative(root, from)} -> ${path.relative(root, to)}`);
+  } catch (e) {
+    if (e.code !== 'EBUSY' && e.code !== 'EPERM') throw e;
+    console.error(`${to} is in use: close it and run "npm run copy-build" again.`);
+    failed = true;
+  }
 }
-console.log(`Copied ${path.relative(root, from)} -> ${path.relative(root, to)}`);
+if (failed) process.exit(1);
