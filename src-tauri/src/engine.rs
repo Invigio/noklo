@@ -85,6 +85,8 @@ pub struct Settings {
     pub limits_off: Vec<String>,
     /// Keep the usage of logs that were deleted (Claude Code removes its logs after 30 days).
     pub keep_history: bool,
+    /// Plan-limit notification levels in % (at most 4, rising).
+    pub alert_at: Vec<u32>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -132,6 +134,7 @@ impl Default for Settings {
             update_check: true,
             limits_off: Vec::new(),
             keep_history: true,
+            alert_at: vec![80, 95],
         }
     }
 }
@@ -645,7 +648,20 @@ fn merge_settings(base: &Settings, patch: &Value) -> Settings {
     // limits switched off: known tools with limits only, each once
     let mut seen = HashSet::new();
     s.limits_off.retain(|id| crate::tools::get(id).is_some_and(|t| t.limits.is_some()) && seen.insert(id.clone()));
+    // alert levels: 1..=100, each once, rising, at most 4; never none
+    s.alert_at.retain(|v| (1..=100).contains(v));
+    s.alert_at.sort_unstable();
+    s.alert_at.dedup();
+    s.alert_at.truncate(4);
+    if s.alert_at.is_empty() {
+        s.alert_at = Settings::default().alert_at;
+    }
     s
+}
+
+/// The highest notification level a limit at `pct` % has reached; 0 = none.
+pub fn alert_level(pct: f64, levels: &[u32]) -> u32 {
+    levels.iter().copied().filter(|l| pct >= *l as f64).max().unwrap_or(0)
 }
 
 /// One entry per session for the UI. Sessions whose reader set an explicit id are merged per (app, id): a tool can
@@ -751,6 +767,23 @@ mod tests {
     }
     fn new_engine(dir: &Path) -> Engine {
         Engine::new(dir.into(), include_str!("../pricing-defaults.json"), Some(vec![]))
+    }
+
+    #[test]
+    fn alert_levels_are_cleaned() {
+        let s = merge_settings(&Settings::default(), &json!({"alertAt": [95, 0, 50, 50, 120, 70, 90]}));
+        assert_eq!(s.alert_at, vec![50, 70, 90, 95], "1..=100, each once, sorted, at most 4");
+        let s = merge_settings(&Settings::default(), &json!({"alertAt": []}));
+        assert_eq!(s.alert_at, vec![80, 95], "never none: back to the default");
+        assert_eq!(Settings::default().alert_at, vec![80, 95]);
+    }
+
+    #[test]
+    fn alert_level_is_the_highest_level_reached() {
+        assert_eq!(alert_level(79.9, &[80, 95]), 0);
+        assert_eq!(alert_level(80.0, &[80, 95]), 80);
+        assert_eq!(alert_level(99.0, &[80, 95]), 95);
+        assert_eq!(alert_level(60.0, &[50, 70, 90]), 50);
     }
 
     #[test]

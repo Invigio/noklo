@@ -1638,6 +1638,7 @@ function renderSettings() {
   if (focus !== $('setMonthly')) $('setMonthly').value = st.monthlyBudget || '';
   document.querySelectorAll('.cur-code').forEach(el => { el.textContent = currency(); });
   $('setAlerts').checked = st.alerts !== false;
+  if (focus !== $('setAlertAt')) $('setAlertAt').value = (st.alertAt || [80, 95]).join(', ');
   $('setRenew').checked = st.renewAlerts === true;
   const per = fx?.perUsd || {};
   $('fxNote').textContent = fx ? t('fx.note', { date: fx.date, src: fx.source || '', rates: favCurrencies().filter(c => c !== 'USD' && per[c]).map(c => `${nf(per[c] >= 100 ? 2 : 4).format(per[c])} ${c}`).join(' · ') }) : t('fx.none');
@@ -1684,6 +1685,12 @@ document.querySelectorAll('.seg[data-setting]').forEach(seg => seg.addEventListe
 $('setDaily').onchange = e => saveSettings({ dailyBudget: Math.max(0, Number(e.target.value) || 0) });
 $('setMonthly').onchange = e => saveSettings({ monthlyBudget: Math.max(0, Number(e.target.value) || 0) });
 $('setAlerts').onchange = e => saveSettings({ alerts: e.target.checked });
+// "70, 90" → [70, 90]; the engine keeps 1–100, each once, rising, at most 4
+$('setAlertAt').onchange = e => {
+  const v = [...new Set((e.target.value.match(/\d+/g) || []).map(Number).filter(n => n >= 1 && n <= 100))].sort((a, b) => a - b).slice(0, 4);
+  saveSettings({ alertAt: v.length ? v : [80, 95] });
+  e.target.value = (v.length ? v : [80, 95]).join(', ');
+};
 $('setRenew').onchange = e => saveSettings({ renewAlerts: e.target.checked });
 
 $('expPeriod').addEventListener('click', e => { const p = e.target.dataset.p; if (p) { state.exportPeriod = p; renderSettings(); } });

@@ -190,7 +190,10 @@ fn on_limits(app: &AppHandle) {
     let shell = app.state::<Shell>();
     let e = &shell.engine;
     let l = shell.lang(app);
-    let alerts = e.settings().alerts;
+    let (alerts, levels) = {
+        let s = e.settings();
+        (s.alerts, s.alert_at)
+    };
     let mut prefs = shell.prefs.lock().unwrap();
     if !prefs["alertSeen"].is_object() {
         prefs["alertSeen"] = json!({});
@@ -203,7 +206,7 @@ fn on_limits(app: &AppHandle) {
             let name = window_name(&l, w);
             let key = format!("{tool}|{}|{}", w.kind, w.scope.clone().unwrap_or_default());
             let prev = prefs["alertSeen"][&key].clone();
-            let level = if w.used_pct >= 95.0 { 95 } else if w.used_pct >= 80.0 { 80 } else { 0 };
+            let level = engine::alert_level(w.used_pct, &levels) as i64;
             let period = w.resets_at.map(|r| r.to_string()).unwrap_or_default();
             let tool_name = tools::name(&tool);
             if alerts {

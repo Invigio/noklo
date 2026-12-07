@@ -177,9 +177,13 @@
             </div>
           </div>
           <label class="set-row switch-row">
-            <div class="set-label"><b data-i18n="set.alerts">Notifications</b><span class="note" data-i18n="set.alertsNote"></span></div>
+            <div class="set-label"><b data-i18n="set.alerts">Notifications</b><span class="note" data-i18n="set.alertsNote2"></span></div>
             <input type="checkbox" class="toggle-sw" id="setAlerts">
           </label>
+          <div class="set-row">
+            <div class="set-label"><b data-i18n="set.alertAt">Warn at</b><span class="note" data-i18n="set.alertAtNote"></span></div>
+            <div class="money-input"><input type="text" id="setAlertAt" inputmode="numeric" placeholder="80, 95" aria-describedby="alertAtUnit"><span id="alertAtUnit">%</span></div>
+          </div>
           <label class="set-row switch-row">
             <div class="set-label"><b data-i18n="set.renew">Notify when a limit renews</b><span class="note" data-i18n="set.renewNote"></span></div>
             <input type="checkbox" class="toggle-sw" id="setRenew">
