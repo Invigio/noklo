@@ -314,6 +314,9 @@ th[data-sort] { cursor: pointer; user-select: none; }
 th[data-sort]:hover, th.on { color: var(--ink); }
 td.model { font-weight: 600; }
 td.model i { display: inline-block; width: 8px; height: 8px; border-radius: 2px; background: var(--c); margin-right: 8px; }
+i.logo, .who i.logo, td.model i.logo { display: inline-block; width: 14px; height: 14px; border-radius: 0; flex: none; background: var(--logo) center / contain no-repeat; }
+td.model i.logo { margin-right: 6px; vertical-align: -2px; }
+i.logo.mono, .who i.logo.mono, td.model i.logo.mono { background: var(--ink); -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat; }
 td.dim { color: var(--graphite); }
 td.money { font-weight: 700; }
 tr.sum td { border-top: 2px solid var(--ink); font-weight: 700; }

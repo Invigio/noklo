@@ -185,7 +185,7 @@ tests/stress/    the input stress test and its synthetic data generator
 
 ## Credits
 
-The readers for the beta tools follow the formats worked out by [tokscale](https://github.com/junhoyeo/tokscale) (MIT) and [ccusage](https://github.com/ryoppippi/ccusage) (MIT); each reader names the files it follows. The Gemini and Copilot quota endpoints are documented by [CodexBar](https://github.com/steipete/CodexBar) (MIT), and Copilot's account selection follows [vercel/ai](https://github.com/vercel/ai). Thank you.
+The readers for the beta tools follow the formats worked out by [tokscale](https://github.com/junhoyeo/tokscale) (MIT) and [ccusage](https://github.com/ryoppippi/ccusage) (MIT); each reader names the files it follows. The Gemini and Copilot quota endpoints are documented by [CodexBar](https://github.com/steipete/CodexBar) (MIT), and Copilot's account selection follows [vercel/ai](https://github.com/vercel/ai). Model and tool logos come from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT); the marks belong to their owners. Thank you.
 
 ## License
 

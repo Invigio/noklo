@@ -10,6 +10,7 @@
 - **Burn-down chart** under each limit in Limits: use over the period so far, with an even-pace line.
 - **Your own notification levels** instead of the fixed 80% and 95% (Settings → Behaviour, up to 4).
 - **Usage from your other computers.** Settings → Other computers → "Choose folder": pick a folder your computers share (OneDrive, Dropbox, Syncthing, a network drive). Each Tallyo writes its own hourly totals there (`tallyo-<id>.json`: model, project folder name and token counts per hour, no prompts or paths; at most once a minute) and adds the others' to every view, budget and notification. The card lists each computer with its tokens and last update; give this one a name there. Nothing goes over the internet except through the sync tool you already use.
+- **Logos instead of colour squares.** Model names in the model and price tables show their maker's logo (Claude, Gemini, OpenAI, Grok, Qwen, Kimi, DeepSeek, GLM, Mistral and more); tool names show the tool's logo. Factory Droid, Zed and Mux keep their colour square (no logo in the set). From [Lobe Icons](https://github.com/lobehub/lobe-icons), MIT.
 - **`status.json` and `tallyo-cli`.** The app rewrites `status.json` in its data folder whenever the numbers change (today, week, month, limits), for status bars and scripts. `tallyo-cli [today|week|month|limits] [--json]` prints it in a terminal (built with `npm run build:exe`; not in the release downloads yet).
 
 ### Fixed
