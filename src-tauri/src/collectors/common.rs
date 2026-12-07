@@ -47,7 +47,18 @@ impl std::ops::Deref for SqliteCopy {
 impl Drop for SqliteCopy {
     fn drop(&mut self) {
         drop(self.conn.take()); // close first: Windows cannot delete open files
-        let _ = fs::remove_dir_all(&self.dir);
+        remove_copy_dir(&self.dir);
+    }
+}
+
+/// Deletes one copy's folder, then the copies folder and `tallyo` above it if they are now empty (remove_dir
+/// refuses a folder with anything in it), so no empty folder is left behind, e.g. by a portable copy.
+fn remove_copy_dir(d: &Path) {
+    let _ = fs::remove_dir_all(d);
+    for up in d.ancestors().skip(1).take(2) {
+        if fs::remove_dir(up).is_err() {
+            break;
+        }
     }
 }
 
@@ -57,7 +68,7 @@ struct DirGuard(Option<PathBuf>);
 impl Drop for DirGuard {
     fn drop(&mut self) {
         if let Some(d) = self.0.take() {
-            let _ = fs::remove_dir_all(d);
+            remove_copy_dir(&d);
         }
     }
 }
@@ -338,13 +349,13 @@ mod tests {
         }
         drop(c);
         assert!(!copy_dir.exists(), "db, -wal, -shm and their folder are gone");
-        assert_eq!(fs::read_dir(&root).unwrap().count(), 0);
+        assert!(!root.exists(), "the copies folder goes too once empty (no empty folder left behind)");
         // a refused (torn) copy leaves nothing either
         let always = || {
             a.execute("INSERT INTO t VALUES (9)", []).unwrap();
         };
         assert!(sqlite_copy_in(&root, &db, &always).is_err());
-        assert_eq!(fs::read_dir(&root).unwrap().count(), 0);
+        assert!(!root.exists(), "nothing left behind");
         assert!(db.exists(), "the original is untouched");
     }
 
