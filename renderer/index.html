@@ -52,6 +52,7 @@
           <div class="split" id="ov-split"></div>
         </div>
         <div class="sec-head"><h2 data-i18n="sec.limits">Plan limits</h2><a class="link" href="#limits" data-i18n="nav.limits">Limits</a></div>
+        <p class="advice" id="ov-advice" hidden></p>
         <div class="limit-cols compact" id="ov-limits"></div>
         <section class="card chart-card">
           <div class="sec-head chart-head"><h2 id="ov-chartTitle"></h2><span class="cmp-note" id="ov-cmpNote" hidden></span>
@@ -165,6 +166,10 @@
           <div class="set-row">
             <div class="set-label"><b data-i18n="set.monthly">Monthly budget</b><span class="note" data-i18n="set.budgetNote"></span></div>
             <div class="money-input"><input type="number" id="setMonthly" min="0" step="1" placeholder="0"><span class="cur-code"></span></div>
+          </div>
+          <div class="set-row plans-row">
+            <div class="set-label"><b data-i18n="set.plans">Plan prices</b><span class="note" data-i18n="set.plansNote"></span></div>
+            <div class="plans" id="plansList"></div>
           </div>
         </div>
 

@@ -1,5 +1,6 @@
 //! Tallyo (formerly Token Tracker): native shell (Tauri 2). The engine runs in Rust; the UI (renderer/) talks to it through commands.
 
+mod advisor;
 mod collectors;
 mod engine;
 mod fx;

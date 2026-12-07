@@ -87,6 +87,8 @@ pub struct Settings {
     pub keep_history: bool,
     /// Plan-limit notification levels in % (at most 4, rising).
     pub alert_at: Vec<u32>,
+    /// What each plan costs per month, in USD (tool id → price), for "worth N× its price".
+    pub plans: HashMap<String, f64>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -135,6 +137,7 @@ impl Default for Settings {
             limits_off: Vec::new(),
             keep_history: true,
             alert_at: vec![80, 95],
+            plans: HashMap::new(),
         }
     }
 }
@@ -565,6 +568,12 @@ impl Engine {
             Some(v) if v < log.version && log.changes.front().is_some_and(|c| c.0 <= v + 1) => log.changes.iter().filter(|c| c.0 > v).map(|c| c.1).min(),
             _ => None,
         };
+        let advice = {
+            let off = self.settings().limits_off;
+            let mut l: Vec<(String, crate::limits::ToolLimits)> = self.limits.get().into_iter().filter(|(k, _)| !off.contains(k)).collect();
+            l.sort_by(|a, b| a.0.cmp(&b.0));
+            crate::advisor::switch_advice(&l, now_ms())
+        };
         let rows: Vec<&Row> = match from {
             Some(h) => snap.rows.iter().filter(|r| r.0 >= h).collect(),
             None => snap.rows.iter().collect(),
@@ -584,6 +593,7 @@ impl Engine {
             "priceHistory": effective,
             "priceHistoryAt": self.prices.hist_fetched_at(),
             "limits": self.limits.json(),
+            "advice": advice,
             "fx": self.fx.json(),
             "settings": self.settings(),
             "tools": crate::tools::json(),
@@ -648,6 +658,8 @@ fn merge_settings(base: &Settings, patch: &Value) -> Settings {
     // limits switched off: known tools with limits only, each once
     let mut seen = HashSet::new();
     s.limits_off.retain(|id| crate::tools::get(id).is_some_and(|t| t.limits.is_some()) && seen.insert(id.clone()));
+    // plan prices: known tools, a price above 0
+    s.plans.retain(|id, v| crate::tools::get(id).is_some() && v.is_finite() && *v > 0.0);
     // alert levels: 1..=100, each once, rising, at most 4; never none
     s.alert_at.retain(|v| (1..=100).contains(v));
     s.alert_at.sort_unstable();
@@ -767,6 +779,15 @@ mod tests {
     }
     fn new_engine(dir: &Path) -> Engine {
         Engine::new(dir.into(), include_str!("../pricing-defaults.json"), Some(vec![]))
+    }
+
+    #[test]
+    fn plan_prices_are_cleaned() {
+        let s = merge_settings(&Settings::default(), &json!({"plans": {"claude": 200, "codex": -5, "ghost": 20, "gemini": 0, "copilot": 10.5}}));
+        assert_eq!(s.plans.len(), 2, "known tools, more than 0");
+        assert_eq!(s.plans.get("claude"), Some(&200.0));
+        assert_eq!(s.plans.get("copilot"), Some(&10.5));
+        assert!(Settings::default().plans.is_empty());
     }
 
     #[test]

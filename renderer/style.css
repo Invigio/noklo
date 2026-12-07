@@ -143,6 +143,10 @@ h2 { margin: 0; font-size: 15px; font-weight: 700; }
 .fig-row b small.pre, .mini-fig b small.pre { margin: 0 4px 0 0; vertical-align: 0.9em; }
 .fig-row span { color: var(--graphite); font-size: 16px; font-stretch: 95%; }
 .saved { margin: 10px 0 0; color: var(--graphite); font-size: 14px; }
+.advice { margin: 0 0 12px; font-size: 13.5px; color: var(--ink); background: var(--field); border: 1px solid var(--hair); border-left: 3px solid var(--focus); border-radius: 8px; padding: 9px 12px; }
+.plans { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
+.plans label { display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
+.plans .money-input input { width: 80px; }
 .budget { margin-top: 14px; max-width: 520px; }
 
 .split .rail { display: flex; height: 14px; border-radius: 3px; overflow: hidden; background: var(--track); }

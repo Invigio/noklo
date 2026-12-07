@@ -545,7 +545,7 @@ function renderDashboard(p, rg, project) {
   holdHeroHeight(p, project);
   renderHero(p, s);
   renderSplit($(p + '-split'), s);
-  if (p === 'ov') renderLimits($('ov-limits'), true);
+  if (p === 'ov') { renderAdvice($('ov-advice')); renderLimits($('ov-limits'), true); }
   renderChart($(p + '-chart'), $(p + '-chartTitle'), rg, project, periodFor(p), p);
   renderModels($(p + '-models'), $(p + '-modelNote'), s);
   renderLedger($(p + '-ledger'), project);
@@ -616,6 +616,11 @@ function heroExtra(s, p, per) {
   if (['week', 'month', 'year'].includes(per) && now > rg.from && now < rg.to && s.total.cost > 0) {
     const done = (now - rg.from) / (rg.to - rg.from);
     if (done > 0.05) out.push(t('hero.forecast.' + per, { money: fmtMoney(s.total.cost / done) }));
+  }
+  if (p === 'ov' && per === 'month') {
+    const plans = Object.entries(planPrices()).filter(([k]) => appIds().includes(k));
+    const price = plans.reduce((a, [, v]) => a + v, 0), cost = plans.reduce((a, [k]) => a + (s.apps[k]?.cost || 0), 0);
+    if (price > 0 && cost > 0.005) out.push(t('hero.planValue', { x: nf(1).format(cost / price), money: fmtMoney(price) }));
   }
   let bar = '';
   const st = state.data.settings || {};
@@ -982,6 +987,21 @@ function localWindow(app, hours) {
   for (const r of state.data.rows) if (r[1] === app && r[0] >= from - 3600e3 + 1) add(a, r);
   return a;
 }
+// "Claude Code: 94% used, renews in 1 h 20 min. Codex is at 12%: a good time to switch." (worked out in advisor.rs)
+function renderAdvice(el) {
+  const a = state.data.advice;
+  const ok = a && APPS[a.from] && APPS[a.to] && appIds().includes(a.from) && appIds().includes(a.to);
+  el.hidden = !ok;
+  if (ok) el.textContent = t('advice.switch', { from: APPS[a.from].name, pct: nf(0).format(a.fromPct), when: a.until ? untilText(a.until) : '', to: APPS[a.to].name, pct2: nf(0).format(a.toPct) });
+}
+// Plan prices (USD a month, Settings → Money) and what this month's usage would cost at API prices.
+const planPrices = () => state.data?.settings?.plans || {};
+function planWorth(tool) {
+  const price = planPrices()[tool];
+  if (!price) return null;
+  const rg = range('month', minTs), s = summarize(rg.from, rg.to, null);
+  return (s.apps[tool]?.cost || 0) / price;
+}
 function renderLimits(el, compact) {
   const L = state.data.limits || {};
   el.innerHTML = appList().filter(([k]) => showsLimits(k)).map(([k, a]) => {
@@ -992,7 +1012,8 @@ function renderLimits(el, compact) {
       // the Overview shows the first three's sign-in problems as before; other tools only their pinned limits
       if (!wins.length && (l.status === 'ok' || !OLD_VAR[k])) return '';
     }
-    const plan = l.plan ? `<span class="plan">${esc(l.plan[0].toUpperCase() + l.plan.slice(1))}</span>` : '';
+    const worth = compact ? null : planWorth(k);
+    const plan = (worth != null ? `<span class="note">${t('limit.worth', { x: nf(1).format(worth) })}</span>` : '') + (l.plan ? `<span class="plan">${esc(l.plan[0].toUpperCase() + l.plan.slice(1))}</span>` : '');
     let body = wins.map(w => limitRow(w, k, !compact)).join('');
     if (l.status === 'ok' && !(l.windows || []).length) body += `<p class="note">${t('limit.none')}</p>`;
     if (l.status === 'loading') body += `<p class="note">${t('limit.loading')}</p>`;
@@ -1653,6 +1674,7 @@ function renderSettings() {
   $('dataDir').textContent = state.data.dataDir || '';
   $('setKeep').checked = st.keepHistory !== false;
   if (slState) renderStatusline(); else loadStatusline();
+  renderPlans();
   const archived = state.data.archive?.files || 0;
   $('archRow').hidden = !archived;
   $('archNote').textContent = t('set.archived', { n: nf(0).format(archived) });
@@ -1795,6 +1817,20 @@ $('csvBtn').onclick = async () => {
   $('csvNote').textContent = res ? t('export.saved', { path: res }) : '';
 };
 $('openData').onclick = () => tt.openDataDir();
+// Settings → Money → Plan prices: one field per tool you use that has plan limits
+function renderPlans() {
+  const el = $('plansList'), plans = planPrices();
+  if (el.contains(document.activeElement)) return;
+  const ids = appIds().filter(k => APPS[k].hasLimits !== false);
+  el.closest('.set-row').hidden = !ids.length;
+  el.innerHTML = ids.map(k => `<label><span>${esc(APPS[k].name)}</span><span class="money-input"><input type="number" min="0" step="1" placeholder="0" data-plan="${k}" value="${plans[k] || ''}" aria-label="${esc(t('set.plans') + ': ' + APPS[k].name)}"><span>USD</span></span></label>`).join('');
+}
+$('plansList').addEventListener('change', e => {
+  const k = e.target.dataset.plan; if (!k) return;
+  const v = Math.max(0, Number(e.target.value) || 0), next = { ...planPrices() };
+  if (v > 0) next[k] = v; else delete next[k];
+  saveSettings({ plans: next });
+});
 // Settings → Claude Code status line: install or remove ours (it writes Claude Code's settings, so only on a click)
 let slState = null;
 function renderStatusline() {
