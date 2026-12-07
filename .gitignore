@@ -3,7 +3,7 @@ src-tauri/target/
 src-tauri/gen/
 release/
 TokenTracker-data/
-Token Tracker.exe
+/Tallyo
 *.log
 .DS_Store
 .claude/

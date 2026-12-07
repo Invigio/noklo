@@ -166,6 +166,7 @@ npm test         # Rust tests
 npm run test:stress        # Windows: drives the built app with real input as fast as it takes it (needs a release build)
 npm run test:stress:heavy  # the same with ~50,000 synthetic usage rows
 npm run build    # installers for this machine -> src-tauri/target/release/bundle
+npm run build:exe  # just the app, copied to Tallyo.exe (Tallyo on macOS/Linux) in the repo root
 ```
 
 Pushing a `v*` tag builds Windows, macOS and Linux (x64 and ARM64, installers and portable) on GitHub Actions as a draft release.
