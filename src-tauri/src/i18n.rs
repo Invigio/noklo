@@ -44,6 +44,8 @@ const ROWS: &[(&str, [&str; 20])] = &[
         "при бюджете", "con un budget di", "bij een budget van", "bütçe:", "при бюджеті", "dari anggaran", "trên ngân sách", "จากงบ", "बजट", "預算為", "av en budget på"]),
     ("dialog.saveCsv", ["Save CSV", "Zapisz CSV", "CSV speichern", "Guardar CSV", "Enregistrer le CSV", "Salvar CSV", "保存 CSV", "CSV を保存", "CSV 저장",
         "Сохранить CSV", "Salva CSV", "CSV opslaan", "CSV kaydet", "Зберегти CSV", "Simpan CSV", "Lưu CSV", "บันทึก CSV", "CSV सहेजें", "儲存 CSV", "Spara CSV"]),
+    ("dialog.syncDir", ["Shared folder for usage", "Wspólny folder na użycie", "Gemeinsamer Ordner für die Nutzung", "Carpeta compartida para el uso", "Dossier partagé pour l'utilisation", "Pasta compartilhada para o uso", "用量共享文件夹", "使用量の共有フォルダー", "사용량 공유 폴더",
+        "Общая папка для использования", "Cartella condivisa per l'utilizzo", "Gedeelde map voor gebruik", "Kullanım için ortak klasör", "Спільна тека для використання", "Folder bersama untuk penggunaan", "Thư mục dùng chung cho mức dùng", "โฟลเดอร์ที่ใช้ร่วมกันสำหรับการใช้งาน", "उपयोग के लिए साझा फ़ोल्डर", "用量共用資料夾", "Delad mapp för användning"]),
 ];
 
 pub fn t(lang: &str, key: &str) -> &'static str {

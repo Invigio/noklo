@@ -91,6 +91,12 @@ pub struct Settings {
     pub plans: HashMap<String, f64>,
     /// Tray icon with a ring for the tightest plan limit.
     pub tray_ring: bool,
+    /// A folder shared between computers (OneDrive, Dropbox, Syncthing…); empty = off.
+    pub sync_dir: String,
+    /// This computer's name in that folder.
+    pub machine_name: String,
+    /// This install's id (made once, never changed by the UI).
+    pub machine_id: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -141,6 +147,9 @@ impl Default for Settings {
             alert_at: vec![80, 95],
             plans: HashMap::new(),
             tray_ring: true,
+            sync_dir: String::new(),
+            machine_name: String::new(),
+            machine_id: String::new(),
         }
     }
 }
@@ -173,7 +182,7 @@ struct CacheFile {
 }
 
 /// [hourStart, app, model, input, output, cacheRead, cacheWrite5m, cacheWrite1h, reasoning, calls, project]
-#[derive(Debug, Clone, Serialize, PartialEq)]
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Row(pub i64, pub String, pub String, pub u64, pub u64, pub u64, pub u64, pub u64, pub u64, pub u64, pub String);
 
 #[derive(Default)]
@@ -184,6 +193,8 @@ struct Snapshot {
     scanned_at: i64,
     scan_ms: i64,
     files: usize,
+    /// Other computers (shared folder), and this one's own rows' tokens.
+    machines: Vec<Value>,
     /// Logs gone from disk whose usage is kept.
     archived: usize,
     errors: Vec<String>,
@@ -203,6 +214,9 @@ pub struct Engine {
     rows_log: Mutex<RowsLog>,
     history_file: PathBuf,
     history: RwLock<Vec<PriceSnap>>,
+    remotes: Mutex<crate::sync::Remotes>,
+    /// (last export ms, local rows changed since)
+    export: Mutex<(i64, bool)>,
 }
 
 pub fn row_cost(r: &Row, p: &Price) -> f64 {
@@ -236,7 +250,25 @@ impl Engine {
             rows_log: Mutex::new(RowsLog::default()),
             history_file,
             history: RwLock::new(history),
+            remotes: Mutex::new(crate::sync::Remotes::default()),
+            export: Mutex::new((0, true)),
         }
+        .with_machine_id()
+    }
+
+    /// Gives a new install its id (once; saved with the settings).
+    fn with_machine_id(self) -> Self {
+        if self.settings().machine_id.is_empty() {
+            let mut s = self.settings.write().unwrap();
+            s.machine_id = crate::sync::new_id(&self.data_dir);
+            let _ = std::fs::write(&self.settings_file, serde_json::to_string_pretty(&*s).unwrap_or_default());
+        }
+        self
+    }
+
+    pub fn sync_dir(&self) -> Option<PathBuf> {
+        let d = self.settings().sync_dir;
+        (!d.trim().is_empty()).then(|| PathBuf::from(d.trim())).filter(|p| p.is_dir())
     }
 
     pub fn settings(&self) -> Settings {
@@ -249,6 +281,9 @@ impl Engine {
         let mut cur = self.settings.write().unwrap();
         let next = merge_settings(&cur, patch);
         if next != *cur {
+            if (&next.machine_name, &next.sync_dir) != (&cur.machine_name, &cur.sync_dir) {
+                *self.export.lock().unwrap() = (0, true); // the shared file shows the change on the next scan
+            }
             let _ = std::fs::write(&self.settings_file, serde_json::to_string_pretty(&next).unwrap_or_default());
             *cur = next.clone();
         }
@@ -312,6 +347,9 @@ impl Engine {
                 self.save_cache(&c);
             }
         }
+        let s = self.settings();
+        dirty |= self.remotes.lock().unwrap().refresh(self.sync_dir().as_deref(), &s.machine_id);
+        self.export.lock().unwrap().1 |= dirty;
         self.publish(t0, errors);
         dirty
     }
@@ -347,6 +385,21 @@ impl Engine {
     /// Rebuilds the snapshot from the cache and records which hours changed.
     fn publish(&self, t0: i64, errors: Vec<String>) {
         let mut snap = self.aggregate();
+        // shared folder: write this computer's rows (at most once a minute, or when its file is missing), add the others'
+        let s = self.settings();
+        if let Some(dir) = self.sync_dir() {
+            let now = now_ms();
+            let mut ex = self.export.lock().unwrap();
+            let missing = !crate::sync::file_for(&dir, &s.machine_id).exists();
+            if (missing || (ex.1 && now - ex.0 >= 60_000)) && crate::sync::export(&dir, &s.machine_id, &s.machine_name, &snap.rows, now).is_ok() {
+                *ex = (now, false);
+            }
+            let remotes = self.remotes.lock().unwrap();
+            snap.machines = std::iter::once(json!({ "id": s.machine_id, "name": s.machine_name, "this": true, "updatedAt": ex.0, "tokens": crate::sync::tokens(&snap.rows) }))
+                .chain(remotes.machines().into_iter().map(|m| json!({ "id": m.id, "name": m.name, "this": false, "updatedAt": m.updated_at, "tokens": crate::sync::tokens(&m.rows) })))
+                .collect();
+            snap.rows = crate::sync::merge(std::mem::take(&mut snap.rows), &remotes);
+        }
         snap.scanned_at = now_ms();
         snap.scan_ms = snap.scanned_at - t0;
         snap.errors = errors;
@@ -622,6 +675,7 @@ impl Engine {
             "scanMs": snap.scan_ms,
             "files": snap.files,
             "archive": { "files": snap.archived },
+            "machines": snap.machines,
             "errors": snap.errors,
             "prices": prices,
             "priceHistory": effective,
@@ -692,6 +746,17 @@ fn merge_settings(base: &Settings, patch: &Value) -> Settings {
     // limits switched off: known tools with limits only, each once
     let mut seen = HashSet::new();
     s.limits_off.retain(|id| crate::tools::get(id).is_some_and(|t| t.limits.is_some()) && seen.insert(id.clone()));
+    // computers: the id is made once and never patched; a name of at most 40 characters, else the host name
+    if !base.machine_id.is_empty() {
+        s.machine_id = base.machine_id.clone();
+    } else if !(s.machine_id.len() == 16 && s.machine_id.chars().all(|c| c.is_ascii_hexdigit())) {
+        s.machine_id = String::new();
+    }
+    s.machine_name = s.machine_name.trim().chars().take(40).collect();
+    if s.machine_name.is_empty() {
+        s.machine_name = crate::sync::host_name();
+    }
+    s.sync_dir = s.sync_dir.trim().to_string();
     // plan prices: known tools, a price above 0
     s.plans.retain(|id, v| crate::tools::get(id).is_some() && v.is_finite() && *v > 0.0);
     // alert levels: 1..=100, each once, rising, at most 4; never none
@@ -813,6 +878,75 @@ mod tests {
     }
     fn new_engine(dir: &Path) -> Engine {
         Engine::new(dir.into(), include_str!("../pricing-defaults.json"), Some(vec![]))
+    }
+
+    fn list_b() -> Vec<FileRef> {
+        vec![FileRef { app: "claude", file: "b".into(), sig: "1".into(), min_interval_ms: 0 }]
+    }
+
+    #[test]
+    fn a_new_name_is_written_at_once() {
+        let (d, shared) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let e = new_engine(d.path());
+        e.set_settings(&json!({"syncDir": shared.path().to_string_lossy(), "machineName": "PC"}));
+        e.scan_with(&[("claude", list_a, parse)]);
+        e.set_settings(&json!({"machineName": "Desk"}));
+        e.scan_with(&[("claude", list_a, parse)]);
+        let f: crate::sync::MachineFile = serde_json::from_slice(&std::fs::read(crate::sync::file_for(shared.path(), &e.settings().machine_id)).unwrap()).unwrap();
+        assert_eq!(f.name, "Desk");
+    }
+
+    #[test]
+    fn machines_share_usage_through_a_folder() {
+        let (d1, d2, shared) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let folder = shared.path().to_string_lossy().to_string();
+        let pc = new_engine(d1.path());
+        let laptop = new_engine(d2.path());
+        pc.set_settings(&json!({"syncDir": folder, "machineName": "PC"}));
+        laptop.set_settings(&json!({"syncDir": folder, "machineName": "Laptop"}));
+        assert_ne!(pc.settings().machine_id, laptop.settings().machine_id, "each install has its own id");
+        assert_eq!(pc.settings().machine_id.len(), 16);
+        pc.scan_with(&[("claude", list_a, parse)]); // k1, k2
+        laptop.scan_with(&[("claude", list_b, parse)]); // k1, k3 (other computer: its own k1)
+        assert_eq!(laptop.totals(0, T0 + 10 * HOUR).0, 4 * 1110, "its own two calls and the PC's two");
+        assert!(!laptop.scan_with(&[("claude", list_b, parse)]), "nothing new");
+        // a third computer turns up: data changed
+        let row = Row(T0, "codex".into(), "gpt-5".into(), 5, 5, 0, 0, 0, 0, 1, String::new());
+        crate::sync::export(shared.path(), "00000000000000aa", "Work", &[row], T0).unwrap();
+        assert!(laptop.scan_with(&[("claude", list_b, parse)]));
+        assert_eq!(laptop.totals(0, T0 + 10 * HOUR).0, 4 * 1110 + 10);
+        std::fs::remove_file(crate::sync::file_for(shared.path(), "00000000000000aa")).unwrap();
+        assert!(laptop.scan_with(&[("claude", list_b, parse)]), "and goes");
+        pc.scan_with(&[("claude", list_a, parse)]);
+        assert_eq!(pc.totals(0, T0 + 10 * HOUR).0, 4 * 1110);
+        let m = pc.state()["machines"].clone();
+        let names: Vec<&str> = m.as_array().unwrap().iter().map(|x| x["name"].as_str().unwrap()).collect();
+        assert_eq!(names, ["PC", "Laptop"], "this computer first");
+        assert_eq!(m[0]["this"], true);
+        assert_eq!(m[1]["tokens"], 2 * 1110);
+        // its own file is never read back as another computer
+        pc.scan_with(&[("claude", list_a, parse)]);
+        assert_eq!(pc.totals(0, T0 + 10 * HOUR).0, 4 * 1110);
+        // a broken file is skipped
+        std::fs::write(shared.path().join("tallyo-0000000000000bad.json"), "{nope").unwrap();
+        pc.scan_with(&[("claude", list_a, parse)]);
+        assert_eq!(pc.totals(0, T0 + 10 * HOUR).0, 4 * 1110);
+        // off: only this computer again, and nothing written
+        pc.set_settings(&json!({"syncDir": ""}));
+        pc.scan_with(&[("claude", list_a, parse)]);
+        assert_eq!(pc.totals(0, T0 + 10 * HOUR).0, 2 * 1110);
+        assert_eq!(pc.state()["machines"].as_array().unwrap().len(), 0);
+    }
+
+    #[test]
+    fn machine_id_cannot_be_changed_by_a_patch() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = new_engine(dir.path());
+        let id = e.settings().machine_id;
+        e.set_settings(&json!({"machineId": "x"}));
+        assert_eq!(e.settings().machine_id, id);
+        drop(e);
+        assert_eq!(new_engine(dir.path()).settings().machine_id, id, "kept across restarts");
     }
 
     #[test]

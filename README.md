@@ -140,6 +140,9 @@ Claude Code refreshes its login when you use it. Run `claude` once and the limit
 **Can other programs read the numbers?**
 Yes: the app rewrites `status.json` in its data folder (Settings → Your data → Open folder) whenever usage or limits change. In a terminal, `tallyo-cli` prints it: `tallyo-cli today`, `tallyo-cli limits --json`.
 
+**I use more than one computer.**
+Settings → Other computers → "Choose folder", on each computer, with a folder they all share (OneDrive, Dropbox, Syncthing, a network drive). Each Tallyo writes its hourly totals there as `tallyo-<id>.json` (model, project folder name, token counts; no prompts, no paths) and adds the others'. Limits stay per computer: they come from that computer's sign-in.
+
 **Antigravity limits show an old state.**
 Antigravity serves its quota only while the app is open. When it's closed, Tallyo shows the last known numbers, and marks a limit as renewed once its renewal time has passed.
 

@@ -1688,6 +1688,7 @@ function renderSettings() {
   renderOrderList($('navOrder'), 'nav', navOrder.map(id => ({ id, label: t('nav.' + id), locked: id === 'overview' || id === 'settings' })));
   $('dataDir').textContent = state.data.dataDir || '';
   $('setKeep').checked = st.keepHistory !== false;
+  renderSync(st, focus);
   if (slState) renderStatusline(); else loadStatusline();
   renderPlans();
   const archived = state.data.archive?.files || 0;
@@ -1860,6 +1861,24 @@ $('slBtn').onclick = async () => {
   try { slState = await tt.setStatusline(!(slState?.installed && !slState?.otherCopy)); } catch (e) { showToast(String(e)); }
   b.disabled = false; renderStatusline();
 };
+// Other computers: each Tallyo writes its own usage into one shared folder and reads the others'.
+function renderSync(st, focus) {
+  const dir = st.syncDir || '', ms = state.data.machines || [];
+  $('syncDir').textContent = dir || t('sync.none');
+  $('syncOff').hidden = !dir;
+  $('syncWarn').hidden = !dir || ms.length > 0;
+  $('syncWarn').textContent = t('sync.missing');
+  if (focus !== $('syncName')) $('syncName').value = st.machineName || '';
+  $('syncRow').hidden = !ms.length;
+  $('syncList').innerHTML = ms.map(m => `<label><span>${esc(m.name || m.id)}${m.this ? ` <span class="note">(${esc(t('sync.this'))})</span>` : ''}</span><span class="note">${fmtTok(m.tokens || 0)} · ${m.updatedAt ? esc(ago(m.updatedAt)) : '—'}</span></label>`).join('');
+}
+$('syncPick').onclick = async () => {
+  const b = $('syncPick'); b.disabled = true;
+  try { const dir = await tt.pickSyncDir(); if (dir) saveSettings({ syncDir: dir }); } catch (e) { showToast(String(e)); }
+  b.disabled = false;
+};
+$('syncOff').onclick = () => saveSettings({ syncDir: '' });
+$('syncName').onchange = e => { const v = e.target.value.trim().slice(0, 40); if (v) saveSettings({ machineName: v }); else e.target.value = state.data.settings.machineName || ''; };
 $('setKeep').onchange = e => saveSettings({ keepHistory: e.target.checked });
 // Clearing can't be undone, so it takes a second click within 4 s.
 let archSure = 0;

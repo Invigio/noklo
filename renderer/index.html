@@ -224,6 +224,22 @@
         </div>
 
         <div class="set-card">
+          <h2 data-i18n="sync.title">Other computers</h2>
+          <div class="set-row">
+            <div class="set-label"><b data-i18n="sync.folder">Shared folder</b><span class="note" data-i18n="sync.note"></span><code id="syncDir"></code><span class="note warn" id="syncWarn" hidden></span></div>
+            <div class="exp"><button class="ghost" id="syncPick" data-i18n="sync.pick">Choose folder</button><button class="ghost" id="syncOff" data-i18n="sync.off" hidden>Stop sharing</button></div>
+          </div>
+          <div class="set-row">
+            <div class="set-label"><b data-i18n="sync.name">This computer's name</b></div>
+            <div class="money-input"><input type="text" id="syncName" maxlength="40" spellcheck="false"></div>
+          </div>
+          <div class="set-row" id="syncRow" hidden>
+            <div class="set-label"><b data-i18n="sync.list">Computers in the folder</b></div>
+            <div class="plans" id="syncList"></div>
+          </div>
+        </div>
+
+        <div class="set-card">
           <h2 data-i18n="set.sl">Claude Code status line</h2>
           <div class="set-row">
             <div class="set-label"><b data-i18n="set.slTitle">Limits from the status line</b><span class="note" data-i18n="set.slNote"></span><span class="note ok" id="slNote"></span></div>

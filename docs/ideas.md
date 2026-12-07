@@ -74,7 +74,7 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 
 | Status | Co |
 |---|---|
-| ⬜ | Łączenie danych z kilku komputerów przez folder synchronizowany (OneDrive, Syncthing), podział na maszyny. |
+| ✅ | Łączenie danych z kilku komputerów przez folder synchronizowany (OneDrive, Syncthing), lista maszyn w Ustawieniach (2026-12-07, `sync.rs`). Podział wykresów na maszyny: jeszcze nie. |
 
 ## 8. Jakość i dystrybucja
 

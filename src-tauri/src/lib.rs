@@ -9,6 +9,7 @@ mod limits;
 mod prices;
 mod protobuf;
 mod statusline;
+mod sync;
 mod tools;
 mod trayicon;
 mod updates;
@@ -424,6 +425,14 @@ fn set_settings(app: AppHandle, shell: State<Shell>, patch: Value) -> Value {
         let a = app.clone();
         std::thread::spawn(move || update_tray(&a)); // totals over all rows: not on the caller's time
     }
+    if (&s.sync_dir, &s.machine_name) != (&before.sync_dir, &before.machine_name) {
+        let a = app.clone();
+        std::thread::spawn(move || {
+            a.state::<Shell>().engine.scan(); // reads the other computers and writes ours
+            push(&a);
+            update_tray(&a);
+        });
+    }
     if s.renew_alerts && !before.renew_alerts {
         // start from what is known now, so turning it on doesn't announce renewals from earlier today
         let shell = app.state::<Shell>();
@@ -471,6 +480,17 @@ fn export_csv(app: AppHandle, shell: State<Shell>, from: i64, to: i64, name: Str
     }
     let path = d.blocking_save_file()?.into_path().ok()?;
     std::fs::write(&path, shell.engine.export_csv(from, to)).ok()?;
+    Some(path.to_string_lossy().into())
+}
+/// Picks the shared folder for usage from other computers (Settings → Your data). None when cancelled.
+#[tauri::command(async)]
+fn pick_sync_dir(app: AppHandle, shell: State<Shell>) -> Option<String> {
+    let l = shell.lang(&app);
+    let mut d = app.dialog().file().set_title(i18n::t(&l, "dialog.syncDir"));
+    if let Some(cur) = shell.engine.sync_dir() {
+        d = d.set_directory(cur);
+    }
+    let path = d.blocking_pick_folder()?.into_path().ok()?;
     Some(path.to_string_lossy().into())
 }
 /// Drops the usage kept from deleted logs (Settings → Your data). Returns how many logs it was.
@@ -719,7 +739,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, tool_login, check_update, clear_archive, statusline_status, statusline_set, export_csv, open_data_dir, get_autostart, set_autostart, mini, app_info, win_action])
+        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, tool_login, check_update, clear_archive, pick_sync_dir, statusline_status, statusline_set, export_csv, open_data_dir, get_autostart, set_autostart, mini, app_info, win_action])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() != "main" {
