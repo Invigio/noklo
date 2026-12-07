@@ -972,7 +972,21 @@ function limitRow(w, tool, full) {
     else if (w.ratePerHour > 0.05) pace = `<div class="lim-pace good">${t('limit.enough2')}</div>`;
   }
   return `<div class="lim2 ${cls}" title="${title}">${ring(left, cls, key)}<div class="lim-body"><div class="lim-name">${scope}${kind}</div>
-    <div class="lim-when">${when}</div>${pace}</div>${pin}</div>`;
+    <div class="lim-when">${when}</div>${pace}${full && !renewed ? burnSvg(tool, w) : ''}</div>${pin}</div>`;
+}
+// Burn-down of one window: use over this period from the samples the engine keeps (limits.rs add_samples), with
+// a dashed line for an even pace from 0 at the start to 100 % at renewal.
+function burnSvg(tool, w) {
+  if (!w.hours || !w.resetsAt) return '';
+  const h = (state.data.limits?.[tool]?.history || {})[`${w.kind}|${w.scope || ''}`] || [];
+  const end = w.resetsAt, start = end - w.hours * 3600e3, now = Date.now();
+  const pts = h.filter(s => s[2] === end && s[0] >= start).map(s => [s[0], s[1]]);
+  if (pts.length < 2) return '';
+  pts.push([now, w.usedPct]);
+  const W = 200, H = 36, x = ts => ((Math.min(ts, end) - start) / (end - start) * W).toFixed(1), y = p => (H - Math.max(0, Math.min(100, p)) / 100 * (H - 2) - 1).toFixed(1);
+  const line = pts.map(([ts, p]) => `${x(ts)},${y(p)}`).join(' ');
+  return `<svg class="burn" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(t('limit.burnChart'))}"><title>${esc(t('limit.burnChart'))}</title>
+    <line x1="0" y1="${y(0)}" x2="${W}" y2="${y(100)}" class="even"/><line x1="${x(now)}" y1="0" x2="${x(now)}" y2="${H}" class="now"/><polyline points="${line}"/></svg>`;
 }
 function resetCredits(l, compact) {
   const list = (l.resetList || []).filter(c => c.status === 'available').sort((a, b) => (a.expiresAt || 0) - (b.expiresAt || 0));
@@ -1661,6 +1675,7 @@ function renderSettings() {
   $('setAlerts').checked = st.alerts !== false;
   if (focus !== $('setAlertAt')) $('setAlertAt').value = (st.alertAt || [80, 95]).join(', ');
   $('setRenew').checked = st.renewAlerts === true;
+  $('setTrayRing').checked = st.trayRing !== false;
   const per = fx?.perUsd || {};
   $('fxNote').textContent = fx ? t('fx.note', { date: fx.date, src: fx.source || '', rates: favCurrencies().filter(c => c !== 'USD' && per[c]).map(c => `${nf(per[c] >= 100 ? 2 : 4).format(per[c])} ${c}`).join(' · ') }) : t('fx.none');
   renderCurrencyPick();
@@ -1715,6 +1730,7 @@ $('setAlertAt').onchange = e => {
   e.target.value = (v.length ? v : [80, 95]).join(', ');
 };
 $('setRenew').onchange = e => saveSettings({ renewAlerts: e.target.checked });
+$('setTrayRing').onchange = e => saveSettings({ trayRing: e.target.checked });
 
 $('expPeriod').addEventListener('click', e => { const p = e.target.dataset.p; if (p) { state.exportPeriod = p; renderSettings(); } });
 // Settings → Layout → Tools: the tools found on this computer (or with usage) first, in your order; the other

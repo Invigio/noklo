@@ -89,6 +89,8 @@ pub struct Settings {
     pub alert_at: Vec<u32>,
     /// What each plan costs per month, in USD (tool id → price), for "worth N× its price".
     pub plans: HashMap<String, f64>,
+    /// Tray icon with a ring for the tightest plan limit.
+    pub tray_ring: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -138,6 +140,7 @@ impl Default for Settings {
             keep_history: true,
             alert_at: vec![80, 95],
             plans: HashMap::new(),
+            tray_ring: true,
         }
     }
 }

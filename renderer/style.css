@@ -144,6 +144,10 @@ h2 { margin: 0; font-size: 15px; font-weight: 700; }
 .fig-row span { color: var(--graphite); font-size: 16px; font-stretch: 95%; }
 .saved { margin: 10px 0 0; color: var(--graphite); font-size: 14px; }
 .advice { margin: 0 0 12px; font-size: 13.5px; color: var(--ink); background: var(--field); border: 1px solid var(--hair); border-left: 3px solid var(--focus); border-radius: 8px; padding: 9px 12px; }
+.burn { display: block; width: 100%; max-width: 260px; height: 36px; margin-top: 8px; overflow: visible; }
+.burn polyline { fill: none; stroke: var(--c, var(--focus)); stroke-width: 1.6; vector-effect: non-scaling-stroke; }
+.burn .even { stroke: var(--graphite); opacity: .45; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
+.burn .now { stroke: var(--graphite); opacity: .25; vector-effect: non-scaling-stroke; }
 .plans { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
 .plans label { display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
 .plans .money-input input { width: 80px; }

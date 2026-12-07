@@ -10,6 +10,7 @@ mod prices;
 mod protobuf;
 mod statusline;
 mod tools;
+mod trayicon;
 mod updates;
 
 use engine::Engine;
@@ -153,6 +154,23 @@ fn update_tray(app: &AppHandle) {
     let text: String = lines.join("\n").chars().take(127).collect(); // Windows caps tray tooltips at 127 chars
     if let Some(tray) = app.tray_by_id("main") {
         let _ = tray.set_tooltip(Some(&text));
+        // the ring: only redrawn when the rounded % (or on/off) changes
+        static LAST: Mutex<Option<Option<i64>>> = Mutex::new(None);
+        let s = e.settings();
+        let lims: Vec<(String, limits::ToolLimits)> = e.limits.get().into_iter().collect();
+        let pct = if s.tray_ring { trayicon::tightest_pct(&lims, &s.limits_off, now) } else { None };
+        let key = pct.map(|p| p.round() as i64);
+        let mut last = LAST.lock().unwrap();
+        if *last != Some(key) {
+            *last = Some(key);
+            if let Some(base) = app.default_window_icon() {
+                let img = match pct {
+                    Some(p) => tauri::image::Image::new_owned(trayicon::ring(base.rgba(), base.width(), base.height(), 32, p), 32, 32),
+                    None => base.clone().to_owned(),
+                };
+                let _ = tray.set_icon(Some(img));
+            }
+        }
     }
     check_budgets(app, cost, from);
 }
