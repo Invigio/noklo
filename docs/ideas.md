@@ -24,7 +24,7 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 
 | Status | Co | Czas |
 |---|---|---|
-| ⬜ | **Limity Claude ze statusline.** Claude Code podaje `rate_limits` skryptowi statusline. Mały statusline instalowany jednym przyciskiem zapisuje je do pliku. Bez OAuth, koniec z „Refresh sign-in”, dane co kilka sekund. Bonus: „5h 62 % · tydz. 40 % · dziś 12 zł” w terminalu. Niesprawdzone w kodzie Claude Code (wiem z ccburn i Claude-Code-Usage-Monitor). | ~4 h |
+| ✅ | **Limity Claude ze statusline.** Claude Code podaje `rate_limits` skryptowi statusline. Mały statusline instalowany jednym przyciskiem zapisuje je do pliku. Bez OAuth, koniec z „Refresh sign-in”, dane co kilka sekund. Bonus: „5h 62 % · tydz. 40 % · dziś 12 zł” w terminalu. Niesprawdzone w kodzie Claude Code (wiem z ccburn i Claude-Code-Usage-Monitor). | ~4 h |
 | ⬜ | Odświeżanie tokenu Gemini (dziś wygasa po ~1 h, trzeba uruchomić `gemini`). | |
 | ⬜ | Limity Copilota także przy tokenie w systemowym sejfie (dziś tylko zwykły plik). | |
 | ⬜ | Kilka kont Claude/Codex (praca + prywatne), osobne limity. | |
@@ -33,16 +33,16 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 
 | Status | Co | Czas |
 |---|---|---|
-| ⬜ | Plik `state.json` nadpisywany atomowo przy każdej zmianie. | ~1 h |
-| ⬜ | CLI `tallyo today`, `tallyo limits --json` (CodexBar ma tak integracje ze Stream Deckiem, tmux, SketchyBar). | |
+| ✅ | Plik `state.json` nadpisywany atomowo przy każdej zmianie. | ~1 h |
+| ✅ | CLI `tallyo today`, `tallyo limits --json` (CodexBar ma tak integracje ze Stream Deckiem, tmux, SketchyBar). | |
 | ⬜ | Lokalny endpoint HTTP tylko na 127.0.0.1, domyślnie wyłączony (README obiecuje brak otwartego portu). | |
 
 ## 4. Wykresy i tray
 
 | Status | Co | Czas |
 |---|---|---|
-| ⬜ | Ikona w trayu z liczbą lub pierścieniem % najciaśniejszego limitu. | ~3 h |
-| ⬜ | Wykres spalania limitu (burndown). Dane już są: `add_samples` w `limits.rs`. | ~3 h |
+| ✅ | Ikona w trayu z liczbą lub pierścieniem % najciaśniejszego limitu. | ~3 h |
+| ✅ | Wykres spalania limitu (burndown). Dane już są: `add_samples` w `limits.rs`. | ~3 h |
 | ⬜ | Roczny wykres w stylu GitHub contributions. | ~2 h |
 | ⬜ | Karta PNG do udostępnienia („Listopad: 1,2 mld tokenów, $3 400 w cenach API”). | |
 
@@ -50,7 +50,7 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 
 | Status | Co |
 |---|---|
-| ⬜ | Własne progi zamiast stałych 80/95 % (`src-tauri/src/lib.rs:206`). |
+| ✅ | Własne progi zamiast stałych 80/95 % (`src-tauri/src/lib.rs:206`). |
 | ⬜ | „Wykorzystaj, zanim się odnowi”: tydzień odnawia się za 6 h, a zostało 70 %. |
 | ⬜ | Awarie dostawców (status.anthropic.com, status.openai.com). |
 | ⬜ | Globalny skrót do mini okna. |
@@ -60,8 +60,8 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 
 | Status | Co | Czas |
 |---|---|---|
-| ⬜ | **Opłacalność planu:** „$1 840 w cenach API = 9,2× planu Max” + podpowiedź tańszego planu. | ~4 h |
-| ⬜ | **Doradca przełączania:** „Claude 94 %, Codex 12 %, przejdź na Codex”. | ~2 h |
+| ✅ | **Opłacalność planu:** „$1 840 w cenach API = 9,2× planu Max” + podpowiedź tańszego planu. | ~4 h |
+| ✅ | **Doradca przełączania:** „Claude 94 %, Codex 12 %, przejdź na Codex”. | ~2 h |
 | ⬜ | **Planer okna 5-godzinnego:** „wyślij coś o 7:00, limit odnowi się o 12:00”. | ~3 h |
 | ⬜ | **Agent w pętli i nietypowy koszt dnia** (3× średnia), sesja blisko pełnego kontekstu. | ~4 h |
 | ⬜ | **Raport dla klienta:** projekt → PDF/CSV za miesiąc, koszt i czas pracy agenta. | ~5 h |
@@ -89,7 +89,7 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 ## 9. Drobne rzeczy zostawione z 0.3.0
 
 - Liczba wywołań w scalonej sesji może być zawyżona (Copilot z eksportem OTEL, migracja OpenCode z JSON do SQLite).
-- Wersja portable zostawia pusty folder `%LOCALAPPDATA%\tallyo\sqlite`, a README obiecuje dane obok exe.
+- ~~Wersja portable zostawia pusty folder `%LOCALAPPDATA%\tallyo\sqlite`~~ naprawione 2026-12-07 (pusty folder kopii jest usuwany).
 - Kopie SQLite zablokowane przez system usuwane dopiero przy następnym starcie.
 - Przewidywalna nazwa zapasowego folderu tymczasowego, gdy brak folderu cache.
 - Copilot czyta tylko `config.json`.
@@ -123,7 +123,6 @@ Pytania bez odpowiedzi (nie dało się sprawdzić bez prawdziwych danych albo to
 ## Proponowana kolejność
 
 1. ~~Archiwum historii (pkt 0)~~ zrobione.
-2. Limity Claude ze statusline (pkt 2), ~4 h.
-3. Opłacalność planu + doradca przełączania (pkt 6), ~6 h.
-4. Ikona tray z % + burndown (pkt 4), ~6 h.
-5. `state.json` + CLI, własne progi, wiele komputerów.
+2. ~~Limity Claude ze statusline~~, ~~opłacalność planu + doradca~~, ~~tray z % + burndown~~, ~~`status.json` + `tallyo-cli`~~, ~~własne progi~~: zrobione 2026-12-07.
+3. Następne: wiele komputerów (pkt 7), „wykorzystaj, zanim się odnowi” (pkt 5), `tallyo-cli` w paczkach release.
+Uwaga: doradca nie podpowiada jeszcze tańszego planu (potrzebna historia szczytów z kilku miesięcy).

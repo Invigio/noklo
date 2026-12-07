@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.4.0 beta (unreleased)
+
+### New
+- **Claude limits from Claude Code's status line.** Settings → Claude Code status line → "Add to Claude Code". After each answer Claude Code hands its 5-hour and weekly limits to the status line (Pro, Max and Ultra); Tallyo saves them, so the limits keep coming even when the sign-in has expired, and show within seconds. Your own status line keeps showing (Tallyo runs it), a backup of `~/.claude/settings.json` is kept, and "Remove" puts everything back.
+- **Plan value.** Settings → Money → Plan prices: what each plan costs you a month. Overview (month) and Limits then say how many times that price this month's usage would cost at API prices.
+- **Switch advice.** When one tool's limit is at 85% or more and another's is under 50%, Overview says so, with the renewal time.
+- **Limit ring on the tray icon** for your tightest limit: green, amber from 80%, red from 95% (Settings → Behaviour).
+- **Burn-down chart** under each limit in Limits: use over the period so far, with an even-pace line.
+- **Your own notification levels** instead of the fixed 80% and 95% (Settings → Behaviour, up to 4).
+- **`status.json` and `tallyo-cli`.** The app rewrites `status.json` in its data folder whenever the numbers change (today, week, month, limits), for status bars and scripts. `tallyo-cli [today|week|month|limits] [--json]` prints it in a terminal (built with `npm run build:exe`; not in the release downloads yet).
+
+### Fixed
+- No empty `tallyo\sqlite` folder is left in the cache folder after reading a SQLite store.
+
 ## 0.3.0 beta (2026-12-04)
 
 Sixteen more AI coding tools, in beta. If you only use Antigravity, Claude Code and Codex, nothing changes on screen: a tool shows up only once it has usage on your computer.

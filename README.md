@@ -135,7 +135,10 @@ Each login token goes **only** to its own provider and is never stored, logged o
 ## FAQ
 
 **Claude limits say my sign-in expired.**
-Claude Code refreshes its login when you use it. Run `claude` once and the limits come back within 3 minutes. Tallyo never refreshes the token itself, so it can't break your login.
+Claude Code refreshes its login when you use it. Run `claude` once and the limits come back within 3 minutes. Tallyo never refreshes the token itself, so it can't break your login. Or add Tallyo's status line (Settings → Claude Code status line): Claude Code then hands Tallyo its limits after every answer, no sign-in needed (Pro, Max and Ultra). It writes `statusLine` into `~/.claude/settings.json`, keeps a backup next to it, still shows a status line you already had, and "Remove" undoes it.
+
+**Can other programs read the numbers?**
+Yes: the app rewrites `status.json` in its data folder (Settings → Your data → Open folder) whenever usage or limits change. In a terminal, `tallyo-cli` prints it: `tallyo-cli today`, `tallyo-cli limits --json`.
 
 **Antigravity limits show an old state.**
 Antigravity serves its quota only while the app is open. When it's closed, Tallyo shows the last known numbers, and marks a limit as renewed once its renewal time has passed.

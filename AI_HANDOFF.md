@@ -5,7 +5,7 @@ Release 0.3.0 beta (branch `feat/more-tools`): 16 more AI coding tools on top of
 
 ## 2. Current Status & Progress
 0.3.0 beta is committed on `feat/more-tools` (39 commits, not pushed, not tagged, not merged). Final whole-branch review: ready to merge. The owner has not yet chosen: merge locally, push + pull request, or keep the branch.
-All ideas (audit + parked follow-ups), with status, are in `docs/ideas.md`. History archive done (2026-12-07, not committed yet): usage of deleted logs is kept. Next open items: `docs/ideas.md` section 2 onwards.
+All ideas (audit + parked follow-ups), with status, are in `docs/ideas.md`. 2026-12-07, committed locally on `feat/more-tools` (owner: keep it local, no push yet): history archive, configurable alert levels, Claude limits from the status line (`statusline.rs`), plan prices + plan value + switch advice (`advisor.rs`), tray limit ring (`trayicon.rs`) + burn-down chart, `status.json` + `tallyo-cli` (`src/bin/tallyo-cli.rs`), no empty SQLite copies folder. CHANGELOG lists them under 0.4.0 (unreleased; versions still say 0.3.0). Open: multi-machine data, `tallyo-cli` in release bundles, cheaper-plan advice.
 0.2.1 beta (2026-12-03) is the released version on `main`.
 
 ## 3. Verified Architecture & Stack
@@ -43,7 +43,7 @@ Tauri 2 (Rust engine in `src-tauri/src`), plain HTML/CSS/JS UI in `renderer/`. T
 - Node 24 over WebView2 / headless Edge remote debugging (stress test, screenshots of `renderer/index.html?mock=<state.json>`).
 
 ## 7. Empirical Verification & Test Results
-- `npm test`: 168 passed, 1 ignored (the speed test).
+- `npm test`: 183 passed + 2 (tallyo-cli), 1 ignored (the speed test).
 - `npm run test:stress`: 33/34 on the final build; the failed scenario ("projects: folders + own period", one 1.8 s spike right after the build) passed 3/3 on re-run.
 - Regression vs 0.2.1 (`--dump-state`, same `TT_DATA_DIR`): Antigravity/Claude/Codex rows and sessions identical except the hour(s) still being written by a live session.
 - Speed (owner's machine, no new tool installed): steady scan +3.45 ms with all tools (budget 5 ms) vs the first three only; listing the 16 new tools 2.2 ms.
@@ -57,6 +57,9 @@ Tauri 2 (Rust engine in `src-tauri/src`), plain HTML/CSS/JS UI in `renderer/`. T
 - The beta readers are checked only against formats published by tokscale/ccusage, not real files. Expect issues via the "A tool counts wrong" form.
 - Copilot scope names ("Premium requests", "Chat", "Completions") and Gemini model ids are not translated.
 - The stress test is Windows-only and needs a release build. A run with `TT_DATA_DIR` is its own instance.
+
+- **Status line (2026-12-07):** `tallyo --statusline` (handled before the single-instance plugin) reads Claude Code's stdin JSON, saves `rate_limits` to `<cache dir>/tallyo/claude-statusline.json`, prints "5h 62% · 7d 40%" or runs the user's previous status line (kept in `claude-statusline-prev.json`; Git Bash, else cmd on Windows). `limits::claude()` = OAuth + `statusline::overlay`; `Limits::poll` also lays a new reading over the state without a request. Install/remove only from Settings (`statusline_set`), backup `settings.json.tallyo-backup`; `serde_json` has `preserve_order` so the user's key order stays. `rate_limits` is documented at https://code.claude.com/docs/en/statusline (Pro/Max/Ultra, after the first answer).
+- **GUI exe and terminals:** `Tallyo.exe` is a Windows-subsystem program: pipes work (status line), a console doesn't. That is why `tallyo-cli` is a separate console binary (`default-run = "tallyo"` in Cargo.toml).
 
 ## 9. Security & Guardrail Notes
 - Owner rule: no `Co-Authored-By` / Claude attribution lines in commit messages.
