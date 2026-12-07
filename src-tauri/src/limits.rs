@@ -338,7 +338,16 @@ fn claude_credentials() -> Option<Value> {
     None
 }
 
+/// Claude limits: the OAuth usage endpoint, with the latest status-line reading laid over it (see statusline.rs).
 pub fn claude() -> ToolLimits {
+    let r = claude_oauth();
+    match crate::statusline::read() {
+        Some(sl) => crate::statusline::overlay(r, &sl, now_ms()),
+        None => r,
+    }
+}
+
+fn claude_oauth() -> ToolLimits {
     let Some(cred) = claude_credentials() else { return status("login") };
     let o = cred.get("claudeAiOauth").cloned().unwrap_or(Value::Null);
     let Some(token) = o.get("accessToken").and_then(Value::as_str) else { return status("login") };
@@ -866,13 +875,32 @@ impl Limits {
             }
             due
         };
-        if due.is_empty() {
+        // A new Claude status-line reading between two reads: laid over the last numbers at once, no request.
+        let claude_due = due.iter().any(|(k, _)| *k == "claude");
+        let reading = if !claude_due && !is_off("claude") && self.sources.iter().any(|(k, _, _)| *k == "claude") {
+            crate::statusline::read().filter(|r| {
+                let mut lr = self.last_run.lock().unwrap();
+                let fresh = lr.get("claude-statusline").map_or(true, |t| r.at > *t);
+                lr.insert("claude-statusline".into(), r.at);
+                fresh
+            })
+        } else {
+            None
+        };
+        if due.is_empty() && reading.is_none() {
             return dropped;
         }
-        let results: Vec<(&str, ToolLimits)> = std::thread::scope(|s| {
+        let mut results: Vec<(&str, ToolLimits)> = std::thread::scope(|s| {
             let hs: Vec<_> = due.iter().map(|(k, f)| (*k, s.spawn(*f))).collect();
             hs.into_iter().map(|(k, h)| (k, h.join().unwrap_or_else(|_| ToolLimits { detail: Some("crashed".into()), ..status("error") }))).collect()
         });
+        if let Some(r) = reading {
+            let base = self.state.lock().unwrap().get("claude").cloned().unwrap_or_else(|| status("login"));
+            let out = crate::statusline::overlay(base, &r, now);
+            if out.status == "ok" {
+                results.push(("claude", out));
+            }
+        }
         let mut changed = dropped;
         let mut state = self.state.lock().unwrap();
         for (k, mut r) in results {

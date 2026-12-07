@@ -1652,6 +1652,7 @@ function renderSettings() {
   renderOrderList($('navOrder'), 'nav', navOrder.map(id => ({ id, label: t('nav.' + id), locked: id === 'overview' || id === 'settings' })));
   $('dataDir').textContent = state.data.dataDir || '';
   $('setKeep').checked = st.keepHistory !== false;
+  if (slState) renderStatusline(); else loadStatusline();
   const archived = state.data.archive?.files || 0;
   $('archRow').hidden = !archived;
   $('archNote').textContent = t('set.archived', { n: nf(0).format(archived) });
@@ -1794,6 +1795,19 @@ $('csvBtn').onclick = async () => {
   $('csvNote').textContent = res ? t('export.saved', { path: res }) : '';
 };
 $('openData').onclick = () => tt.openDataDir();
+// Settings → Claude Code status line: install or remove ours (it writes Claude Code's settings, so only on a click)
+let slState = null;
+function renderStatusline() {
+  const s = slState || {}, b = $('slBtn'), n = $('slNote');
+  b.textContent = s.installed && !s.otherCopy ? t('set.slOff') : t('set.slOn');
+  n.textContent = s.installed && s.otherCopy ? t('set.slCopy') : s.installed ? (s.readingAt ? t('set.slLast', { t: ago(s.readingAt) }) : t('set.slWaiting')) : s.other ? t('set.slKeeps', { cmd: s.other }) : '';
+}
+async function loadStatusline() { try { slState = await tt.statusline(); } catch (e) { console.error(e); } renderStatusline(); }
+$('slBtn').onclick = async () => {
+  const b = $('slBtn'); b.disabled = true;
+  try { slState = await tt.setStatusline(!(slState?.installed && !slState?.otherCopy)); } catch (e) { showToast(String(e)); }
+  b.disabled = false; renderStatusline();
+};
 $('setKeep').onchange = e => saveSettings({ keepHistory: e.target.checked });
 // Clearing can't be undone, so it takes a second click within 4 s.
 let archSure = 0;

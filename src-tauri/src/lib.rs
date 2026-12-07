@@ -7,6 +7,7 @@ mod i18n;
 mod limits;
 mod prices;
 mod protobuf;
+mod statusline;
 mod tools;
 mod updates;
 
@@ -453,6 +454,22 @@ fn clear_archive(app: AppHandle, shell: State<Shell>) -> usize {
     push(&app);
     n
 }
+/// Claude Code status line: whether ours is in Claude's settings, and when the last reading came.
+#[tauri::command(async)]
+fn statusline_status() -> Value {
+    std::env::current_exe().map(|e| statusline::current_status(&e)).unwrap_or(Value::Null)
+}
+/// Puts our status line into Claude Code's settings (on a click in Settings only), or takes it out again.
+#[tauri::command(async)]
+fn statusline_set(on: bool) -> Result<Value, String> {
+    let exe = std::env::current_exe().map_err(|e| e.to_string())?;
+    if on {
+        statusline::install(&exe)?;
+    } else {
+        statusline::remove()?;
+    }
+    Ok(statusline::current_status(&exe))
+}
 /// Opens a web page in the default browser (only https, e.g. the price source).
 #[tauri::command]
 fn open_url(app: AppHandle, url: String) {
@@ -649,6 +666,11 @@ fn dump_state(path: &str) {
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let args: Vec<String> = std::env::args().collect();
+    // Claude Code's status line (installed from Settings): read stdin, save the limits, print a line, exit.
+    if args.iter().any(|a| a == "--statusline") {
+        statusline::run_cli();
+        return;
+    }
     if let Some(i) = args.iter().position(|a| a == "--dump-state") {
         dump_state(args.get(i + 1).map(String::as_str).unwrap_or("state.json"));
         return;
@@ -671,7 +693,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, tool_login, check_update, clear_archive, export_csv, open_data_dir, get_autostart, set_autostart, mini, app_info, win_action])
+        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, tool_login, check_update, clear_archive, statusline_status, statusline_set, export_csv, open_data_dir, get_autostart, set_autostart, mini, app_info, win_action])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() != "main" {
