@@ -4,7 +4,8 @@
 Release 0.3.0 beta (branch `feat/more-tools`): 16 more AI coding tools on top of Antigravity, Claude Code and Codex, 19 in all, read from their local logs, plus Gemini CLI and Copilot limits. A user with only the first three must see the same app as before. Spec (Polish): `docs/superpowers/specs/2026-12-03-more-tools-design.md`.
 
 ## 2. Current Status & Progress
-0.3.0 beta is committed on `feat/more-tools` (not pushed, not tagged, not merged). Next: owner review, merge to `main`, tag `v0.3.0`; the release workflow builds a draft release that the owner publishes by hand.
+0.3.0 beta is committed on `feat/more-tools` (39 commits, not pushed, not tagged, not merged). Final whole-branch review: ready to merge. The owner has not yet chosen: merge locally, push + pull request, or keep the branch.
+All ideas (audit + parked follow-ups), with status, are in `docs/ideas.md`. History archive done (2026-12-07, not committed yet): usage of deleted logs is kept. Next open items: `docs/ideas.md` section 2 onwards.
 0.2.1 beta (2026-12-03) is the released version on `main`.
 
 ## 3. Verified Architecture & Stack
@@ -38,25 +39,32 @@ Tauri 2 (Rust engine in `src-tauri/src`), plain HTML/CSS/JS UI in `renderer/`. T
 
 ## 6. Tools, MCPs, CLIs & Subagents Used
 - `cargo test` (`npm test`); speed: `cargo test --release --manifest-path src-tauri/Cargo.toml --lib scan_cost_without_new_tools -- --ignored --nocapture`.
-- `CARGO_TARGET_DIR=src-tauri/alt npx tauri build --no-bundle` while the installed exe runs. Output: `src-tauri/src-tauri/alt/release/tallyo.exe`. `tallyo.exe --dump-state <file>` (with `TT_DATA_DIR`) writes the UI state for engine comparisons.
+- `npm run build:exe`: release build without installers, copied to `Tallyo.exe` in the repo root (the one current build; `scripts/copy-build.mjs`). Run the root copy, so the build in `src-tauri/target` is never locked; close it before the next build so the copy can be replaced. `tallyo.exe --dump-state <file>` (with `TT_DATA_DIR`) writes the UI state for engine comparisons.
 - Node 24 over WebView2 / headless Edge remote debugging (stress test, screenshots of `renderer/index.html?mock=<state.json>`).
 
 ## 7. Empirical Verification & Test Results
-- `npm test`: 160 passed, 1 ignored (the speed test).
-- `npm run test:stress`: 34/34 on the 0.3.0 build.
+- `npm test`: 168 passed, 1 ignored (the speed test).
+- `npm run test:stress`: 33/34 on the final build; the failed scenario ("projects: folders + own period", one 1.8 s spike right after the build) passed 3/3 on re-run.
 - Regression vs 0.2.1 (`--dump-state`, same `TT_DATA_DIR`): Antigravity/Claude/Codex rows and sessions identical except the hour(s) still being written by a live session.
-- Speed (owner's machine, no new tool installed): steady scan +2.4 ms with all tools vs the first three only; listing the 16 new tools 2.2 ms.
+- Speed (owner's machine, no new tool installed): steady scan +3.45 ms with all tools (budget 5 ms) vs the first three only; listing the 16 new tools 2.2 ms.
 - Translations: all 20 languages have the 13 new keys with matching `{placeholders}`; no new gaps versus 0.2.1 (some legacy en-only keys such as `tray.*` live in `i18n.rs` instead).
 
 ## 8. Known Blockers & Failed Approaches
+- **History archive (fixed 2026-12-07):** a log gone from disk is kept in `cache-v4.json` as `CacheEntry.gone` (serde default, cache version unchanged): events stay, meta is cut to the project (no sessions, no Codex limits). Live entries aggregate before archived ones, so a message in both is booked under the live copy. A file that comes back is re-parsed. Setting `keepHistory` (default on; off = old behaviour, archive dropped at the next scan); `clear_archive` command + Settings → Your data ("Clear archive" needs a second click within 4 s). State: `archive.files`; `files` counts only logs on disk. Tests: `deleted_log_keeps_its_usage`, `archive_off_drops_deleted_logs`, `clear_archive_drops_only_deleted_logs`.
+- Parked from 0.3.0: merged-session call counts may over-count (Copilot OTEL, OpenCode migration); portable build leaves an empty `%LOCALAPPDATA%\tallyo\sqlite`; locked SQLite copies are swept only at next launch; Gemini token never refreshed; Copilot limits only with a plain-text token; Kiro reasoning always 0.
+- Smaller limits accepted in review and open questions (Copilot internal API terms, Antigravity writing into `~/.gemini/tmp`, translation quality): `docs/ideas.md` section 9.
+- Build tip: no more `CARGO_TARGET_DIR=src-tauri/alt`; use `npm run build:exe` and run the root `Tallyo.exe`. Old builds and the old portable `TokenTracker-data/` in the root were deleted on 2026-12-07 (real data is in `%APPDATA%\io.github.tokentracker\data`).
 - The beta readers are checked only against formats published by tokscale/ccusage, not real files. Expect issues via the "A tool counts wrong" form.
 - Copilot scope names ("Premium requests", "Chat", "Completions") and Gemini model ids are not translated.
 - The stress test is Windows-only and needs a release build. A run with `TT_DATA_DIR` is its own instance.
 
 ## 9. Security & Guardrail Notes
-- Never commit `*.exe` (an old `Token Tracker-old.exe` sits in the repo root).
+- Owner rule: no `Co-Authored-By` / Claude attribution lines in commit messages.
+- Do not push, tag, merge or open a PR without the owner's explicit OK.
+- Never commit `*.exe` (`Tallyo.exe` in the root is git-ignored).
 - README screenshots use synthetic data only.
 - Each login token goes only to its own provider (Gemini: `cloudcode-pa.googleapis.com`; Copilot: `api.github.com`), never stored or logged. `login_cmd` comes from the registry, never from the UI.
 
 ## 10. Exact Next Action (< 2 min) & Acceptance Criteria
-Owner: review `feat/more-tools` (start with Settings → Layout → Tools → "Show all supported tools"), then merge to `main` and push tag `v0.3.0`. Acceptance: the draft release's portable zip starts, shows "Tallyo 0.3.0", and with only Antigravity/Claude/Codex looks like 0.2.1 apart from the "Fetch limits" switches.
+Owner: choose how to integrate `feat/more-tools` (merge / pull request / keep). Then: review it (start with Settings → Layout → Tools → "Show all supported tools"), then merge to `main` and push tag `v0.3.0`. Acceptance: the draft release's portable zip starts, shows "Tallyo 0.3.0", and with only Antigravity/Claude/Codex looks like 0.2.1 apart from the "Fetch limits" switches.
+The history archive is done; next from `docs/ideas.md`: Claude limits from the statusline (section 2).

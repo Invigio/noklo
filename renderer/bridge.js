@@ -23,6 +23,7 @@
       checkUpdate: () => call('check_update'),
       exportCsv: (from, to, name) => call('export_csv', { from: Math.round(from), to: Math.round(to), name }),
       openDataDir: () => call('open_data_dir'),
+      clearArchive: () => call('clear_archive'),
       getAutostart: () => call('get_autostart'),
       setAutostart: on => call('set_autostart', { on }),
       openMini: () => call('mini', { open: true }),
@@ -47,7 +48,7 @@
     setSettings: p => load().then(s => (Object.assign(s.settings, p), s.settings)),
     refreshLimits: () => load().then(s => s.limits), refreshPrices: () => load().then(s => s.prices),
     getPriceHistory: () => Promise.resolve({ prices: [], used: {} }), openUrl: url => window.open(url), toolLogin: () => Promise.resolve(false), claudeLogin: () => Promise.resolve(false), checkUpdate: () => Promise.resolve({ available: false }),
-    exportCsv: () => Promise.resolve(null), openDataDir: () => { }, openMini: () => { }, closeMini: () => { }, setChrome: () => { },
+    exportCsv: () => Promise.resolve(null), openDataDir: () => { }, clearArchive: () => Promise.resolve(0), openMini: () => { }, closeMini: () => { }, setChrome: () => { },
     win: () => { }, onUpdate: () => () => { }, onSettings: () => () => { },
   };
 })();

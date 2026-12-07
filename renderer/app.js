@@ -1650,6 +1650,10 @@ function renderSettings() {
   const navOrder = (st.nav || []).map(x => x.id).filter(v => VIEWS.includes(v)); for (const v of VIEWS) if (!navOrder.includes(v)) navOrder.push(v);
   renderOrderList($('navOrder'), 'nav', navOrder.map(id => ({ id, label: t('nav.' + id), locked: id === 'overview' || id === 'settings' })));
   $('dataDir').textContent = state.data.dataDir || '';
+  $('setKeep').checked = st.keepHistory !== false;
+  const archived = state.data.archive?.files || 0;
+  $('archRow').hidden = !archived;
+  $('archNote').textContent = t('set.archived', { n: nf(0).format(archived) });
   $('verText').textContent = t('about.version', { v: tt.version || '' });
 }
 // A change shows at once; saving runs behind it, one call at a time, with changes made meanwhile merged into
@@ -1783,6 +1787,16 @@ $('csvBtn').onclick = async () => {
   $('csvNote').textContent = res ? t('export.saved', { path: res }) : '';
 };
 $('openData').onclick = () => tt.openDataDir();
+$('setKeep').onchange = e => saveSettings({ keepHistory: e.target.checked });
+// Clearing can't be undone, so it takes a second click within 4 s.
+let archSure = 0;
+$('archClear').onclick = async () => {
+  const b = $('archClear');
+  if (Date.now() - archSure > 4000) { archSure = Date.now(); b.textContent = t('set.archSure'); setTimeout(() => { if (Date.now() - archSure >= 4000) b.textContent = t('set.archClear'); }, 4100); return; }
+  archSure = 0; b.disabled = true;
+  try { await tt.clearArchive(); } catch (e) { console.error(e); }
+  b.disabled = false; b.textContent = t('set.archClear');
+};
 $('limitsRefresh').onclick = async () => {
   const b = $('limitsRefresh'); b.textContent = t('limit.checking');
   try { state.data.limits = await tt.refreshLimits(); render(); } finally { b.textContent = t('limit.check'); }

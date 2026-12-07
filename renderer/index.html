@@ -200,6 +200,14 @@
             <div class="set-label"><b data-i18n="set.folder">Folder</b><span class="note" data-i18n="set.dataNote"></span><code id="dataDir"></code></div>
             <button class="ghost" id="openData" data-i18n="set.openData">Open folder</button>
           </div>
+          <label class="set-row switch-row">
+            <div class="set-label"><b data-i18n="set.keep">Keep usage of deleted logs</b><span class="note" data-i18n="set.keepNote"></span></div>
+            <input type="checkbox" class="toggle-sw" id="setKeep">
+          </label>
+          <div class="set-row" id="archRow" hidden>
+            <div class="set-label"><span class="note" id="archNote"></span></div>
+            <button class="ghost" id="archClear" data-i18n="set.archClear">Clear archive</button>
+          </div>
         </div>
 
         <div class="set-card">

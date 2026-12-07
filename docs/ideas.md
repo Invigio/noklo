@@ -1,0 +1,129 @@
+# Tallyo: wszystkie pomysły (stan na 2026-12-07)
+
+Jedna lista wszystkiego, co padło w audycie (`docs/feature-audit.md`) i w pracy nad 0.3.0.
+Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do naprawy, ⬜ otwarte.
+
+## 0. Do naprawy najpierw
+
+| Status | Co | Gdzie | Czas |
+|---|---|---|---|
+| ✅ | **Znika historia starsza niż 30 dni.** Naprawione 2026-12-07: zużycie usuniętych logów zostaje (`CacheEntry.gone`), przełącznik i „Wyczyść archiwum” w Ustawieniach → Twoje dane. Claude Code kasuje logi po 30 dniach, a Tallyo wyrzuca z cache każdy plik, którego już nie ma. „Rok” i „Całość” po cichu maleją. Poprawka: archiwum usuniętych logów, w Ustawieniach „Zachowuj historię po usunięciu logów” (domyślnie wł.) i „Wyczyść archiwum”. | `src-tauri/src/engine.rs:271` `c.retain(\|k, _\| seen.contains(k))` | 2–4 h |
+
+## 1. Więcej narzędzi
+
+| Status | Co |
+|---|---|
+| ✅ | Rejestr narzędzi „jeden plik = jedno narzędzie” (`tools.rs`, `collectors/*.rs`). |
+| ✅ | Gemini CLI, Qwen Code, OpenCode, Pi, Kimi, Droid, Copilot CLI, Grok, Amp, Cline, Roo Code, Kilo Code, Goose, Zed, Mux, Kiro CLI (0.3.0 beta). |
+| ✅ | Limity Gemini CLI i Copilota. |
+| ⬜ | Cursor (brak stabilnego logu, ciasteczka przeglądarki). |
+| ⬜ | Windsurf, Crush (tylko koszt), Kiro IDE (brak liczby tokenów), JetBrains AI (tylko limity). |
+| ⬜ | Etap B: platformy z kluczem API (OpenAI, Anthropic Console, OpenRouter itd.). Odrzucone na zawsze: ciasteczka przeglądarki (etap C). |
+
+## 2. Limity i logowanie
+
+| Status | Co | Czas |
+|---|---|---|
+| ⬜ | **Limity Claude ze statusline.** Claude Code podaje `rate_limits` skryptowi statusline. Mały statusline instalowany jednym przyciskiem zapisuje je do pliku. Bez OAuth, koniec z „Refresh sign-in”, dane co kilka sekund. Bonus: „5h 62 % · tydz. 40 % · dziś 12 zł” w terminalu. Niesprawdzone w kodzie Claude Code (wiem z ccburn i Claude-Code-Usage-Monitor). | ~4 h |
+| ⬜ | Odświeżanie tokenu Gemini (dziś wygasa po ~1 h, trzeba uruchomić `gemini`). | |
+| ⬜ | Limity Copilota także przy tokenie w systemowym sejfie (dziś tylko zwykły plik). | |
+| ⬜ | Kilka kont Claude/Codex (praca + prywatne), osobne limity. | |
+
+## 3. Otwarcie na inne programy
+
+| Status | Co | Czas |
+|---|---|---|
+| ⬜ | Plik `state.json` nadpisywany atomowo przy każdej zmianie. | ~1 h |
+| ⬜ | CLI `tallyo today`, `tallyo limits --json` (CodexBar ma tak integracje ze Stream Deckiem, tmux, SketchyBar). | |
+| ⬜ | Lokalny endpoint HTTP tylko na 127.0.0.1, domyślnie wyłączony (README obiecuje brak otwartego portu). | |
+
+## 4. Wykresy i tray
+
+| Status | Co | Czas |
+|---|---|---|
+| ⬜ | Ikona w trayu z liczbą lub pierścieniem % najciaśniejszego limitu. | ~3 h |
+| ⬜ | Wykres spalania limitu (burndown). Dane już są: `add_samples` w `limits.rs`. | ~3 h |
+| ⬜ | Roczny wykres w stylu GitHub contributions. | ~2 h |
+| ⬜ | Karta PNG do udostępnienia („Listopad: 1,2 mld tokenów, $3 400 w cenach API”). | |
+
+## 5. Powiadomienia
+
+| Status | Co |
+|---|---|
+| ⬜ | Własne progi zamiast stałych 80/95 % (`src-tauri/src/lib.rs:206`). |
+| ⬜ | „Wykorzystaj, zanim się odnowi”: tydzień odnawia się za 6 h, a zostało 70 %. |
+| ⬜ | Awarie dostawców (status.anthropic.com, status.openai.com). |
+| ⬜ | Globalny skrót do mini okna. |
+| ⬜ | Tygodniowe podsumowanie w poniedziałek. |
+
+## 6. Czego nie ma nikt
+
+| Status | Co | Czas |
+|---|---|---|
+| ⬜ | **Opłacalność planu:** „$1 840 w cenach API = 9,2× planu Max” + podpowiedź tańszego planu. | ~4 h |
+| ⬜ | **Doradca przełączania:** „Claude 94 %, Codex 12 %, przejdź na Codex”. | ~2 h |
+| ⬜ | **Planer okna 5-godzinnego:** „wyślij coś o 7:00, limit odnowi się o 12:00”. | ~3 h |
+| ⬜ | **Agent w pętli i nietypowy koszt dnia** (3× średnia), sesja blisko pełnego kontekstu. | ~4 h |
+| ⬜ | **Raport dla klienta:** projekt → PDF/CSV za miesiąc, koszt i czas pracy agenta. | ~5 h |
+| ⬜ | Skuteczność cache per projekt z podpowiedzią. | |
+| ⬜ | Analiza sesji: wywołania narzędzi (Edit, Bash, Read), subagenci, najdroższe sesje. | |
+| ⬜ | Notatki i tagi do dni lub projektów, widoczne na wykresie. | |
+| ⬜ | Prognoza miesiąca jako przedział („$1 600–$2 100”). | |
+
+## 7. Wiele komputerów
+
+| Status | Co |
+|---|---|
+| ⬜ | Łączenie danych z kilku komputerów przez folder synchronizowany (OneDrive, Syncthing), podział na maszyny. |
+
+## 8. Jakość i dystrybucja
+
+| Status | Co | Czas |
+|---|---|---|
+| ⬜ | Automatyczna aktualizacja (Tauri updater). | ~3 h + klucz |
+| ⬜ | Podpisywanie kodu (SmartScreen, Gatekeeper). | koszt certyfikatu |
+| ⬜ | winget / Scoop / Homebrew cask. | ~1 h każdy |
+| ⬜ | Języki RTL (arabski, hebrajski). | |
+| ⬜ | Dostępność: tekst zamiast wykresu dla czytników, klawiatura w kalendarzu. | |
+
+## 9. Drobne rzeczy zostawione z 0.3.0
+
+- Liczba wywołań w scalonej sesji może być zawyżona (Copilot z eksportem OTEL, migracja OpenCode z JSON do SQLite).
+- Wersja portable zostawia pusty folder `%LOCALAPPDATA%\tallyo\sqlite`, a README obiecuje dane obok exe.
+- Kopie SQLite zablokowane przez system usuwane dopiero przy następnym starcie.
+- Przewidywalna nazwa zapasowego folderu tymczasowego, gdy brak folderu cache.
+- Copilot czyta tylko `config.json`.
+- Kiro CLI: „reasoning” zawsze 0.
+- Żaden nowy czytnik nie był sprawdzony na prawdziwych plikach (żadne z tych narzędzi nie jest tu zainstalowane).
+- Nazwy limitów Copilota i id modeli Gemini nie są tłumaczone.
+
+Ograniczenia, które recenzja świadomie zostawiła (do poprawy, gdy ktoś zgłosi):
+- Powrót do starszej wersji wymusza pełne ponowne czytanie logów (wpis w CHANGELOG).
+- Ponowne próby kopii SQLite bez odstępu; jeśli kopia się nie uda, zostają poprzednie dane.
+- Klucze Qwen i Kimi w ostateczności biorą czas zmiany pliku, a Gemini nazwę pliku. Skopiowany lub przemianowany plik może się policzyć dwa razy.
+- Gemini w trybie bez okna (headless) zawsze odejmuje tokeny cache. Ta ścieżka nie ma testu.
+- Projekt Qwen pokazany jako nazwa folderu.
+- Pi pomija część rekordów, więc może zaniżać.
+- Copilot: która kopia sesji wygrywa, zależy od kolejności w HashMap (tylko etykieta projektu/modelu).
+- Droid czyta zapis rozmowy dwa razy i nie ma limitu 128 MB (tylko wydajność).
+- Copilot OTEL i Amp pomijają `total - (in + out)`.
+- Grok: numer tury wpływa tylko na grupowanie.
+- Cline, Roo, Kilo ignorują `deleted_api_reqs` (tak samo jak tokscale).
+- Mux i Zed: sumy z całego życia wątku są przypisane do jednej chwili.
+- Goose: wiersz w ledgerze z zerowym wejściem i wyjściem jest pomijany.
+- Gemini: modele inne niż Pro/Flash mają osobne okno.
+- Brak testu statusu `UNSUPPORTED_CLIENT` dla Gemini.
+- Folder usunięty i utworzony ponownie jest obserwowany dopiero po `add_new` (co 5 min) lub ponownym skanie (20 s).
+
+Pytania bez odpowiedzi (nie dało się sprawdzić bez prawdziwych danych albo to decyzja właściciela):
+- Czy wysyłanie nagłówków klienta VS Code/Copilot Chat do wewnętrznego API `copilot_internal/user` jest zgodne z regulaminem GitHuba.
+- Czy Antigravity CLI też zapisuje czaty w `~/.gemini/tmp` (wtedy Gemini mógłby liczyć je podwójnie; Gemini czyta tylko `tmp/*/chats` i pomija `antigravity*`).
+- Jakość 20 tłumaczeń: sprawdzone jest tylko, że klucze istnieją.
+
+## Proponowana kolejność
+
+1. ~~Archiwum historii (pkt 0)~~ zrobione.
+2. Limity Claude ze statusline (pkt 2), ~4 h.
+3. Opłacalność planu + doradca przełączania (pkt 6), ~6 h.
+4. Ikona tray z % + burndown (pkt 4), ~6 h.
+5. `state.json` + CLI, własne progi, wiele komputerów.

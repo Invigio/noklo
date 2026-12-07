@@ -12,6 +12,9 @@ Sixteen more AI coding tools, in beta. If you only use Antigravity, Claude Code 
 - **"Refresh sign-in" for any tool that renews its sign-in when started** (Claude Code, Gemini CLI): the button opens a terminal with the tool's own command.
 - **Settings → Layout → Tools** lists the tools found on this computer first; "Show all supported tools" unfolds the rest, marked "Not found on this computer".
 
+### Fixed
+- **History no longer shrinks when a tool deletes its logs.** Claude Code removes logs older than 30 days, and Tallyo used to forget their usage, so "Year" and "All" got smaller over time. Now the usage of a deleted log is kept (sessions from it are no longer listed). Settings → Your data has a switch for this (on by default) and "Clear archive". Usage already lost before this version can't be brought back.
+
 ### Changed
 - Each tool has its own colour, readable in the light and dark theme. Antigravity, Claude Code and Codex keep theirs.
 - Your usage numbers for Antigravity, Claude Code and Codex are unchanged (checked against 0.2.1 on the same logs).

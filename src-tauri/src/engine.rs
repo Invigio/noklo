@@ -83,6 +83,8 @@ pub struct Settings {
     pub update_check: bool,
     /// Tools whose plan limits are not read (ids); empty = all on.
     pub limits_off: Vec<String>,
+    /// Keep the usage of logs that were deleted (Claude Code removes its logs after 30 days).
+    pub keep_history: bool,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -129,6 +131,7 @@ impl Default for Settings {
             currencies: ["USD", "EUR", "PLN", "GBP"].iter().map(|s| s.to_string()).collect(),
             update_check: true,
             limits_off: Vec::new(),
+            keep_history: true,
         }
     }
 }
@@ -149,6 +152,9 @@ struct CacheEntry {
     /// When the file was last parsed (ms); 0 in caches written before throttling existed.
     #[serde(default)]
     parsed_at: i64,
+    /// The log is gone from disk; its events are kept as history (archive), its sessions are not.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    gone: bool,
 }
 
 #[derive(Serialize, Deserialize, Default)]
@@ -169,6 +175,8 @@ struct Snapshot {
     scanned_at: i64,
     scan_ms: i64,
     files: usize,
+    /// Logs gone from disk whose usage is kept.
+    archived: usize,
     errors: Vec<String>,
 }
 
@@ -251,13 +259,21 @@ impl Engine {
                 seen.insert(key.clone());
                 // Unchanged, or changed again too soon (a busy SQLite store): keep the old entry and its sig,
                 // so a later scan picks the change up.
-                let skip = self.cache.lock().unwrap().get(&key).is_some_and(|e| e.sig == f.sig || now_ms() - e.parsed_at < f.min_interval_ms);
+                let skip = {
+                    let mut c = self.cache.lock().unwrap();
+                    match c.get_mut(&key) {
+                        // an archived log is back: parse it again (it may have changed while away)
+                        Some(e) if e.gone => false,
+                        Some(e) => e.sig == f.sig || now_ms() - e.parsed_at < f.min_interval_ms,
+                        None => false,
+                    }
+                };
                 if skip {
                     continue;
                 }
                 match parse(&f.file) {
                     Ok(Parsed { events, meta }) => {
-                        self.cache.lock().unwrap().insert(key, CacheEntry { sig: f.sig, app: f.app.into(), events, meta, parsed_at: now_ms() });
+                        self.cache.lock().unwrap().insert(key, CacheEntry { sig: f.sig, app: f.app.into(), events, meta, parsed_at: now_ms(), gone: false });
                         dirty = true;
                     }
                     // Locked or half-written file: keep the previous data and retry next scan.
@@ -267,16 +283,60 @@ impl Engine {
         }
         {
             let mut c = self.cache.lock().unwrap();
+            let keep = self.settings().keep_history;
             let before = c.len();
-            c.retain(|k, _| seen.contains(k));
+            if keep {
+                // A log that is gone (Claude Code deletes logs after 30 days) keeps its usage, so "Year" and "All"
+                // don't shrink. Its sessions go: they are no longer anywhere to open.
+                for (k, e) in c.iter_mut() {
+                    if !e.gone && !seen.contains(k) {
+                        e.gone = true;
+                        e.meta = Meta { project: e.meta.project.take(), ..Default::default() };
+                        dirty = true;
+                    }
+                }
+            } else {
+                c.retain(|k, _| seen.contains(k));
+            }
             dirty |= c.len() != before;
             if dirty {
-                let file = CacheFile { v: CACHE_VERSION, files: c.clone() };
-                if let Ok(b) = serde_json::to_vec(&file) {
-                    let _ = std::fs::write(&self.cache_file, b);
-                }
+                self.save_cache(&c);
             }
         }
+        self.publish(t0, errors);
+        dirty
+    }
+
+    fn save_cache(&self, c: &HashMap<String, CacheEntry>) {
+        let file = CacheFile { v: CACHE_VERSION, files: c.clone() };
+        if let Ok(b) = serde_json::to_vec(&file) {
+            let _ = std::fs::write(&self.cache_file, b);
+        }
+    }
+
+    /// Drops the usage kept from deleted logs. Returns how many logs it was.
+    pub fn clear_archive(&self) -> usize {
+        let _guard = self.scan_lock.lock().unwrap();
+        let t0 = now_ms();
+        let n = {
+            let mut c = self.cache.lock().unwrap();
+            let before = c.len();
+            c.retain(|_, e| !e.gone);
+            let n = before - c.len();
+            if n > 0 {
+                self.save_cache(&c);
+            }
+            n
+        };
+        if n > 0 {
+            let errors = self.snapshot.read().unwrap().errors.clone();
+            self.publish(t0, errors);
+        }
+        n
+    }
+
+    /// Rebuilds the snapshot from the cache and records which hours changed.
+    fn publish(&self, t0: i64, errors: Vec<String>) {
         let mut snap = self.aggregate();
         snap.scanned_at = now_ms();
         snap.scan_ms = snap.scanned_at - t0;
@@ -292,7 +352,6 @@ impl Engine {
             }
         }
         *cur = snap;
-        dirty
     }
 
     pub fn scan(&self) -> bool {
@@ -305,7 +364,11 @@ impl Engine {
         let mut buckets: HashMap<(i64, &str, &str, &str), Row> = HashMap::new();
         let mut found: Vec<FoundSession> = Vec::new();
         let mut codex_limits: Option<Value> = None;
-        for (file, e) in cache.iter() {
+        // logs on disk first, so a message also kept in the archive is booked under the live copy
+        let mut entries: Vec<(&String, &CacheEntry)> = cache.iter().collect();
+        entries.sort_by_key(|(_, e)| e.gone);
+        let archived = entries.iter().filter(|(_, e)| e.gone).count();
+        for (file, e) in entries {
             if let Some(l) = &e.meta.codex_limits {
                 let newer = codex_limits.as_ref().map_or(true, |c| l.get("ts").and_then(Value::as_i64) > c.get("ts").and_then(Value::as_i64));
                 if newer {
@@ -343,7 +406,7 @@ impl Engine {
         let mut sessions = merge_sessions(found);
         sessions.sort_by_key(|s| std::cmp::Reverse(s.get("lastTs").and_then(Value::as_i64).unwrap_or(0)));
         sessions.truncate(60);
-        Snapshot { rows: buckets.into_values().collect(), sessions, codex_limits, files: cache.len(), ..Default::default() }
+        Snapshot { rows: buckets.into_values().collect(), sessions, codex_limits, files: cache.len() - archived, archived, ..Default::default() }
     }
 
     fn models_in_use(&self) -> Vec<String> {
@@ -512,6 +575,7 @@ impl Engine {
             "scannedAt": snap.scanned_at,
             "scanMs": snap.scan_ms,
             "files": snap.files,
+            "archive": { "files": snap.archived },
             "errors": snap.errors,
             "prices": prices,
             "priceHistory": effective,
@@ -680,6 +744,62 @@ mod tests {
         assert!(csv.starts_with("\u{feff}date;hour;tool"));
         assert_eq!(csv.split("\r\n").count(), 1 + rows.len());
         assert!(!e.scan_with(&[("claude", list, parse)]), "unchanged files are not parsed again");
+    }
+
+    fn list_a() -> Vec<FileRef> {
+        vec![FileRef { app: "claude", file: "a".into(), sig: "1".into(), min_interval_ms: 0 }]
+    }
+    fn new_engine(dir: &Path) -> Engine {
+        Engine::new(dir.into(), include_str!("../pricing-defaults.json"), Some(vec![]))
+    }
+
+    #[test]
+    fn deleted_log_keeps_its_usage() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = new_engine(dir.path());
+        e.scan_with(&[("claude", list, parse)]);
+        let before = e.totals(0, T0 + 10 * HOUR);
+        assert_eq!(e.state()["sessions"].as_array().unwrap().len(), 2);
+        // b is deleted (Claude Code removes logs after 30 days)
+        e.scan_with(&[("claude", list_a, parse)]);
+        assert_eq!(e.totals(0, T0 + 10 * HOUR), before, "usage of the deleted log stays");
+        assert_eq!(e.state()["sessions"].as_array().unwrap().len(), 1, "a deleted log's session is not listed");
+        assert_eq!(e.state()["archive"]["files"], 1);
+        // and after a restart
+        drop(e);
+        let e = new_engine(dir.path());
+        e.scan_with(&[("claude", list_a, parse)]);
+        assert_eq!(e.totals(0, T0 + 10 * HOUR), before, "kept across restarts");
+        // the file comes back: counted once, no longer archived
+        e.scan_with(&[("claude", list, parse)]);
+        assert_eq!(e.totals(0, T0 + 10 * HOUR), before);
+        assert_eq!(e.state()["archive"]["files"], 0);
+    }
+
+    #[test]
+    fn archive_off_drops_deleted_logs() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = new_engine(dir.path());
+        e.set_settings(&json!({"keepHistory": false}));
+        e.scan_with(&[("claude", list, parse)]);
+        e.scan_with(&[("claude", list_a, parse)]);
+        assert_eq!(e.totals(0, T0 + 10 * HOUR).0, 2 * 1110, "only a's two calls");
+        assert_eq!(e.state()["archive"]["files"], 0);
+    }
+
+    #[test]
+    fn clear_archive_drops_only_deleted_logs() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = new_engine(dir.path());
+        e.scan_with(&[("claude", list, parse)]);
+        e.scan_with(&[("claude", list_a, parse)]);
+        assert_eq!(e.clear_archive(), 1);
+        assert_eq!(e.totals(0, T0 + 10 * HOUR).0, 2 * 1110);
+        assert_eq!(e.state()["archive"]["files"], 0);
+        drop(e);
+        let e = new_engine(dir.path());
+        e.scan_with(&[("claude", list_a, parse)]);
+        assert_eq!(e.totals(0, T0 + 10 * HOUR).0, 2 * 1110, "the cleared archive stays cleared");
     }
 
     fn list2() -> Vec<FileRef> {
