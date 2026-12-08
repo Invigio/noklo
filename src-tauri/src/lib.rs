@@ -2,6 +2,7 @@
 
 mod advisor;
 mod collectors;
+mod demo;
 mod engine;
 mod fx;
 mod i18n;
@@ -72,6 +73,10 @@ fn system_lang() -> &'static str {
 fn data_dir(app: &AppHandle) -> PathBuf {
     if let Ok(d) = std::env::var("TT_DATA_DIR") {
         return PathBuf::from(d);
+    }
+    if demo::on() {
+        // its own folder: the demo never touches the real settings, cache or history
+        return app.path().app_data_dir().unwrap_or_else(|_| std::env::temp_dir()).join("demo-data");
     }
     if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from)) {
         let old = dir.join("TokenTracker-data");
@@ -678,6 +683,9 @@ fn statusline_status() -> Value {
 /// Puts our status line into Claude Code's settings (on a click in Settings only), or takes it out again.
 #[tauri::command(async)]
 fn statusline_set(on: bool) -> Result<Value, String> {
+    if demo::on() {
+        return Err("Not in demo mode: it would change Claude Code's real settings.".into());
+    }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     if on {
         statusline::install(&exe)?;
@@ -725,7 +733,7 @@ fn mini(app: AppHandle, open: bool) {
 }
 #[tauri::command]
 fn app_info(app: AppHandle) -> Value {
-    json!({ "version": app.package_info().version.to_string(), "platform": std::env::consts::OS })
+    json!({ "version": app.package_info().version.to_string(), "platform": std::env::consts::OS, "demo": demo::on() })
 }
 #[tauri::command]
 fn win_action(window: tauri::WebviewWindow, action: String) {
@@ -878,7 +886,7 @@ fn watch_logs(dirty: Arc<std::sync::atomic::AtomicBool>) -> Option<LogWatcher> {
 /// `--dump-state <file>`: scan, fetch prices, write the UI state as JSON and exit (used to compare engines).
 fn dump_state(path: &str) {
     let dir = std::env::var("TT_DATA_DIR").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir().join("tallyo-dump"));
-    let e = Engine::new(dir, DEFAULT_RULES, None);
+    let e = Engine::new(dir, DEFAULT_RULES, demo::on().then(demo::limit_sources));
     e.prices.refresh(false);
     e.fx.refresh(false);
     e.scan();
@@ -900,9 +908,9 @@ pub fn run() {
     }
     let start_hidden = args.iter().any(|a| a == "--hidden");
     let mut builder = tauri::Builder::default();
-    // A run with its own data folder (TT_DATA_DIR: stress tests, a second profile) is its own instance and
-    // doesn't hand over to the one already open. Give it its own WEBVIEW2_USER_DATA_FOLDER too.
-    if std::env::var_os("TT_DATA_DIR").is_none() {
+    // A run with its own data folder (TT_DATA_DIR: stress tests, a second profile; or the demo) is its own instance
+    // and doesn't hand over to the one already open. Give it its own WEBVIEW2_USER_DATA_FOLDER too.
+    if std::env::var_os("TT_DATA_DIR").is_none() && !demo::on() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if app.get_webview_window("mini").is_some() {
                 set_mini(app, false);
@@ -942,7 +950,7 @@ pub fn run() {
         .setup(move |app| {
             let handle = app.handle().clone();
             let dir = data_dir(&handle);
-            let engine = Arc::new(Engine::new(dir.clone(), DEFAULT_RULES, None));
+            let engine = Arc::new(Engine::new(dir.clone(), DEFAULT_RULES, demo::on().then(demo::limit_sources)));
             let prefs_file = dir.join("window.json");
             let prefs = std::fs::read_to_string(&prefs_file).ok().and_then(|s| serde_json::from_str(&s).ok()).filter(Value::is_object).unwrap_or_else(|| json!({}));
             app.manage(Shell { engine, prefs: Mutex::new(prefs), prefs_file, update: Mutex::new(Value::Null) });
@@ -952,7 +960,7 @@ pub fn run() {
             let menu = build_menu(&handle, &shell)?;
             TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().cloned().expect("icon"))
-                .tooltip("Tallyo")
+                .tooltip(if demo::on() { "Tallyo (demo)" } else { "Tallyo" })
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, ev| match ev.id.as_ref() {

@@ -898,7 +898,7 @@ impl Limits {
         };
         // A new Claude status-line reading between two reads: laid over the last numbers at once, no request.
         let claude_due = due.iter().any(|(k, _)| *k == "claude");
-        let reading = if !claude_due && !is_off("claude") && self.sources.iter().any(|(k, _, _)| *k == "claude") {
+        let reading = if !claude_due && !is_off("claude") && !crate::demo::on() && self.sources.iter().any(|(k, _, _)| *k == "claude") {
             crate::statusline::read().filter(|r| {
                 let mut lr = self.last_run.lock().unwrap();
                 let fresh = lr.get("claude-statusline").map_or(true, |t| r.at > *t);

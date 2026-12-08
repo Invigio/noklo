@@ -469,6 +469,9 @@ impl Engine {
     }
 
     pub fn scan(&self) -> bool {
+        if crate::demo::on() {
+            return self.scan_with(&crate::demo::sources());
+        }
         self.scan_with(&collectors::sources())
     }
 

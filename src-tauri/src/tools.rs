@@ -273,7 +273,7 @@ fn detected_all() -> Vec<bool> {
     match &*c {
         Some((at, v)) if at.elapsed() < Duration::from_secs(60) => v.clone(),
         _ => {
-            let v: Vec<bool> = TOOLS.iter().map(detected).collect();
+            let v: Vec<bool> = TOOLS.iter().map(|t| crate::demo::on() || detected(t)).collect();
             *c = Some((Instant::now(), v.clone()));
             v
         }

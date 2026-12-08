@@ -655,15 +655,23 @@ function forecastBand(spent, rg, project) {
 }
 const meter = (pct, cls = '', key = '') => `<div class="meter"><span class="${cls}" ${key ? `data-wk="${esc(key)}"` : ''} style="width:${Math.max(0, Math.min(100, pct)).toFixed(2)}%"></span></div>`;
 
+// Up to six tools side by side; with more, the five biggest of the period and one "Other tools (N)" for the rest.
+function splitItems(s) {
+  const all = appList().map(([k, a]) => [k, a, s.apps[k] || blank()]);
+  if (all.length <= 6) return all;
+  const used = all.filter(x => x[2].calls).sort((x, y) => y[2].cost - x[2].cost || y[2].tokens - x[2].tokens);
+  if (used.length <= 6) return used.length ? used : all.slice(0, 3);
+  const rest = used.slice(5), sum = { ...blank() };
+  for (const [, , v] of rest) { sum.cost += v.cost; sum.tokens += v.tokens; sum.calls += v.calls; }
+  return [...used.slice(0, 5), ['other', { name: t('split.other', { n: rest.length }), color: 'var(--graphite)' }, sum]];
+}
 function renderSplit(el, s) {
   const T0 = s.total.tokens || 1;
   el.innerHTML = `<div class="rail" role="img" aria-label="${t('split.aria')}">` +
     appList().map(([k, a]) => `<span data-wk="rail-${el.id}-${k}" style="width:${((s.apps[k]?.tokens || 0) / T0 * 100).toFixed(2)}%;background:${a.color}"></span>`).join('') +
-    `</div><div class="tools">` + appList().map(([k, a]) => {
-      const v = s.apps[k] || blank();
-      return `<div class="tool ${v.calls ? '' : 'none'}" style="--c:${a.color}"><div class="who">${toolMark(k)}${esc(a.name)}</div>
-        <div class="fig">${money('split-' + el.id + k, v.cost)}</div><div class="sub">${t('split.sub', { tok: fmtTok(v.tokens), pct: Math.round(v.tokens / T0 * 100) })}</div></div>`;
-    }).join('') + '</div>';
+    `</div><div class="tools">` + splitItems(s).map(([k, a, v]) =>
+      `<div class="tool ${v.calls ? '' : 'none'}" style="--c:${a.color}"><div class="who">${k === 'other' ? '' : toolMark(k)}${esc(a.name)}</div>
+        <div class="fig">${money('split-' + el.id + k, v.cost)}</div><div class="sub">${t('split.sub', { tok: fmtTok(v.tokens), pct: Math.round(v.tokens / T0 * 100) })}</div></div>`).join('') + '</div>';
 }
 
 // ---------------------------------------------------------------- chart

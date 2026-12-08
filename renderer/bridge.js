@@ -38,7 +38,7 @@
       onUpdate: fn => { const un = T.event.listen('tt:update', () => fn()); return () => un.then(f => f()); },
       onSettings: fn => { const un = T.event.listen('tt:settings', e => fn(e.payload)); return () => un.then(f => f()); },
     };
-    call('app_info').then(i => { tt.version = i.version; }).catch(() => { });
+    call('app_info').then(i => { tt.version = i.version; tt.demo = !!i.demo; if (i.demo) { const b = document.querySelector('.brand .beta'); if (b) { b.textContent = 'demo'; b.title = 'TT_DEMO: made-up data'; } } }).catch(() => { });
     window.tt = tt;
     return;
   }

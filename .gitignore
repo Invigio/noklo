@@ -13,3 +13,4 @@ graphify-out/
 Tallyo-data/
 src-tauri/alt/
 src-tauri/src-tauri/
+.demo-data/
