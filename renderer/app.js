@@ -640,7 +640,7 @@ function renderSplit(el, s) {
     appList().map(([k, a]) => `<span data-wk="rail-${el.id}-${k}" style="width:${((s.apps[k]?.tokens || 0) / T0 * 100).toFixed(2)}%;background:${a.color}"></span>`).join('') +
     `</div><div class="tools">` + appList().map(([k, a]) => {
       const v = s.apps[k] || blank();
-      return `<div class="tool ${v.calls ? '' : 'none'}" style="--c:${a.color}"><div class="who"><i></i>${esc(a.name)}</div>
+      return `<div class="tool ${v.calls ? '' : 'none'}" style="--c:${a.color}"><div class="who">${toolMark(k)}${esc(a.name)}</div>
         <div class="fig">${money('split-' + el.id + k, v.cost)}</div><div class="sub">${t('split.sub', { tok: fmtTok(v.tokens), pct: Math.round(v.tokens / T0 * 100) })}</div></div>`;
     }).join('') + '</div>';
 }
@@ -852,7 +852,7 @@ function niceMax(v) { const p = 10 ** Math.floor(Math.log10(v)); for (const m of
 
 // ---------------------------------------------------------------- tables
 // Model makers' logos (renderer/logos, from Lobe Icons, MIT; the marks belong to their owners). Mono ones take the text colour.
-const MONO_LOGOS = new Set(['openai', 'grok', 'xiaomimimo']);
+const MONO_LOGOS = new Set(['openai', 'grok', 'xiaomimimo', 'githubcopilot', 'opencode', 'pi', 'cline', 'roocode', 'kilocode', 'goose']);
 const MODEL_LOGOS = [
   [/claude|opus|sonnet|haiku|fable/, 'claude-color'], [/gemma/, 'gemma-color'], [/gemini/, 'gemini-color'],
   [/gpt|codex|openai|chatgpt|^o\d/, 'openai'], [/grok/, 'grok'], [/qwen|qwq/, 'qwen-color'], [/kimi|moonshot/, 'kimi-color'],
@@ -862,6 +862,13 @@ const MODEL_LOGOS = [
   [/ernie|wenxin/, 'wenxin-color'], [/doubao|seed/, 'doubao-color'],
 ];
 const logoTag = f => f ? `<i class="logo${MONO_LOGOS.has(f) ? ' mono' : ''}" style="--logo:url(logos/${f}.svg)" aria-hidden="true"></i>` : '<i></i>';
+// Tools show their maker's logo (the tool's own when it isn't tied to one maker); no logo → the colour square.
+const TOOL_LOGOS = {
+  antigravity: 'gemini-color', claude: 'claude-color', codex: 'openai', gemini: 'gemini-color', qwen: 'qwen-color', kimi: 'kimi-color',
+  grok: 'grok', copilot: 'githubcopilot', opencode: 'opencode', pi: 'pi', amp: 'amp-color', cline: 'cline', roo: 'roocode',
+  kilo: 'kilocode', goose: 'goose', kiro: 'kiro-color',
+};
+const toolMark = id => logoTag(TOOL_LOGOS[id]);
 const modelMark = model => { const m = String(model).toLowerCase(); return logoTag(MODEL_LOGOS.find(([re]) => re.test(m))?.[1]); };
 const COLS = ['model', 'in', 'out', 'cr', 'cw', 'calls', 'tokens', 'cost'];
 function renderModels(el, noteEl, { models, total }) {
@@ -1057,7 +1064,7 @@ function renderLimits(el, compact) {
     body += resetCredits(l, compact);
     if (!compact && l.credits) body += `<p class="note extra">${t('limit.credits', { p: fmtInt(l.credits.prompt), f: fmtInt(l.credits.flow) })}</p>`;
     const checked = !compact && l.checkedAt ? `<span class="note">${t('limit.checkedAt', { when: new Date(l.checkedAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) })}</span>` : '';
-    return `<div class="lim-col" style="--c:${a.color}"><div class="lim-head"><span class="who"><i></i>${esc(a.name)}</span><span class="lim-head-r">${checked}${plan}</span></div>${body}</div>`;
+    return `<div class="lim-col" style="--c:${a.color}"><div class="lim-head"><span class="who">${toolMark(k)}${esc(a.name)}</span><span class="lim-head-r">${checked}${plan}</span></div>${body}</div>`;
   }).join('') || `<p class="note">${t(limitsAllOff() ? 'limit.allOff' : 'limit.nonePinned')}</p>`;
 }
 // Limits are switched off (Settings → Tools) for every listed tool that has them, or for every tool when none is listed.
@@ -1755,7 +1762,7 @@ function renderToolList() {
   const items = [...ids.filter(found), ...ids.filter(id => !found(id))].map(id => {
     const a = APPS[id], missing = !found(id);
     return {
-      id, label: a.name, color: a.color, hidden: missing && !showAllTools, dim: missing,
+      id, label: a.name, color: a.color, logo: !!TOOL_LOGOS[id], hidden: missing && !showAllTools, dim: missing,
       note: missing ? t('tools.notFound') : isUsed(id) ? '' : t('layout.unused'),
       badge: a.beta ? `<span class="badge beta" title="${esc(t('tools.betaNote'))}">${t('tools.beta')}</span>` : '',
       extra: a.hasLimits ? `<label class="ord-lim"><span>${t('tools.fetchLimits')}</span><input type="checkbox" class="toggle-sw sm" data-lim="${id}" ${limitsOff(id) ? '' : 'checked'} aria-label="${esc(t('tools.fetchLimits') + ': ' + a.name)}"></label>` : '',
@@ -1780,7 +1787,7 @@ function renderOrderList(el, field, items) {
   const grip = `<svg viewBox="0 0 10 16" aria-hidden="true"><circle cx="3" cy="3" r="1.4"/><circle cx="7" cy="3" r="1.4"/><circle cx="3" cy="8" r="1.4"/><circle cx="7" cy="8" r="1.4"/><circle cx="3" cy="13" r="1.4"/><circle cx="7" cy="13" r="1.4"/></svg>`;
   el.innerHTML = items.map(it => `<div class="ord ${vis(it.id) ? '' : 'off'} ${it.dim ? 'nf' : ''}" data-id="${it.id}"${it.hidden ? ' hidden' : ''}>
       <button class="ord-grip" title="${t('layout.drag')}" aria-label="${t('layout.drag')}: ${esc(it.label)}">${grip}</button>
-      ${it.color ? `<i style="background:${it.color}"></i>` : ''}<span class="ord-name">${esc(it.label)}${it.badge || ''}${it.note ? `<small>${esc(it.note)}</small>` : ''}</span>${it.extra || ''}
+      ${it.logo ? toolMark(it.id) : it.color ? `<i style="background:${it.color}"></i>` : ''}<span class="ord-name">${esc(it.label)}${it.badge || ''}${it.note ? `<small>${esc(it.note)}</small>` : ''}</span>${it.extra || ''}
       <input type="checkbox" class="toggle-sw" ${vis(it.id) ? 'checked' : ''} ${it.locked ? 'disabled' : ''} aria-label="${t('layout.show')} ${esc(it.label)}"></div>`).join('');
   const save = ids => saveSettings({ [field]: ids.map(id => ({ id, visible: vis(id) })) });
   const ids = () => [...el.querySelectorAll('.ord')].map(r => r.dataset.id);
@@ -1937,7 +1944,7 @@ function renderMini() {
       const lim = w ? meter(pct, pct >= 95 ? 'full' : pct >= 75 ? 'hi' : '', 'mini-' + k) + `<span class="note">${esc(windowName(w))}: ${t('limit.left', { pct: nf(0).format(100 - pct) })}${w.resetsAt ? ', ' + untilText(w.resetsAt) : ''}</span>`
         : !showsLimits(k) || L[k]?.status === 'ok' || (!OLD_VAR[k] && L[k]) ? '' : `<span class="note">${esc(L[k] ? limitMsg(k, { ...L[k], detail: '' }) : t('limit.loading'))}</span>`;
       const fig = tokens ? num('mini-tok-' + k, s.apps[k]?.tokens || 0, 'tok') : money('mini-' + k, s.apps[k]?.cost || 0);
-      return `<div class="mini-row" style="--c:${a.color}"><span class="who"><i></i>${esc(a.name)}</span><b>${fig}</b>${lim}</div>`;
+      return `<div class="mini-row" style="--c:${a.color}"><span class="who">${toolMark(k)}${esc(a.name)}</span><b>${fig}</b>${lim}</div>`;
     }).join('');
   $('miniClose').onclick = () => tt.closeMini();
   $('mini').querySelectorAll('.mini-seg').forEach(g => { g.onclick = e => {
