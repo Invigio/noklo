@@ -22,6 +22,7 @@ pub fn parse_codex(file: &Path) -> Result<Parsed, String> {
     let (mut limits, mut cwd, mut ctx_win, mut last_ctx): (Option<Value>, Option<String>, Option<u64>, u64) = (None, None, None, 0);
     let mut records: Vec<(i64, String, Value, Option<String>)> = Vec::new();
     let mut counts: Vec<(i64, String, Value, Option<u64>)> = Vec::new();
+    let mut tools: std::collections::BTreeMap<String, u32> = Default::default();
     for line in text.lines() {
         if line.is_empty() {
             continue;
@@ -38,6 +39,17 @@ pub fn parse_codex(file: &Path) -> Result<Parsed, String> {
                 }
             }
             "session_meta" if pm.is_some() => model = pm.unwrap().to_string(),
+            "response_item" => {
+                // tool calls: function_call (shell, MCP tools...), custom_tool_call (apply_patch), local_shell_call
+                let name = match p.get("type").and_then(Value::as_str) {
+                    Some("function_call") | Some("custom_tool_call") => p.get("name").and_then(Value::as_str).unwrap_or("?"),
+                    Some("local_shell_call") => "shell",
+                    _ => "",
+                };
+                if !name.is_empty() {
+                    *tools.entry(name.to_string()).or_default() += 1;
+                }
+            }
             "token_usage_record" => {
                 if let Some(us) = p.get("usage") {
                     let id = p.get("response_id").and_then(Value::as_str).map(str::to_string);
@@ -87,7 +99,7 @@ pub fn parse_codex(file: &Path) -> Result<Parsed, String> {
         }
     }
     let project = cwd.as_deref().and_then(basename);
-    let session = events.last().map(|l| Session { id: None, project: project.clone(), title: None, last_ts: l.0, model: l.1.clone(), context: last_ctx, context_window: ctx_win, calls: events.len() });
+    let session = events.last().map(|l| Session { id: None, project: project.clone(), title: None, last_ts: l.0, model: l.1.clone(), context: last_ctx, context_window: ctx_win, calls: events.len(), tools: tools.clone() });
     Ok(Parsed { events, meta: Meta { project, session, codex_limits: limits, sessions: Vec::new() } })
 }
 

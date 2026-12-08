@@ -448,16 +448,16 @@ impl Engine {
             }
             let file_project = e.meta.project.as_deref().unwrap_or("");
             let file_id: String = Path::new(file).file_name().map(|n| n.to_string_lossy().split('.').next().unwrap_or("").chars().take(12).collect()).unwrap_or_default();
-            let mut push = |s: &crate::collectors::Session, project: Option<String>| {
-                found.push(FoundSession { app: e.app.as_str(), shown_id: s.id.clone().unwrap_or_else(|| file_id.clone()), project: project.unwrap_or_default(), session: s.clone(), file: file.as_str() });
+            let mut push = |s: &crate::collectors::Session, project: Option<String>, usage: Usage| {
+                found.push(FoundSession { app: e.app.as_str(), shown_id: s.id.clone().unwrap_or_else(|| file_id.clone()), project: project.unwrap_or_default(), session: s.clone(), file: file.as_str(), usage });
             };
-            if let Some(s) = &e.meta.session {
-                push(s, e.meta.project.clone().or_else(|| s.project.clone()));
-            }
             // a file with many sessions: each one's own project first
             for s in &e.meta.sessions {
-                push(s, s.project.clone().or_else(|| e.meta.project.clone()));
+                push(s, s.project.clone().or_else(|| e.meta.project.clone()), Usage::new());
             }
+            // one session per file: its tokens per model (counted like the totals, each message once), so the UI
+            // can price it for "most expensive sessions"
+            let mut usage = Usage::new();
             for ev in &e.events {
                 if ev.0 <= 0 || !seen.insert(ev.8.as_str()) {
                     continue;
@@ -472,6 +472,15 @@ impl Engine {
                 b.7 += ev.6;
                 b.8 += ev.7;
                 b.9 += 1;
+                if e.meta.session.is_some() {
+                    let u = usage.entry(ev.1.clone()).or_default();
+                    for (i, v) in [ev.2, ev.3, ev.4, ev.5, ev.6].into_iter().enumerate() {
+                        u[i] += v;
+                    }
+                }
+            }
+            if let Some(s) = &e.meta.session {
+                push(s, e.meta.project.clone().or_else(|| s.project.clone()), usage);
             }
         }
         let mut sessions = merge_sessions(found);
@@ -817,14 +826,20 @@ struct FoundSession<'a> {
     project: String,
     session: crate::collectors::Session,
     file: &'a str,
+    usage: Usage,
 }
+/// Tokens per model: input, output, cache read, cache write 5 m, cache write 1 h.
+type Usage = std::collections::BTreeMap<String, [u64; 5]>;
 
 fn merge_sessions(found: Vec<FoundSession>) -> Vec<Value> {
-    let to_value = |app: &str, id: &str, project: &str, s: &crate::collectors::Session| {
+    let to_value = |app: &str, id: &str, project: &str, s: &crate::collectors::Session, usage: &Usage| {
         let mut v = serde_json::to_value(s).unwrap_or(Value::Null);
         v["app"] = json!(app);
         v["id"] = json!(id);
         v["project"] = json!(project);
+        if !usage.is_empty() {
+            v["usage"] = json!(usage);
+        }
         v
     };
     let mut out = Vec::new();
@@ -832,7 +847,7 @@ fn merge_sessions(found: Vec<FoundSession>) -> Vec<Value> {
     for f in found {
         match f.session.id.clone() {
             Some(id) => groups.entry((f.app, id)).or_default().push(f),
-            None => out.push(to_value(f.app, &f.shown_id, &f.project, &f.session)),
+            None => out.push(to_value(f.app, &f.shown_id, &f.project, &f.session, &f.usage)),
         }
     }
     for ((app, id), mut parts) in groups {
@@ -841,8 +856,21 @@ fn merge_sessions(found: Vec<FoundSession>) -> Vec<Value> {
         let mut merged = parts[0].session.clone();
         merged.calls = parts.iter().map(|p| p.session.calls).sum();
         merged.title = parts.iter().find_map(|p| p.session.title.clone().filter(|t| !t.is_empty()));
+        merged.tools = Default::default();
+        let mut usage = Usage::new();
+        for p in &parts {
+            for (k, n) in &p.session.tools {
+                *merged.tools.entry(k.clone()).or_default() += n;
+            }
+            for (m, u) in &p.usage {
+                let x = usage.entry(m.clone()).or_default();
+                for i in 0..5 {
+                    x[i] += u[i];
+                }
+            }
+        }
         let project = parts.iter().map(|p| p.project.as_str()).find(|p| !p.is_empty()).unwrap_or("");
-        out.push(to_value(app, &id, project, &merged));
+        out.push(to_value(app, &id, project, &merged, &usage));
     }
     out
 }
@@ -1303,7 +1331,7 @@ mod tests {
     }
 
     fn parse_many(_: &Path) -> Result<Parsed, String> {
-        let s = |id: &str, ts: i64| Session { id: Some(id.into()), project: Some("p".into()), last_ts: ts, model: "m".into(), calls: 1, ..Default::default() };
+        let s = |id: &str, ts: i64| Session { tools: Default::default(), id: Some(id.into()), project: Some("p".into()), last_ts: ts, model: "m".into(), calls: 1, ..Default::default() };
         Ok(Parsed { events: vec![ev(T0, "k1")], meta: Meta { project: Some("p".into()), sessions: vec![s("s1", T0), s("s2", T0 + 1), s("s3", T0 + 2)], ..Default::default() } })
     }
 
@@ -1322,7 +1350,7 @@ mod tests {
     fn parse_shared_session(f: &Path) -> Result<Parsed, String> {
         // file "a": an older part with title and project; file "b": the newest part, no title or project
         let a = f == Path::new("a");
-        let s = Session {
+        let s = Session { tools: Default::default(),
             id: Some("ses_1".into()),
             project: a.then(|| "proj".into()),
             title: a.then(|| "Fix bug".into()),
@@ -1332,7 +1360,7 @@ mod tests {
             calls: if a { 2 } else { 1 },
             ..Default::default()
         };
-        let other = Session { id: Some("ses_2".into()), last_ts: T0 + 1, model: "m".into(), calls: 1, ..Default::default() };
+        let other = Session { tools: Default::default(), id: Some("ses_2".into()), last_ts: T0 + 1, model: "m".into(), calls: 1, ..Default::default() };
         let mut meta = Meta { session: Some(s), ..Default::default() };
         if a {
             meta.sessions = vec![other];
@@ -1355,7 +1383,7 @@ mod tests {
     }
 
     fn parse_no_id(_: &Path) -> Result<Parsed, String> {
-        let s = Session { id: None, last_ts: T0, model: "m".into(), calls: 1, ..Default::default() };
+        let s = Session { tools: Default::default(), id: None, last_ts: T0, model: "m".into(), calls: 1, ..Default::default() };
         Ok(Parsed { events: vec![], meta: Meta { session: Some(s), ..Default::default() } })
     }
     fn list_same_prefix() -> Vec<FileRef> {
@@ -1373,6 +1401,28 @@ mod tests {
         let ss = st["sessions"].as_array().unwrap();
         assert_eq!(ss.len(), 2);
         assert!(ss.iter().all(|s| s["id"] == "rollout-2025" && s["calls"] == 1));
+    }
+
+    fn parse_session_usage(_: &Path) -> Result<Parsed, String> {
+        let ev = |k: &str, m: &str| crate::collectors::Event::new(T0, m, 10, 20, 100, 1, 0, 0, k);
+        let mut s = Session { id: None, last_ts: T0, model: "m".into(), calls: 3, ..Default::default() };
+        s.tools.insert("Edit".into(), 2);
+        // the same message written twice (Claude Code splits a message over lines) counts once
+        Ok(Parsed { events: vec![ev("c:a", "m1"), ev("c:a", "m1"), ev("c:b", "m2")], meta: Meta { session: Some(s), ..Default::default() } })
+    }
+    fn list_usage_file() -> Vec<FileRef> {
+        vec![FileRef { app: "claude", file: "one.jsonl".into(), sig: "1".into(), min_interval_ms: 0 }]
+    }
+
+    #[test]
+    fn session_usage_and_tools_reach_the_ui() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Engine::new(dir.path().into(), include_str!("../pricing-defaults.json"), Some(vec![]));
+        e.scan_with(&[("claude", list_usage_file, parse_session_usage)]);
+        let st = e.state();
+        let s = &st["sessions"][0];
+        assert_eq!(s["usage"], json!({"m1": [10, 20, 100, 1, 0], "m2": [10, 20, 100, 1, 0]}));
+        assert_eq!(s["tools"], json!({"Edit": 2}));
     }
 
     static SQL_SIG: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);

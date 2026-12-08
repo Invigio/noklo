@@ -427,6 +427,9 @@ code#dataDir { word-break: break-all; }
 .sessions { display: flex; flex-direction: column; }
 .sess { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 140px; gap: 16px; align-items: center; padding: 10px 6px 10px 14px; border-top: 1px solid var(--hair); box-shadow: inset 3px 0 0 var(--c); }
 .sess .s-main { display: flex; flex-direction: column; min-width: 0; }
+.sess-bar { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; flex-wrap: wrap; }
+#sessSummary { margin: -4px 0 12px; }
+.sess .tools-line { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sess .s-main b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sess .s-ctx .meter { margin-top: 0; }
 .sess .s-when { text-align: right; display: flex; flex-direction: column; align-items: flex-end; font-size: 13px; }

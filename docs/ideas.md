@@ -65,8 +65,8 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 | ✅ | **Planer okna 5-godzinnego** (Limity, Claude Code i Codex): z mediany godziny startu w dni robocze. | ~3 h |
 | ✅ | **Agent w pętli i nietypowy koszt dnia** (3× zwykły dzień, min. 5 $). Sesja blisko pełnego kontekstu: jeszcze nie. | ~4 h |
 | ✅ | **Raport dla klienta:** projekt → CSV za wybrany okres, dzień po dniu z godzinami aktywności agenta. PDF: jeszcze nie. | ~5 h |
-| ⬜ | Skuteczność cache per projekt z podpowiedzią. | |
-| ⬜ | Analiza sesji: wywołania narzędzi (Edit, Bash, Read), subagenci, najdroższe sesje. | |
+| ✅ | Skuteczność cache per projekt z podpowiedzią (gdy projekt ma o 15 pkt mniej niż reszta). | |
+| ✅ | Analiza sesji: wywołania narzędzi (Claude Code, Codex), subagenci, najdroższe sesje (spośród 60 ostatnich). | |
 | ⬜ | Notatki i tagi do dni lub projektów, widoczne na wykresie. | |
 | ✅ | Prognoza tygodnia i miesiąca jako przedział (25. i 75. percentyl dni z ostatnich 4 tygodni). | |
 

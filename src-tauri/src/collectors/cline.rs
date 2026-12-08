@@ -123,7 +123,7 @@ fn parse_cli(file: &Path) -> Result<Parsed, String> {
         }
         events.push(Event::new(ts, model, inclusive.saturating_sub(cr).saturating_sub(cw), out, cr, cw, 0, 0, key));
     }
-    let session = events.iter().max_by_key(|e| e.0).map(|l| Session { id: Some(sid), project: project.clone(), title, last_ts: l.0, model: l.1.clone(), context: l.2 + l.4, context_window: None, calls: events.len() });
+    let session = events.iter().max_by_key(|e| e.0).map(|l| Session { tools: Default::default(), id: Some(sid), project: project.clone(), title, last_ts: l.0, model: l.1.clone(), context: l.2 + l.4, context_window: None, calls: events.len() });
     Ok(Parsed { events, meta: Meta { project, session, codex_limits: None, sessions: Vec::new() } })
 }
 

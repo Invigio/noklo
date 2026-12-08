@@ -95,7 +95,7 @@ fn text(v: Option<&Value>) -> Option<String> {
 
 fn session_of(id: String, project: Option<String>, events: &[Event]) -> Option<Session> {
     let last = events.iter().max_by_key(|e| e.0)?;
-    Some(Session { id: Some(id), project, title: None, last_ts: last.0, model: last.1.clone(), context: 0, context_window: None, calls: events.len() })
+    Some(Session { tools: Default::default(), id: Some(id), project, title: None, last_ts: last.0, model: last.1.clone(), context: 0, context_window: None, calls: events.len() })
 }
 
 fn parse_cli(file: &Path) -> Result<Parsed, String> {

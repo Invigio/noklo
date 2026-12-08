@@ -83,6 +83,9 @@ pub struct Session {
     pub context: u64,
     pub context_window: Option<u64>,
     pub calls: usize,
+    /// Tool calls by tool name (Claude Code, Codex), e.g. Edit 34, Bash 20. Subagents are the "Task"/"Agent" calls.
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub tools: std::collections::BTreeMap<String, u32>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

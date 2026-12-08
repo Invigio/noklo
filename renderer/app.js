@@ -1472,13 +1472,50 @@ function renderSessionChips() {
   if (!appIds().includes(state.sessionApp)) state.sessionApp = 'all';
   chips.innerHTML = `<button data-app="all" aria-pressed="${state.sessionApp === 'all'}">${t('sessions.all')}</button>` + appList().map(([k, a]) => `<button data-app="${k}" aria-pressed="${state.sessionApp === k}">${esc(a.name)}</button>`).join('');
 }
+// A session's cost at API prices, from its tokens per model (engine: session "usage"; only tools with one session per file).
+function sessionCost(s) {
+  if (!s.usage) return 0;
+  if (s._cost !== undefined && s._costKey === state.data.prices) return s._cost;
+  let c = 0;
+  for (const [m, u] of Object.entries(s.usage)) { const p = priceOf(m, s.lastTs); c += (u[0] * p.in + u[1] * p.out + u[2] * p.cacheRead + u[3] * p.cacheWrite5m + u[4] * p.cacheWrite1h) / 1e6; }
+  s._costKey = state.data.prices; return (s._cost = c);
+}
+const SUBAGENT_TOOLS = new Set(['Task', 'Agent']);
+// Tool calls by shown name: MCP tools (mcp__server__tool) go together as "MCP".
+function toolCounts(tools) {
+  const out = {};
+  for (const [k, n] of Object.entries(tools || {})) { const name = k.startsWith('mcp__') ? 'MCP' : k; out[name] = (out[name] || 0) + n; }
+  return out;
+}
+// "Edit 34 · Bash 20 · Read 12 · 3 subagents" (Claude Code and Codex count their tool calls)
+function toolLine(s) {
+  const e = Object.entries(toolCounts(s.tools)); if (!e.length) return '';
+  const sub = e.filter(([k]) => SUBAGENT_TOOLS.has(k)).reduce((a, [, n]) => a + n, 0);
+  const top = e.filter(([k]) => !SUBAGENT_TOOLS.has(k)).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${esc(k)} ${fmtInt(n)}`);
+  if (sub) top.push(t('sessions.subagents', { n: fmtInt(sub) }));
+  return `<span class="note tools-line">${top.join(' · ')}</span>`;
+}
+// Above the list: which tools the listed sessions call most, as a share of all their tool calls.
+function renderToolSummary(list) {
+  const sum = {};
+  for (const s of list) for (const [k, n] of Object.entries(toolCounts(s.tools))) sum[k] = (sum[k] || 0) + n;
+  const total = Object.values(sum).reduce((a, b) => a + b, 0), el = $('sessSummary');
+  el.hidden = !total;
+  if (!total) return;
+  const top = Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => `${esc(SUBAGENT_TOOLS.has(k) ? t('sessions.subagentWord') : k)} ${nf(0).format(n / total * 100)}%`);
+  el.innerHTML = t('sessions.toolsSummary', { n: fmtInt(total), list: top.join(' · ') });
+}
 function renderSessions(el, project, max) {
   if (el.id === 'sessionsAll') renderSessionChips();
   const vis = new Set(appIds());
   const filterApp = project == null && state.view === 'sessions' ? state.sessionApp : 'all';
-  const list = (state.data.sessions || []).filter(s =>
+  const byCost = el.id === 'sessionsAll' && state.sessionSort === 'cost';
+  let list = (state.data.sessions || []).filter(s =>
     vis.has(s.app) && projOk(s.project || '', project) && (filterApp === 'all' || s.app === filterApp) &&
-    Date.now() - s.lastTs < 7 * DAY && (s.calls >= 8 || Date.now() - s.lastTs < 10 * 60e3)).slice(0, max);
+    (byCost ? sessionCost(s) > 0 : Date.now() - s.lastTs < 7 * DAY && (s.calls >= 8 || Date.now() - s.lastTs < 10 * 60e3)));
+  if (byCost) list.sort((a, b) => sessionCost(b) - sessionCost(a));
+  list = list.slice(0, max);
+  if (el.id === 'sessionsAll') renderToolSummary(list);
   if (!list.length) { el.innerHTML = `<p class="note">${t('sessions.none')}</p>`; return; }
   el.innerHTML = list.map(s => {
     const a = APPS[s.app] || { name: s.app, color: 'var(--graphite)' }, live = Date.now() - s.lastTs < 10 * 60e3;
@@ -1486,11 +1523,16 @@ function renderSessions(el, project, max) {
     const ctx = pct != null ? meter(pct, pct >= 90 ? 'full' : pct >= 70 ? 'hi' : '', 'ses-' + s.app + s.id) + `<span class="note">${t('sessions.ctx', { a: fmtTok(s.context), b: fmtTok(s.contextWindow) })}</span>`
       : `<span class="note">${t('sessions.ctxOnly', { a: fmtTok(s.context) })}</span>`;
     return `<div class="sess ${live ? 'live' : ''}" style="--c:${a.color}">
-      <div class="s-main"><b>${esc(s.title || s.project || t('project.none'))}</b><span class="note">${esc(a.name)}, ${modelMark(s.model)}${esc(s.model)}</span></div>
+      <div class="s-main"><b>${esc(s.title || s.project || t('project.none'))}</b><span class="note">${esc(a.name)}, ${modelMark(s.model)}${esc(s.model)}${sessionCost(s) > 0 ? ` · <span class="money">${fmtMoney(sessionCost(s))}</span>` : ''}</span>${toolLine(s)}</div>
       <div class="s-ctx">${ctx}</div>
       <div class="s-when">${live ? `<span class="live-dot">${t('sessions.live')}</span>` : ago(s.lastTs)}<span class="note">${fmtInt(s.calls)} ${plural(s.calls, T.calls)}</span></div></div>`;
   }).join('');
 }
+state.sessionSort = 'recent';
+$('sessSort').addEventListener('click', e => {
+  const k = e.target.dataset.s; if (!k) return; state.sessionSort = k;
+  $('sessSort').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === k)); render();
+});
 $('sessFilter').addEventListener('click', e => {
   const a = e.target.dataset.app; if (!a) return; state.sessionApp = a;
   $('sessFilter').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.app === a)); render();

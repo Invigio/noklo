@@ -75,7 +75,7 @@ pub fn parse_antigravity(file: &Path) -> Result<Parsed, String> {
             basename(&percent_decode(uri.trim_start_matches("file://").trim_start_matches('/')))
         });
     events.sort_by_key(|e| e.0);
-    let session = events.last().map(|l| Session {
+    let session = events.last().map(|l| Session { tools: Default::default(),
         id: None,
         project: project.clone(),
         title: None,

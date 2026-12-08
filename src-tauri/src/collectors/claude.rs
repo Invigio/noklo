@@ -22,6 +22,8 @@ pub fn parse_claude(file: &Path) -> Result<Parsed, String> {
     let text = fs::read_to_string(file).map_err(|e| e.to_string())?;
     let mut events = Vec::new();
     let (mut cwd, mut title): (Option<String>, Option<String>) = (None, None);
+    let mut tools: std::collections::BTreeMap<String, u32> = Default::default();
+    let mut tool_ids: std::collections::HashSet<String> = Default::default();
     for line in text.lines() {
         let want_cwd = cwd.is_none() && line.contains("\"cwd\"");
         let is_title = line.starts_with("{\"type\":\"ai-title\"") || line.starts_with("{\"type\":\"summary\"");
@@ -45,6 +47,15 @@ pub fn parse_claude(file: &Path) -> Result<Parsed, String> {
             continue;
         }
         let Some(m) = o.get("message") else { continue };
+        // tool calls: one content block per call; a message can be written over several lines, so count each id once
+        for b in m.get("content").and_then(Value::as_array).into_iter().flatten() {
+            if b.get("type").and_then(Value::as_str) == Some("tool_use") {
+                let id = b.get("id").and_then(Value::as_str).unwrap_or("");
+                if id.is_empty() || tool_ids.insert(id.to_string()) {
+                    *tools.entry(b.get("name").and_then(Value::as_str).unwrap_or("?").to_string()).or_default() += 1;
+                }
+            }
+        }
         let Some(us) = m.get("usage") else { continue };
         let model = m.get("model").and_then(Value::as_str).unwrap_or("unknown");
         if model == "<synthetic>" {
@@ -86,6 +97,7 @@ pub fn parse_claude(file: &Path) -> Result<Parsed, String> {
             context: l.2 + l.4 + l.5 + l.6,
             context_window: Some(if small { 200_000 } else { 1_000_000 }),
             calls: events.len(),
+            tools: tools.clone(),
         }
     });
     Ok(Parsed { events, meta: Meta { project, session, codex_limits: None, sessions: Vec::new() } })
@@ -116,5 +128,21 @@ mod tests {
         assert_eq!(e.8, "c:m1:rm1");
         assert_eq!(p.meta.project.as_deref(), Some("my-app"));
         assert_eq!(p.meta.session.unwrap().context_window, Some(1_000_000));
+    }
+
+    #[test]
+    fn claude_counts_tool_calls_once() {
+        let dir = tempfile::tempdir().unwrap();
+        let f = dir.path().join("s.jsonl");
+        let line = |content: Value| serde_json::json!({"type":"assistant","timestamp":"2026-11-30T10:00:00Z","requestId":"r1","message":{"id":"m1","model":"claude-opus-5-5","content":content,"usage":{"input_tokens":1,"output_tokens":1}}}).to_string();
+        let text = [
+            line(serde_json::json!([{"type":"text","text":"hi"}])),
+            line(serde_json::json!([{"type":"tool_use","id":"t1","name":"Edit"},{"type":"tool_use","id":"t2","name":"Bash"}])),
+            line(serde_json::json!([{"type":"tool_use","id":"t1","name":"Edit"},{"type":"tool_use","id":"t3","name":"Task"}])),
+        ]
+        .join("\n");
+        fs::write(&f, text).unwrap();
+        let t = parse_claude(&f).unwrap().meta.session.unwrap().tools;
+        assert_eq!(t.into_iter().collect::<Vec<_>>(), vec![("Bash".into(), 1), ("Edit".into(), 1), ("Task".into(), 1)]);
     }
 }

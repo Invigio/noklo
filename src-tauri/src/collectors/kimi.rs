@@ -203,7 +203,7 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
     };
     let session = name_of(session_dir);
     let events = if code { parse_code(file, &session)? } else { parse_legacy(file, &session)? };
-    let meta_session = events.iter().max_by_key(|e| e.0).map(|l| Session {
+    let meta_session = events.iter().max_by_key(|e| e.0).map(|l| Session { tools: Default::default(),
         id: Some(session.clone()),
         project: project.clone(),
         title: None,

@@ -130,7 +130,7 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
             Event::new(ts, model, t.0, t.1, t.2, 0, 0, t.3, key)
         })
         .collect();
-    let session = events.iter().max_by_key(|e| e.0).map(|l| Session {
+    let session = events.iter().max_by_key(|e| e.0).map(|l| Session { tools: Default::default(),
         id: Some(sid.clone().unwrap_or(fallback)),
         project: project.clone(),
         title: None,

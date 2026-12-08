@@ -114,7 +114,8 @@
 
       <!-- Sessions -->
       <section id="view-sessions" class="view" hidden>
-        <div class="chips" id="sessFilter"></div>
+        <div class="sess-bar"><div class="chips" id="sessFilter"></div><div class="toggle" id="sessSort"><button data-s="recent" aria-pressed="true" data-i18n="sessions.recent">Recent</button><button data-s="cost" aria-pressed="false" data-i18n="sessions.costly">Most expensive</button></div></div>
+        <p class="note" id="sessSummary" hidden></p>
         <div class="sessions" id="sessionsAll"></div>
       </section>
 

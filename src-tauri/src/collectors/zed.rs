@@ -168,7 +168,7 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
         }
         events.push(e);
         let title = t.get("title").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).or(summary.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()));
-        sessions.push(Session { id: Some(id), project, title, last_ts: ts, model: model.to_string(), context: 0, context_window: None, calls });
+        sessions.push(Session { tools: Default::default(), id: Some(id), project, title, last_ts: ts, model: model.to_string(), context: 0, context_window: None, calls });
     }
     Ok(Parsed { events, meta: Meta { project: None, session: None, codex_limits: None, sessions } })
 }

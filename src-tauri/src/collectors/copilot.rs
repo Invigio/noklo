@@ -208,7 +208,7 @@ fn parse_state(lines: &[Value], sid: &str) -> Parsed {
             _ => {}
         }
     }
-    let session = events.iter().max_by_key(|e| e.0).map(|l| Session { id: Some(sid.to_string()), project: None, title: None, last_ts: l.0, model: l.1.clone(), context: l.2 + l.4, context_window: None, calls: events.len() });
+    let session = events.iter().max_by_key(|e| e.0).map(|l| Session { tools: Default::default(), id: Some(sid.to_string()), project: None, title: None, last_ts: l.0, model: l.1.clone(), context: l.2 + l.4, context_window: None, calls: events.len() });
     Parsed { events, meta: Meta { project: None, session, codex_limits: None, sessions: Vec::new() } }
 }
 
@@ -459,7 +459,7 @@ fn parse_otel(lines: &[Value], file: &Path) -> Parsed {
         if let Some(p) = &c.project {
             ev = ev.with_project(p.clone());
         }
-        let s = sessions.entry(c.session.clone()).or_insert_with(|| Session { id: Some(c.session.clone()), ..Session::default() });
+        let s = sessions.entry(c.session.clone()).or_insert_with(|| Session { tools: Default::default(), id: Some(c.session.clone()), ..Session::default() });
         s.calls += 1;
         if c.project.is_some() {
             s.project = c.project.clone();

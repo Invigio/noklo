@@ -139,7 +139,7 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
     }
     let Some(h) = header else { return Ok(Parsed::default()) };
     let project = text(&h, "cwd").and_then(basename);
-    let session = events.iter().max_by_key(|e| e.0).map(|last| Session {
+    let session = events.iter().max_by_key(|e| e.0).map(|last| Session { tools: Default::default(),
         id: text(&h, "id").map(str::to_string),
         project: project.clone(),
         title,

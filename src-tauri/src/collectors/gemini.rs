@@ -183,7 +183,7 @@ impl Acc {
 
 fn finish(file: &Path, sid: String, events: Vec<Event>) -> Parsed {
     let project = project_of(file);
-    let session = events.iter().max_by_key(|e| e.0).map(|l| Session {
+    let session = events.iter().max_by_key(|e| e.0).map(|l| Session { tools: Default::default(),
         id: Some(sid),
         project: project.clone(),
         title: None,
