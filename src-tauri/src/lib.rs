@@ -250,6 +250,7 @@ fn on_limits(app: &AppHandle) {
     drop(prefs);
     shell.save_prefs();
     check_renewals(app);
+    check_unused(app);
 }
 
 fn window_name(l: &str, w: &limits::Window) -> String {
@@ -282,6 +283,32 @@ fn check_renewals(app: &AppHandle) {
     for (tool, w) in found {
         let tool_name = tools::name(&tool);
         notify(app, &format!("{tool_name}: {} {}", window_name(&l, &w), i18n::t(&l, "notify.renewed")), i18n::t(&l, "notify.renewedBody"));
+    }
+}
+
+/// "Use it before it renews" notifications (opt-in): a weekly or monthly limit renews within 6 h and
+/// more than half is unused. Runs with the renewal check.
+fn check_unused(app: &AppHandle) {
+    let shell = app.state::<Shell>();
+    let e = &shell.engine;
+    if !e.settings().use_it_alerts {
+        return;
+    }
+    let l = shell.lang(app);
+    let mut prefs = shell.prefs.lock().unwrap();
+    let mut seen: std::collections::HashMap<String, i64> = serde_json::from_value(prefs["useItSeen"].clone()).unwrap_or_default();
+    let before = seen.clone();
+    let found = limits::unused_soon(&e.limits.get(), &mut seen, prices::now_ms());
+    if seen == before {
+        return;
+    }
+    prefs["useItSeen"] = serde_json::to_value(&seen).unwrap_or(Value::Null);
+    drop(prefs);
+    shell.save_prefs();
+    for (tool, w) in found {
+        let when = w.resets_at.and_then(chrono::DateTime::from_timestamp_millis).map(|d| d.with_timezone(&chrono::Local).format("%a %H:%M").to_string()).unwrap_or_default();
+        let title = i18n::t(&l, "notify.left").replace("{name}", &window_name(&l, &w)).replace("{pct}", &format!("{}", (100.0 - w.used_pct).round()));
+        notify(app, &format!("{}: {title}", tools::name(&tool)), &format!("{} {when}. {}", i18n::t(&l, "notify.renews"), i18n::t(&l, "notify.useIt")));
     }
 }
 
@@ -633,6 +660,7 @@ fn start_workers(app: AppHandle) {
                 update_tray(&app);
             }
             check_renewals(&app);
+            check_unused(&app);
             if tick % 3 == 0 {
                 // limits every ~60 s (each source also throttles itself)
                 let (e, a) = (engine.clone(), app.clone());

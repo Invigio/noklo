@@ -727,6 +727,27 @@ pub fn renewals(limits: &HashMap<String, ToolLimits>, mem: &mut RenewMemory, now
     out
 }
 
+/// Weekly and monthly windows that renew within 6 h while more than half is still unused: worth using first.
+/// Each renewal is announced once (`announced`: "tool|kind|scope" -> resetsAt); entries older than a week go.
+pub fn unused_soon(limits: &HashMap<String, ToolLimits>, announced: &mut HashMap<String, i64>, now: i64) -> Vec<(String, Window)> {
+    const SOON: i64 = 6 * 3_600_000;
+    announced.retain(|_, r| *r > now - 7 * 24 * 3_600_000);
+    let mut out = Vec::new();
+    let mut tools: Vec<_> = limits.iter().filter(|(_, l)| l.status == "ok").collect();
+    tools.sort_by(|a, b| a.0.cmp(b.0));
+    for (tool, l) in tools {
+        for w in l.windows.iter().flatten().filter(|w| !w.paused && (w.kind == "weekly" || w.kind == "monthly")) {
+            let Some(r) = w.resets_at else { continue };
+            let key = format!("{tool}|{}", win_key(w));
+            if r > now && r - now <= SOON && w.used_pct < 50.0 && announced.get(&key) != Some(&r) {
+                announced.insert(key, r);
+                out.push((tool.clone(), w.clone()));
+            }
+        }
+    }
+    out
+}
+
 /// Samples (ts, usedPct, resetsAt) per window, kept for the current reset period only (max 400 points).
 pub fn add_samples(history: Option<&HashMap<String, Vec<Sample>>>, windows: &[Window], now: i64) -> HashMap<String, Vec<Sample>> {
     let mut out = HashMap::new();
@@ -954,6 +975,29 @@ impl Limits {
 mod tests {
     use super::*;
     const H: i64 = 3_600_000;
+
+    #[test]
+    fn unused_soon_once_per_renewal_and_only_long_windows() {
+        let now = 1_000 * H;
+        let win = |kind: &str, used: f64, r: i64| Window { kind: kind.into(), used_pct: used, resets_at: Some(now + r), ..Default::default() };
+        let mut lim = HashMap::new();
+        lim.insert("claude".to_string(), ToolLimits { status: "ok".into(), windows: Some(vec![
+            win("weekly", 30.0, 5 * H),   // renews soon, 70 % left: remind
+            win("5h", 0.0, H),            // short window: never
+            Window { scope: Some("Opus".into()), ..win("weekly", 80.0, 2 * H) }, // mostly used: no
+        ]), ..Default::default() });
+        lim.insert("codex".to_string(), ToolLimits { status: "ok".into(), windows: Some(vec![win("weekly", 0.0, 30 * H)]), ..Default::default() }); // not soon
+        lim.insert("copilot".to_string(), ToolLimits { status: "expired".into(), windows: Some(vec![win("monthly", 0.0, H)]), ..Default::default() }); // stale data
+        let mut seen = HashMap::new();
+        let got = unused_soon(&lim, &mut seen, now);
+        assert_eq!(got.iter().map(|(t, w)| (t.as_str(), w.kind.as_str())).collect::<Vec<_>>(), vec![("claude", "weekly")]);
+        assert!(unused_soon(&lim, &mut seen, now + H).is_empty(), "announced once per renewal");
+        // next week: the same window again
+        lim.get_mut("claude").unwrap().windows.as_mut().unwrap()[0].resets_at = Some(now + 7 * 24 * H + 5 * H);
+        assert_eq!(unused_soon(&lim, &mut seen, now + 7 * 24 * H).len(), 1);
+        // already renewed: no
+        assert!(unused_soon(&lim, &mut HashMap::new(), now + 8 * 24 * H).is_empty());
+    }
 
     #[test]
     fn forecast_runs_out_before_renewal() {

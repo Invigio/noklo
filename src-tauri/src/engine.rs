@@ -69,6 +69,8 @@ pub struct Settings {
     pub alerts: bool,
     /// System notification when a plan limit renews.
     pub renew_alerts: bool,
+    /// System notification when a weekly or monthly limit renews within 6 h and more than half is unused.
+    pub use_it_alerts: bool,
     /// Order and visibility of the tools (Antigravity, Claude Code, Codex).
     pub tools: Vec<LayoutItem>,
     /// Order and visibility of the side menu.
@@ -136,6 +138,7 @@ impl Default for Settings {
             monthly_budget: 0.0,
             alerts: true,
             renew_alerts: false,
+            use_it_alerts: false,
             tools: items(&crate::tools::all().iter().map(|t| t.id).collect::<Vec<_>>()),
             nav: items(&["overview", "projects", "limits", "sessions", "prices", "settings"]),
             overview_limits: None,
@@ -1159,6 +1162,8 @@ mod tests {
         assert_eq!(e.set_settings(&json!({"overviewLimits": null})).overview_limits, None);
         assert!(!s.renew_alerts, "renewal notifications are opt-in");
         assert!(e.set_settings(&json!({"renewAlerts": true})).renew_alerts);
+        assert!(!s.use_it_alerts, "use-it reminders are opt-in");
+        assert!(e.set_settings(&json!({"useItAlerts": true})).use_it_alerts);
         let s = e.set_settings(&json!({"currencies": ["chf", "JPY", "jpy", "x", "EURO", "PLN"]}));
         assert_eq!(s.currencies, vec!["CHF", "JPY", "PLN"]);
         assert_eq!(e.set_settings(&json!({"currencies": []})).currencies, vec!["USD", "EUR", "PLN", "GBP"]);

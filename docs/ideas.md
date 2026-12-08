@@ -51,7 +51,7 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 | Status | Co |
 |---|---|
 | ✅ | Własne progi zamiast stałych 80/95 % (`src-tauri/src/lib.rs:206`). |
-| ⬜ | „Wykorzystaj, zanim się odnowi”: tydzień odnawia się za 6 h, a zostało 70 %. |
+| ✅ | „Wykorzystaj, zanim się odnowi”: limit tygodniowy lub miesięczny odnawia się w ciągu 6 h, a zostało ponad 50 % (opcja w Ustawieniach, domyślnie wył.). |
 | ⬜ | Awarie dostawców (status.anthropic.com, status.openai.com). |
 | ⬜ | Globalny skrót do mini okna. |
 | ⬜ | Tygodniowe podsumowanie w poniedziałek. |

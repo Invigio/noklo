@@ -1695,6 +1695,7 @@ function renderSettings() {
   $('setAlerts').checked = st.alerts !== false;
   if (focus !== $('setAlertAt')) $('setAlertAt').value = (st.alertAt || [80, 95]).join(', ');
   $('setRenew').checked = st.renewAlerts === true;
+  $('setUseIt').checked = st.useItAlerts === true;
   $('setTrayRing').checked = st.trayRing !== false;
   const per = fx?.perUsd || {};
   $('fxNote').textContent = fx ? t('fx.note', { date: fx.date, src: fx.source || '', rates: favCurrencies().filter(c => c !== 'USD' && per[c]).map(c => `${nf(per[c] >= 100 ? 2 : 4).format(per[c])} ${c}`).join(' · ') }) : t('fx.none');
@@ -1751,6 +1752,7 @@ $('setAlertAt').onchange = e => {
   e.target.value = (v.length ? v : [80, 95]).join(', ');
 };
 $('setRenew').onchange = e => saveSettings({ renewAlerts: e.target.checked });
+$('setUseIt').onchange = e => saveSettings({ useItAlerts: e.target.checked });
 $('setTrayRing').onchange = e => saveSettings({ trayRing: e.target.checked });
 
 $('expPeriod').addEventListener('click', e => { const p = e.target.dataset.p; if (p) { state.exportPeriod = p; renderSettings(); } });
