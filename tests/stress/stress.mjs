@@ -533,7 +533,7 @@ async function main() {
   }, { ackP95: 80 }); // each step lays out the whole window and redraws the chart: a heavier kind of input
   await scenario('chaos (random clicks)', async () => {
     // everything clickable except what leaves the window or touches the system (mini window, close, dialogs, autostart)
-    const SAFE = `button:not(#miniBtn):not(#csvBtn):not(#pngBtn):not(#openData):not(#fetchPrices):not([data-act]):not(.ord-grip):not(#toolsIssue):not([data-tool-login]), .nav a, tr[data-p], th[data-sort], .proj, input[type=checkbox]:not(#setAuto)`;
+    const SAFE = `button:not(#miniBtn):not(#csvBtn):not(#pngBtn):not(#prReport):not(#openData):not(#fetchPrices):not([data-act]):not(.ord-grip):not(#toolsIssue):not([data-tool-login]), .nav a, tr[data-p], th[data-sort], .proj, input[type=checkbox]:not(#setAuto)`;
     for (let i = 0; i < N(800); i++) {
       if (i % 50 === 0) await goto(['overview', 'projects', 'limits', 'sessions', 'prices', 'settings'][rand(6)]);
       if (i % 37 === 0) await key(String(1 + rand(6)), rand(2) === 1);
