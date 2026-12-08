@@ -71,6 +71,8 @@ pub struct Settings {
     pub renew_alerts: bool,
     /// System notification when a weekly or monthly limit renews within 6 h and more than half is unused.
     pub use_it_alerts: bool,
+    /// System notification when today costs 3x a usual day (an agent stuck in a loop).
+    pub spike_alerts: bool,
     /// Order and visibility of the tools (Antigravity, Claude Code, Codex).
     pub tools: Vec<LayoutItem>,
     /// Order and visibility of the side menu.
@@ -139,6 +141,7 @@ impl Default for Settings {
             alerts: true,
             renew_alerts: false,
             use_it_alerts: false,
+            spike_alerts: true,
             tools: items(&crate::tools::all().iter().map(|t| t.id).collect::<Vec<_>>()),
             nav: items(&["overview", "projects", "limits", "sessions", "prices", "settings"]),
             overview_limits: None,
@@ -773,6 +776,18 @@ fn merge_settings(base: &Settings, patch: &Value) -> Settings {
     s
 }
 
+/// A usual day's cost (USD): the mean of the days with usage among `past` (e.g. the last 14 days, today left out).
+/// None below 5 such days, too little to say what is usual.
+pub fn usual_day(past: &[f64]) -> Option<f64> {
+    let used: Vec<f64> = past.iter().copied().filter(|c| *c >= 0.01).collect();
+    (used.len() >= 5).then(|| used.iter().sum::<f64>() / used.len() as f64)
+}
+
+/// Today is unusual when it costs at least 3x a usual day and at least $5 (small days are noise).
+pub fn is_spike(today: f64, usual: f64) -> bool {
+    today >= 5.0 && today >= 3.0 * usual
+}
+
 /// The highest notification level a limit at `pct` % has reached; 0 = none.
 pub fn alert_level(pct: f64, levels: &[u32]) -> u32 {
     levels.iter().copied().filter(|l| pct >= *l as f64).max().unwrap_or(0)
@@ -826,6 +841,16 @@ mod tests {
     use super::*;
     use crate::collectors::{FileRef, Session};
     const T0: i64 = 1_795_000_000_000;
+
+    #[test]
+    fn spike_needs_history_and_a_real_jump() {
+        assert_eq!(usual_day(&[1.0, 2.0, 0.0, 3.0]), None, "under 5 days with usage");
+        let u = usual_day(&[2.0, 2.0, 0.0, 2.0, 2.0, 2.0, 0.001]).unwrap();
+        assert!((u - 2.0).abs() < 1e-9, "empty days don't pull the usual day down");
+        assert!(!is_spike(5.9, u), "under 3x");
+        assert!(is_spike(6.0, u));
+        assert!(!is_spike(4.0, 1.0), "under $5 is never a spike");
+    }
 
     #[test]
     fn old_settings_get_new_tools_appended() {

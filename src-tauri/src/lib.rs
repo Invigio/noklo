@@ -174,6 +174,7 @@ fn update_tray(app: &AppHandle) {
         }
     }
     check_budgets(app, cost, from);
+    check_spike(app, cost, from);
     // status.json for other programs and tallyo-cli
     let week = {
         use chrono::Datelike;
@@ -212,6 +213,38 @@ fn check_budgets(app: &AppHandle, today_usd: f64, day_start: i64) {
             notify(app, i18n::t(&l, &format!("notify.budget.{k}")), &format!("{} {} {} {}", i18n::t(&l, "notify.spent"), money(e, usd), i18n::t(&l, "notify.budget"), money(e, budget / rate)));
         }
     }
+}
+
+/// "Unusual day" notification: today costs 3x a usual day (mean of the last 14 days with usage). The usual day
+/// is worked out once a day and kept in prefs; one notification a day at most.
+fn check_spike(app: &AppHandle, today_usd: f64, day_start: i64) {
+    let shell = app.state::<Shell>();
+    let e = &shell.engine;
+    if !e.settings().spike_alerts || today_usd < 5.0 {
+        return;
+    }
+    let base = shell.prefs.lock().unwrap()["spike"].clone();
+    if base["told"].as_i64() == Some(day_start) {
+        return;
+    }
+    let usual = if base["day"].as_i64() == Some(day_start) {
+        base["usual"].as_f64()
+    } else {
+        let past: Vec<f64> = (1..=14).map(|d| e.totals(day_start - d * 86_400_000, day_start - (d - 1) * 86_400_000).1).collect();
+        let u = engine::usual_day(&past);
+        shell.prefs.lock().unwrap()["spike"] = json!({ "day": day_start, "usual": u });
+        shell.save_prefs();
+        u
+    };
+    let Some(usual) = usual else { return };
+    if !engine::is_spike(today_usd, usual) {
+        return;
+    }
+    shell.prefs.lock().unwrap()["spike"]["told"] = json!(day_start);
+    shell.save_prefs();
+    let l = shell.lang(app);
+    let x = format!("{:.0}", (today_usd / usual).floor());
+    notify(app, &i18n::t(&l, "notify.spike").replace("{x}", &x), &i18n::t(&l, "notify.spikeBody").replace("{today}", &money(e, today_usd)).replace("{usual}", &money(e, usual)));
 }
 
 fn on_limits(app: &AppHandle) {

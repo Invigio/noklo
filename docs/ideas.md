@@ -63,7 +63,7 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 | ✅ | **Opłacalność planu:** „$1 840 w cenach API = 9,2× planu Max” + podpowiedź tańszego planu. | ~4 h |
 | ✅ | **Doradca przełączania:** „Claude 94 %, Codex 12 %, przejdź na Codex”. | ~2 h |
 | ⬜ | **Planer okna 5-godzinnego:** „wyślij coś o 7:00, limit odnowi się o 12:00”. | ~3 h |
-| ⬜ | **Agent w pętli i nietypowy koszt dnia** (3× średnia), sesja blisko pełnego kontekstu. | ~4 h |
+| ✅ | **Agent w pętli i nietypowy koszt dnia** (3× zwykły dzień, min. 5 $). Sesja blisko pełnego kontekstu: jeszcze nie. | ~4 h |
 | ⬜ | **Raport dla klienta:** projekt → PDF/CSV za miesiąc, koszt i czas pracy agenta. | ~5 h |
 | ⬜ | Skuteczność cache per projekt z podpowiedzią. | |
 | ⬜ | Analiza sesji: wywołania narzędzi (Edit, Bash, Read), subagenci, najdroższe sesje. | |
