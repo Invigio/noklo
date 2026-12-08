@@ -547,6 +547,7 @@ function renderDashboard(p, rg, project) {
   renderSplit($(p + '-split'), s);
   if (p === 'ov') { renderAdvice($('ov-advice')); renderLimits($('ov-limits'), true); }
   renderChart($(p + '-chart'), $(p + '-chartTitle'), rg, project, periodFor(p), p);
+  renderNotes(p, rg, project);
   renderModels($(p + '-models'), $(p + '-modelNote'), s);
   renderLedger($(p + '-ledger'), project);
   if (p === 'ov') { renderRhythm($('ov-rhythm')); renderYear($('ov-year')); }
@@ -668,6 +669,48 @@ function renderSplit(el, s) {
 // ---------------------------------------------------------------- chart
 // Same buckets as last time (currency, metric or live data changed): bars morph to their new height.
 // New buckets (another period or project): the chart is rebuilt and bars grow in.
+// ---- notes on days: "switched to Opus", "big refactor"; one project, or all (project '')
+const noteTs = n => { const [y, m, d] = n.day.split('-').map(Number); return new Date(y, m - 1, d).getTime(); };
+// Overview shows every note; a project shows its own notes and the ones for all projects
+const noteIn = (n, project) => project == null || !n.project || n.project === project || projOk(n.project, project);
+const notesIn = (from, to, project) => (state.data.settings?.notes || []).filter(n => { const x = noteTs(n); return x >= from && x < to && noteIn(n, project); });
+function renderNotes(p, period0, project) {
+  const box = $(p + '-notes'); if (!box || box.contains(document.activeElement)) return;
+  const list = notesIn(period0.from, period0.to, project);
+  const html = list.map(n => `<li><span class="nd">${esc(new Date(noteTs(n)).toLocaleDateString(locale(), { day: 'numeric', month: 'short' }))}</span><span class="nt">${esc(n.text)}</span>` +
+    (project == null && n.project ? `<span class="np">${esc(scopeName(n.project))}</span>` : '') +
+    `<button class="x" data-del="${esc(JSON.stringify([n.day, n.project, n.text]))}" aria-label="${esc(t('note.del'))}" title="${esc(t('note.del'))}">×</button></li>`).join('');
+  const sig = html + '|' + t('note.add');
+  if (box._sig === sig) return;
+  box._sig = sig;
+  box.innerHTML = (list.length ? `<ul>${html}</ul>` : '') + `<button class="ghost small" data-add>${t('note.add')}</button>` +
+    `<form class="note-form" hidden><input type="date" required aria-label="${esc(t('note.day'))}"><input type="text" maxlength="140" required placeholder="${esc(t('note.ph'))}" aria-label="${esc(t('note.text'))}"><button class="small">${t('note.save')}</button></form>`;
+  box._project = project;
+}
+['ov', 'pr'].forEach(p => {
+  const box = $(p + '-notes'); if (!box) return;
+  box.addEventListener('click', e => {
+    const add = e.target.closest('[data-add]'), del = e.target.closest('[data-del]');
+    if (add) {
+      const f = box.querySelector('form'); f.hidden = false; add.hidden = true;
+      f.elements[0].value = ymd(Date.now()); f.elements[0].max = ymd(Date.now()); f.elements[1].focus();
+    }
+    if (del) {
+      const [day, project, text] = JSON.parse(del.dataset.del);
+      box._sig = null;
+      saveSettings({ notes: (state.data.settings.notes || []).filter(n => !(n.day === day && n.project === project && n.text === text)) });
+    }
+  });
+  box.addEventListener('submit', e => {
+    e.preventDefault();
+    const f = e.target, day = f.elements[0].value, text = f.elements[1].value.trim();
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !text) return;
+    const project = box._project == null ? '' : box._project;
+    f.hidden = true; document.activeElement?.blur(); box._sig = null;
+    saveSettings({ notes: [...(state.data.settings.notes || []), { day, project, text: text.slice(0, 140) }] });
+  });
+  box.addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.closest('form')) { e.target.blur(); box._sig = null; render(); } });
+});
 function renderChart(el, titleEl, period0, project, period, p) {
   const cost = state.metric === 'cost', fmt = cost ? fmtMoney : fmtTok;
   // bars per hour/day/week/month/year as picked; rows still only from the period itself
@@ -692,8 +735,9 @@ function renderChart(el, titleEl, period0, project, period, p) {
   const apps = appIds();
   const geo = []; // [y, height] per bucket x app, stacked
   bs.forEach(b => { let acc = 0; for (const k of apps) { const v = b.v[k] || 0, y1 = y(acc + v), h = v ? Math.max(1.5, y(acc) - y1) : 0; geo.push([v ? y1 : y(acc), h]); acc += v; } });
-  const sig = [rg.from, rg.unit, n, W, H, project, apps.join(','), !!prevTot].join('|');
-  Object.assign(el, { _bs: bs, _tot: tot, _prev: prevTot, _fmt: fmt, _unit: rg.unit });
+  const notes = notesIn(rg.from, rg.to, project), bNotes = bs.map(b => notes.filter(x => { const ts = noteTs(x); return ts >= b.t && ts < bnext(b.t, rg.unit); }));
+  const sig = [rg.from, rg.unit, n, W, H, project, apps.join(','), !!prevTot, JSON.stringify(notes)].join('|');
+  Object.assign(el, { _bs: bs, _tot: tot, _prev: prevTot, _fmt: fmt, _unit: rg.unit, _notes: bNotes });
   const ghost = i => { const v = prevTot?.[i] || 0; return [y(v), v ? Math.max(1.5, y(0) - y(v)) : 0]; };
   if (el._sig === sig && el.querySelector('svg')) {
     el.querySelectorAll('rect.seg').forEach((r, i) => { r.style.y = geo[i][0] + 'px'; r.style.height = geo[i][1] + 'px'; });
@@ -711,6 +755,7 @@ function renderChart(el, titleEl, period0, project, period, p) {
     if (prevTot) { const [gy, gh] = ghost(i), gx = Math.max(L, x - Math.min(4, slot * .12)); s += `<rect class="prev" x="${gx}" width="${bw + (x - gx) * 2}" style="y:${gy}px;height:${gh}px"/>`; }
     s += `<g class="bar" style="--i:${i}">` + apps.map((k, j) => { const [gy, gh] = geo[i * apps.length + j]; return `<rect class="seg" x="${x}" width="${bw}" style="y:${gy}px;height:${gh}px" fill="${col(k)}"/>`; }).join('') + '</g>';
     if (i % every === 0) s += `<text x="${x + bw / 2}" y="${H - 5}" text-anchor="middle">${blabel(b.t, rg.unit)}</text>`;
+    if (bNotes[i].length) s += `<circle class="note-dot" cx="${x + bw / 2}" cy="${H - B}" r="4"/>`;
     s += `<rect class="hit" data-i="${i}" x="${L + slot * i}" y="${TP}" width="${slot}" height="${H - TP - B}"/>`;
   });
   const nowI = bs.findIndex(b => Date.now() >= b.t && Date.now() < bnext(b.t, rg.unit));
@@ -723,7 +768,8 @@ function renderChart(el, titleEl, period0, project, period, p) {
       tip.innerHTML = `<div class="h">${blabel(b.t, el._unit, true)}</div>` + appList().filter(([k]) => b.v[k]).map(([k, a]) =>
         `<div class="r"><span><i style="background:${a.color}"></i>${esc(a.name)}</span><b>${f(b.v[k])}</b></div>`).join('') +
         (el._tot[i] ? '' : `<div class="r"><span>${t('chart.none')}</span></div>`) +
-        (el._prev ? `<div class="r prev-r"><span>${t('chart.prev')}</span><b>${f(el._prev[i] || 0)}</b></div>` : '');
+        (el._prev ? `<div class="r prev-r"><span>${t('chart.prev')}</span><b>${f(el._prev[i] || 0)}</b></div>` : '') +
+        (el._notes[i] || []).map(x => `<div class="r note-r"><span>✎ ${esc(x.text)}</span></div>`).join('');
       tip.hidden = false;
       tip.style.left = Math.min(e.clientX + 14, innerWidth - tip.offsetWidth - 8) + 'px'; tip.style.top = e.clientY + 16 + 'px';
     };

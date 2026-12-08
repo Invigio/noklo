@@ -205,6 +205,19 @@ h2 { margin: 0; font-size: 15px; font-weight: 700; }
 .toggle button { border: 0; background: none; padding: 3px 10px; border-radius: 6px; cursor: pointer; color: var(--graphite); font-weight: 600; font-stretch: 92%; }
 .toggle button[aria-pressed="true"] { background: var(--alu); color: var(--ink); }
 .chart { height: 230px; }
+.chart .note-dot { fill: var(--ink); stroke: var(--sheet); stroke-width: 1.5; pointer-events: none; }
+.notes { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: 10px; font-size: 12.5px; }
+.notes ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; flex-basis: 100%; }
+.notes li { display: flex; align-items: baseline; gap: 8px; }
+.notes .nd { color: var(--graphite); min-width: 52px; font-variant-numeric: tabular-nums; }
+.notes .nt { color: var(--ink); overflow-wrap: anywhere; }
+.notes .np { color: var(--graphite); font-size: 11.5px; }
+.notes .x { background: none; border: 0; color: var(--graphite); cursor: pointer; padding: 0 4px; font-size: 14px; line-height: 1; }
+.notes .x:hover { color: var(--ink); }
+.note-form { display: flex; gap: 6px; flex: 1; flex-wrap: wrap; }
+.note-form[hidden] { display: none; }
+.note-form input[type=text] { flex: 1; min-width: 160px; }
+.tip .note-r span { color: var(--ink); white-space: normal; max-width: 240px; }
 .chart svg { display: block; width: 100%; height: 100%; overflow: visible; }
 .chart .gl { stroke: var(--track); }
 .chart .base { stroke: var(--ink); stroke-width: 1; }

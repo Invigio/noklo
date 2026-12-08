@@ -67,7 +67,7 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 | ✅ | **Raport dla klienta:** projekt → CSV za wybrany okres, dzień po dniu z godzinami aktywności agenta. PDF: jeszcze nie. | ~5 h |
 | ✅ | Skuteczność cache per projekt z podpowiedzią (gdy projekt ma o 15 pkt mniej niż reszta). | |
 | ✅ | Analiza sesji: wywołania narzędzi (Claude Code, Codex), subagenci, najdroższe sesje (spośród 60 ostatnich). | |
-| ⬜ | Notatki i tagi do dni lub projektów, widoczne na wykresie. | |
+| ✅ | Notatki do dni (dla projektu lub wszystkich), kropka na wykresie i treść w dymku. Tagi pominięte: notatka wystarcza. | |
 | ✅ | Prognoza tygodnia i miesiąca jako przedział (25. i 75. percentyl dni z ostatnich 4 tygodni). | |
 
 ## 7. Wiele komputerów
@@ -127,5 +127,6 @@ Pytania bez odpowiedzi (nie dało się sprawdzić bez prawdziwych danych albo to
 3. ~~„Wykorzystaj, zanim się odnowi”~~, ~~nietypowy dzień~~, ~~wykres roczny~~, ~~karta PNG~~, ~~`tallyo-cli` w paczkach~~: zrobione 2026-12-08.
 4. ~~Planer 5 h~~, ~~raport dla klienta~~, ~~prognoza w przedziale~~, ~~podsumowanie tygodnia~~: zrobione 2026-12-08.
 5. ~~Skuteczność cache~~, ~~analiza sesji~~, ~~globalny skrót~~: zrobione 2026-12-08.
-6. Następne: awarie dostawców, notatki do dni, automatyczne aktualizacje (wymaga klucza do podpisu).
+6. ~~Awarie dostawców~~, ~~notatki do dni~~: zrobione 2026-12-08.
+7. Następne: automatyczne aktualizacje (wymaga klucza do podpisu).
 Uwaga: doradca nie podpowiada jeszcze tańszego planu (potrzebna historia szczytów z kilku miesięcy).

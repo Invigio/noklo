@@ -101,12 +101,48 @@ pub struct Settings {
     pub tray_ring: bool,
     /// Global shortcut that opens or closes the mini window, e.g. "Ctrl+Alt+KeyT"; empty = off.
     pub shortcut: String,
+    /// Short notes pinned to a day ("switched to Opus", "big refactor"), for one project or all.
+    pub notes: Vec<Note>,
     /// A folder shared between computers (OneDrive, Dropbox, Syncthing…); empty = off.
     pub sync_dir: String,
     /// This computer's name in that folder.
     pub machine_name: String,
     /// This install's id (made once, never changed by the UI).
     pub machine_id: String,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(default)]
+pub struct Note {
+    /// Local day, "YYYY-MM-DD".
+    pub day: String,
+    /// Project key; empty = every project.
+    pub project: String,
+    pub text: String,
+}
+
+/// Notes as the UI may rely on them: a real day, trimmed text of at most 140 characters, no exact repeats,
+/// sorted by day, the newest 500 kept.
+fn clean_notes(notes: &[Note]) -> Vec<Note> {
+    let mut seen = HashSet::new();
+    let mut out: Vec<Note> = notes
+        .iter()
+        .filter_map(|n| {
+            let day = n.day.trim();
+            chrono::NaiveDate::parse_from_str(day, "%Y-%m-%d").ok()?;
+            let text: String = n.text.trim().chars().take(140).collect();
+            if text.is_empty() {
+                return None;
+            }
+            let note = Note { day: day.to_string(), project: n.project.trim().chars().take(300).collect(), text };
+            seen.insert((note.day.clone(), note.project.clone(), note.text.clone())).then_some(note)
+        })
+        .collect();
+    out.sort_by(|a, b| a.day.cmp(&b.day));
+    if out.len() > 500 {
+        out.drain(..out.len() - 500);
+    }
+    out
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -162,6 +198,7 @@ impl Default for Settings {
             plans: HashMap::new(),
             tray_ring: true,
             shortcut: String::new(),
+            notes: Vec::new(),
             sync_dir: String::new(),
             machine_name: String::new(),
             machine_id: String::new(),
@@ -756,6 +793,7 @@ fn merge_settings(base: &Settings, patch: &Value) -> Settings {
     let mut s: Settings = serde_json::from_value(v).unwrap_or_else(|_| base.clone());
     s.shortcut = s.shortcut.trim().chars().take(60).collect();
     s.project_groups = clean_groups(&s.project_groups);
+    s.notes = clean_notes(&s.notes);
     // tools: drop unknown ids and repeats, append registry tools the saved list lacks (visible)
     let mut seen = HashSet::new();
     s.tools.retain(|t| crate::tools::get(&t.id).is_some() && seen.insert(t.id.clone()));
@@ -887,6 +925,24 @@ mod tests {
     use super::*;
     use crate::collectors::{FileRef, Session};
     const T0: i64 = 1_795_000_000_000;
+
+    #[test]
+    fn notes_are_cleaned_on_save() {
+        let long = "x".repeat(200);
+        let patch = serde_json::json!({ "notes": [
+            { "day": "2026-12-08", "project": "", "text": "  switched to Opus  " },
+            { "day": "2026-12-08", "project": "", "text": "switched to Opus" },
+            { "day": "2026-13-40", "text": "bad day" },
+            { "day": "2026-12-01", "project": "C:/app", "text": long },
+            { "day": "2026-12-02", "text": "   " },
+            { "day": "2026-11-30", "text": "only a day and text" }
+        ]});
+        let s = merge_settings(&Settings::default(), &patch);
+        assert_eq!(s.notes.len(), 3);
+        assert_eq!(s.notes[0].day, "2026-11-30");
+        assert_eq!(s.notes[1].text.chars().count(), 140);
+        assert_eq!(s.notes[2].text, "switched to Opus");
+    }
 
     #[test]
     fn week_change_reads_like_a_person_would() {
