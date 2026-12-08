@@ -640,7 +640,7 @@ function renderSplit(el, s) {
     appList().map(([k, a]) => `<span data-wk="rail-${el.id}-${k}" style="width:${((s.apps[k]?.tokens || 0) / T0 * 100).toFixed(2)}%;background:${a.color}"></span>`).join('') +
     `</div><div class="tools">` + appList().map(([k, a]) => {
       const v = s.apps[k] || blank();
-      return `<div class="tool ${v.calls ? '' : 'none'}" style="--c:${a.color}"><div class="who">${toolMark(k)}${esc(a.name)}</div>
+      return `<div class="tool ${v.calls ? '' : 'none'}" style="--c:${a.color}"><div class="who"><i></i>${esc(a.name)}</div>
         <div class="fig">${money('split-' + el.id + k, v.cost)}</div><div class="sub">${t('split.sub', { tok: fmtTok(v.tokens), pct: Math.round(v.tokens / T0 * 100) })}</div></div>`;
     }).join('') + '</div>';
 }
@@ -851,8 +851,8 @@ addEventListener('keydown', e => {
 function niceMax(v) { const p = 10 ** Math.floor(Math.log10(v)); for (const m of [1, 1.5, 2, 3, 4, 5, 6, 8, 10]) if (m * p >= v) return m * p; return 10 * p; }
 
 // ---------------------------------------------------------------- tables
-// Logos (renderer/logos, from Lobe Icons, MIT; the marks belong to their owners). Mono ones take the text colour.
-const MONO_LOGOS = new Set(['openai', 'grok', 'xiaomimimo', 'opencode', 'pi', 'githubcopilot', 'cline', 'roocode', 'kilocode', 'goose']);
+// Model makers' logos (renderer/logos, from Lobe Icons, MIT; the marks belong to their owners). Mono ones take the text colour.
+const MONO_LOGOS = new Set(['openai', 'grok', 'xiaomimimo']);
 const MODEL_LOGOS = [
   [/claude|opus|sonnet|haiku|fable/, 'claude-color'], [/gemma/, 'gemma-color'], [/gemini/, 'gemini-color'],
   [/gpt|codex|openai|chatgpt|^o\d/, 'openai'], [/grok/, 'grok'], [/qwen|qwq/, 'qwen-color'], [/kimi|moonshot/, 'kimi-color'],
@@ -861,14 +861,8 @@ const MODEL_LOGOS = [
   [/mimo/, 'xiaomimimo'], [/longcat/, 'longcat-color'], [/hunyuan/, 'hunyuan-color'], [/step-/, 'stepfun-color'],
   [/ernie|wenxin/, 'wenxin-color'], [/doubao|seed/, 'doubao-color'],
 ];
-const TOOL_LOGOS = {
-  antigravity: 'antigravity-color', claude: 'claudecode-color', codex: 'codex-color', gemini: 'geminicli-color', qwen: 'qwen-color',
-  opencode: 'opencode', pi: 'pi', kimi: 'kimi-color', grok: 'grok', amp: 'amp-color', copilot: 'githubcopilot', cline: 'cline',
-  roo: 'roocode', kilo: 'kilocode', goose: 'goose', kiro: 'kiro-color',
-};
 const logoTag = f => f ? `<i class="logo${MONO_LOGOS.has(f) ? ' mono' : ''}" style="--logo:url(logos/${f}.svg)" aria-hidden="true"></i>` : '<i></i>';
 const modelMark = model => { const m = String(model).toLowerCase(); return logoTag(MODEL_LOGOS.find(([re]) => re.test(m))?.[1]); };
-const toolMark = id => logoTag(TOOL_LOGOS[id]);
 const COLS = ['model', 'in', 'out', 'cr', 'cw', 'calls', 'tokens', 'cost'];
 function renderModels(el, noteEl, { models, total }) {
   const k = state.sort;
@@ -1063,7 +1057,7 @@ function renderLimits(el, compact) {
     body += resetCredits(l, compact);
     if (!compact && l.credits) body += `<p class="note extra">${t('limit.credits', { p: fmtInt(l.credits.prompt), f: fmtInt(l.credits.flow) })}</p>`;
     const checked = !compact && l.checkedAt ? `<span class="note">${t('limit.checkedAt', { when: new Date(l.checkedAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) })}</span>` : '';
-    return `<div class="lim-col" style="--c:${a.color}"><div class="lim-head"><span class="who">${toolMark(k)}${esc(a.name)}</span><span class="lim-head-r">${checked}${plan}</span></div>${body}</div>`;
+    return `<div class="lim-col" style="--c:${a.color}"><div class="lim-head"><span class="who"><i></i>${esc(a.name)}</span><span class="lim-head-r">${checked}${plan}</span></div>${body}</div>`;
   }).join('') || `<p class="note">${t(limitsAllOff() ? 'limit.allOff' : 'limit.nonePinned')}</p>`;
 }
 // Limits are switched off (Settings → Tools) for every listed tool that has them, or for every tool when none is listed.
@@ -1441,7 +1435,7 @@ function renderSessions(el, project, max) {
     const ctx = pct != null ? meter(pct, pct >= 90 ? 'full' : pct >= 70 ? 'hi' : '', 'ses-' + s.app + s.id) + `<span class="note">${t('sessions.ctx', { a: fmtTok(s.context), b: fmtTok(s.contextWindow) })}</span>`
       : `<span class="note">${t('sessions.ctxOnly', { a: fmtTok(s.context) })}</span>`;
     return `<div class="sess ${live ? 'live' : ''}" style="--c:${a.color}">
-      <div class="s-main"><b>${esc(s.title || s.project || t('project.none'))}</b><span class="note">${esc(a.name)}, ${esc(s.model)}</span></div>
+      <div class="s-main"><b>${esc(s.title || s.project || t('project.none'))}</b><span class="note">${esc(a.name)}, ${modelMark(s.model)}${esc(s.model)}</span></div>
       <div class="s-ctx">${ctx}</div>
       <div class="s-when">${live ? `<span class="live-dot">${t('sessions.live')}</span>` : ago(s.lastTs)}<span class="note">${fmtInt(s.calls)} ${plural(s.calls, T.calls)}</span></div></div>`;
   }).join('');
@@ -1943,7 +1937,7 @@ function renderMini() {
       const lim = w ? meter(pct, pct >= 95 ? 'full' : pct >= 75 ? 'hi' : '', 'mini-' + k) + `<span class="note">${esc(windowName(w))}: ${t('limit.left', { pct: nf(0).format(100 - pct) })}${w.resetsAt ? ', ' + untilText(w.resetsAt) : ''}</span>`
         : !showsLimits(k) || L[k]?.status === 'ok' || (!OLD_VAR[k] && L[k]) ? '' : `<span class="note">${esc(L[k] ? limitMsg(k, { ...L[k], detail: '' }) : t('limit.loading'))}</span>`;
       const fig = tokens ? num('mini-tok-' + k, s.apps[k]?.tokens || 0, 'tok') : money('mini-' + k, s.apps[k]?.cost || 0);
-      return `<div class="mini-row" style="--c:${a.color}"><span class="who">${toolMark(k)}${esc(a.name)}</span><b>${fig}</b>${lim}</div>`;
+      return `<div class="mini-row" style="--c:${a.color}"><span class="who"><i></i>${esc(a.name)}</span><b>${fig}</b>${lim}</div>`;
     }).join('');
   $('miniClose').onclick = () => tt.closeMini();
   $('mini').querySelectorAll('.mini-seg').forEach(g => { g.onclick = e => {
