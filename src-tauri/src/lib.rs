@@ -392,6 +392,18 @@ fn show_main(app: &AppHandle) {
     }
 }
 
+/// Registers the mini-window shortcut from the settings (none when empty). Err when the system refuses it
+/// (taken by another program, or not a valid combination).
+fn apply_shortcut(app: &AppHandle) -> Result<(), String> {
+    use tauri_plugin_global_shortcut::GlobalShortcutExt;
+    let gs = app.global_shortcut();
+    let _ = gs.unregister_all();
+    let sc = app.state::<Shell>().engine.settings().shortcut;
+    if sc.is_empty() {
+        return Ok(());
+    }
+    gs.register(sc.as_str()).map_err(|e| e.to_string())
+}
 fn set_mini(app: &AppHandle, open: bool) {
     let shell = app.state::<Shell>();
     shell.prefs.lock().unwrap()["miniOpen"] = json!(open);
@@ -521,6 +533,14 @@ fn set_settings(app: AppHandle, shell: State<Shell>, patch: Value) -> Value {
             push(&a);
             update_tray(&a);
         });
+    }
+    if s.shortcut != before.shortcut && apply_shortcut(&app).is_err() {
+        // the system refused it: keep the one that worked, and tell the UI (it sees the old value come back)
+        let s = shell.engine.set_settings(&json!({ "shortcut": before.shortcut }));
+        let _ = apply_shortcut(&app);
+        let v = serde_json::to_value(&s).unwrap_or(Value::Null);
+        let _ = app.emit("tt:settings", v.clone());
+        return v;
     }
     if s.renew_alerts && !before.renew_alerts {
         // start from what is known now, so turning it on doesn't announce renewals from earlier today
@@ -858,6 +878,15 @@ pub fn run() {
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(
+            tauri_plugin_global_shortcut::Builder::new()
+                .with_handler(|app, _sc, ev| {
+                    if ev.state() == tauri_plugin_global_shortcut::ShortcutState::Pressed {
+                        set_mini(app, app.get_webview_window("mini").is_none());
+                    }
+                })
+                .build(),
+        )
         .plugin(tauri_plugin_opener::init())
         .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, tool_login, check_update, clear_archive, pick_sync_dir, statusline_status, statusline_set, export_csv, save_png, save_csv, open_data_dir, get_autostart, set_autostart, mini, app_info, win_action])
         .on_window_event(|window, event| {
@@ -881,6 +910,7 @@ pub fn run() {
             let prefs = std::fs::read_to_string(&prefs_file).ok().and_then(|s| serde_json::from_str(&s).ok()).filter(Value::is_object).unwrap_or_else(|| json!({}));
             app.manage(Shell { engine, prefs: Mutex::new(prefs), prefs_file, update: Mutex::new(Value::Null) });
 
+            let _ = apply_shortcut(&handle);
             let shell = app.state::<Shell>();
             let menu = build_menu(&handle, &shell)?;
             TrayIconBuilder::with_id("main")
@@ -928,4 +958,19 @@ pub fn run() {
                 api.prevent_exit();
             }
         });
+}
+
+#[cfg(test)]
+mod shortcut_tests {
+    use std::str::FromStr;
+    use tauri_plugin_global_shortcut::Shortcut;
+
+    #[test]
+    fn the_ui_spelling_of_a_shortcut_is_understood() {
+        // the Settings field writes modifiers plus the key's code (KeyboardEvent.code)
+        for s in ["Ctrl+Alt+KeyT", "Ctrl+Shift+Digit1", "Alt+F5", "Super+Shift+Space", "Ctrl+Alt+ArrowUp"] {
+            assert!(Shortcut::from_str(s).is_ok(), "{s}");
+        }
+        assert!(Shortcut::from_str("Ctrl+Alt+NotAKey").is_err());
+    }
 }

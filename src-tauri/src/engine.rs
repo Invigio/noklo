@@ -97,6 +97,8 @@ pub struct Settings {
     pub plans: HashMap<String, f64>,
     /// Tray icon with a ring for the tightest plan limit.
     pub tray_ring: bool,
+    /// Global shortcut that opens or closes the mini window, e.g. "Ctrl+Alt+KeyT"; empty = off.
+    pub shortcut: String,
     /// A folder shared between computers (OneDrive, Dropbox, Syncthing…); empty = off.
     pub sync_dir: String,
     /// This computer's name in that folder.
@@ -156,6 +158,7 @@ impl Default for Settings {
             alert_at: vec![80, 95],
             plans: HashMap::new(),
             tray_ring: true,
+            shortcut: String::new(),
             sync_dir: String::new(),
             machine_name: String::new(),
             machine_id: String::new(),
@@ -748,6 +751,7 @@ fn merge_settings(base: &Settings, patch: &Value) -> Settings {
         }
     }
     let mut s: Settings = serde_json::from_value(v).unwrap_or_else(|_| base.clone());
+    s.shortcut = s.shortcut.trim().chars().take(60).collect();
     s.project_groups = clean_groups(&s.project_groups);
     // tools: drop unknown ids and repeats, append registry tools the saved list lacks (visible)
     let mut seen = HashSet::new();

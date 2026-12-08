@@ -445,6 +445,9 @@ code#dataDir { word-break: break-all; }
 
 .saved .hint { color: var(--warn-ink); }
 
+#setShortcut { width: 170px; text-align: center; cursor: pointer; }
+.warn-text { color: var(--warn-ink); }
+
 /* ---------- rhythm heatmap ---------- */
 .heat { display: grid; grid-template-columns: 24px repeat(24, 1fr); gap: 2px; align-items: center; }
 .heat i { aspect-ratio: 1; border-radius: 2px; background: var(--ink); }

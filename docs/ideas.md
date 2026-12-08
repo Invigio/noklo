@@ -53,7 +53,7 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 | ✅ | Własne progi zamiast stałych 80/95 % (`src-tauri/src/lib.rs:206`). |
 | ✅ | „Wykorzystaj, zanim się odnowi”: limit tygodniowy lub miesięczny odnawia się w ciągu 6 h, a zostało ponad 50 % (opcja w Ustawieniach, domyślnie wył.). |
 | ⬜ | Awarie dostawców (status.anthropic.com, status.openai.com). |
-| ⬜ | Globalny skrót do mini okna. |
+| ✅ | Globalny skrót do mini okna (Ustawienia → Działanie, domyślnie brak). |
 | ✅ | Tygodniowe podsumowanie w poniedziałek (od 9:00, domyślnie wł.). |
 
 ## 6. Czego nie ma nikt
@@ -126,5 +126,6 @@ Pytania bez odpowiedzi (nie dało się sprawdzić bez prawdziwych danych albo to
 2. ~~Limity Claude ze statusline~~, ~~opłacalność planu + doradca~~, ~~tray z % + burndown~~, ~~`status.json` + `tallyo-cli`~~, ~~własne progi~~: zrobione 2026-12-07.
 3. ~~„Wykorzystaj, zanim się odnowi”~~, ~~nietypowy dzień~~, ~~wykres roczny~~, ~~karta PNG~~, ~~`tallyo-cli` w paczkach~~: zrobione 2026-12-08.
 4. ~~Planer 5 h~~, ~~raport dla klienta~~, ~~prognoza w przedziale~~, ~~podsumowanie tygodnia~~: zrobione 2026-12-08.
-5. Następne: skuteczność cache per projekt, analiza sesji, globalny skrót, automatyczne aktualizacje (wymaga klucza do podpisu).
+5. ~~Skuteczność cache~~, ~~analiza sesji~~, ~~globalny skrót~~: zrobione 2026-12-08.
+6. Następne: awarie dostawców, notatki do dni, automatyczne aktualizacje (wymaga klucza do podpisu).
 Uwaga: doradca nie podpowiada jeszcze tańszego planu (potrzebna historia szczytów z kilku miesięcy).

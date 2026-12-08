@@ -1813,6 +1813,7 @@ function renderSettings() {
   $('setUseIt').checked = st.useItAlerts === true;
   $('setSpike').checked = st.spikeAlerts !== false;
   $('setWeekly').checked = st.weeklySummary !== false;
+  if (document.activeElement !== $('setShortcut')) $('setShortcut').value = prettyShortcut(st.shortcut || '');
   $('setTrayRing').checked = st.trayRing !== false;
   const per = fx?.perUsd || {};
   $('fxNote').textContent = fx ? t('fx.note', { date: fx.date, src: fx.source || '', rates: favCurrencies().filter(c => c !== 'USD' && per[c]).map(c => `${nf(per[c] >= 100 ? 2 : 4).format(per[c])} ${c}`).join(' · ') }) : t('fx.none');
@@ -2044,6 +2045,27 @@ $('prReport').onclick = async () => {
   const p = periodFor('pr'), res = await tt.saveCsv(`tallyo-report-${scopeName(project)}-${p}.csv`, projectReport(project, p));
   $('prReportNote').textContent = res ? t('export.saved', { path: res }) : '';
 };
+// Global shortcut for the mini window: press the keys in the field. Stored as the shortcut plugin reads it
+// ("Ctrl+Alt+KeyT"); needs Ctrl, Alt or the Windows/Cmd key, so a plain letter never gets taken system-wide.
+const prettyShortcut = sc => sc.split('+').map(k => k.replace(/^Key/, '').replace(/^Digit/, '').replace(/^Super$/, navigator.platform.startsWith('Mac') ? 'Cmd' : 'Win')).join(' + ');
+$('setShortcut').addEventListener('keydown', async e => {
+  if (e.key === 'Tab') return;
+  e.preventDefault();
+  if (['Escape', 'Backspace', 'Delete'].includes(e.key) && !e.ctrlKey && !e.altKey && !e.metaKey) { saveShortcut(''); return; }
+  if (['Control', 'Alt', 'Shift', 'Meta', 'AltGraph'].includes(e.key)) return; // wait for the main key
+  if (!e.ctrlKey && !e.altKey && !e.metaKey) { $('shortcutNote').textContent = t('set.shortcutNeedMod'); return; }
+  if (!/^(Key[A-Z]|Digit\d|F\d{1,2}|Space|Arrow(Up|Down|Left|Right))$/.test(e.code)) return;
+  saveShortcut([e.ctrlKey && 'Ctrl', e.altKey && 'Alt', e.shiftKey && 'Shift', e.metaKey && 'Super', e.code].filter(Boolean).join('+'));
+});
+async function saveShortcut(sc) {
+  $('shortcutNote').textContent = '';
+  const st = await saveSettings({ shortcut: sc });
+  const now = (st || state.data.settings || {}).shortcut || '';
+  $('setShortcut').value = prettyShortcut(now);
+  if (now !== sc) $('shortcutNote').textContent = t('set.shortcutTaken');
+  $('setShortcut').blur();
+}
+$('shortcutOff').onclick = () => saveShortcut('');
 $('openData').onclick = () => tt.openDataDir();
 // Settings → Money → Plan prices: one field per tool you use that has plan limits
 function renderPlans() {
