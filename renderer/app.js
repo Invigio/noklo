@@ -1492,7 +1492,7 @@ function renderYear(el) {
     return Array.from({ length: n }, (_, i) => { const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i); return { d, v: by.get(key(d)) || 0 }; });
   });
   const max = Math.max(0, ...days.map(x => x.v));
-  if (!max) { el.innerHTML = `<p class="note">${t('rhythm.none')}</p>`; return; }
+  if (!max) { el.innerHTML = el._html = `<p class="note">${t('rhythm.none')}</p>`; return; }
   let streak = 0, run = 0, active = 0, top = days[0];
   for (const x of days) { if (x.v >= 0.005) { active++; run++; streak = Math.max(streak, run); } else run = 0; if (x.v > top.v) top = x; }
   const fd = d => d.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
@@ -1501,8 +1501,9 @@ function renderYear(el) {
   // month names over the week where the month starts
   const months = [];
   for (let w = 0; w * 7 < n; w++) { const d = days[w * 7].d; if (w === 0 || d.getDate() <= 7) months.push(`<span style="grid-column:${w + 1}">${d.toLocaleDateString(locale(), { month: 'short' })}</span>`); }
-  el.innerHTML = `<div class="year-scroll"><div class="year-months">${months.join('')}</div><div class="year">${cells}</div></div>
+  const html = `<div class="year-scroll"><div class="year-months">${months.join('')}</div><div class="year">${cells}</div></div>
     <p class="note rhythm-note">${t('year.note', { days: fmtInt(active), streak: fmtInt(streak), day: fd(top.d), money: fmtMoney(top.v) })}</p>`;
+  if (el._html !== html) el.innerHTML = el._html = html; // 366 squares: only redrawn when something in them changed
 }
 
 // ---------------------------------------------------------------- prices
