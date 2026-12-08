@@ -608,6 +608,10 @@ function heroExtra(s, p, per) {
   const out = [];
   if (s.saved > 0.005) out.push(t('hero.saved', { money: fmtMoney(s.saved), pct: nf(0).format(s.hit) }));
   const rg = range(per, minTs), now = Date.now();
+  if (p === 'pr') { // a project that reads much less from cache than the rest of your work: say why that usually happens
+    const all = summarize(rg.from, rg.to), inAll = s.total.in + s.total.cr + s.total.cw;
+    if (inAll >= 1e6 && all.hit - s.hit >= 15) out.push(`<span class="hint">${t('hero.cacheLow', { pct: nf(0).format(s.hit), avg: nf(0).format(all.hit) })}</span>`);
+  }
   if (per === 'today') { // spend over the last hour, for "how fast am I burning right now"
     let hour = 0;
     for (const r of state.data.rows) if (r[0] >= now - 2 * 3600e3 && inScope(r, p === 'pr' ? state.project : null)) hour += r.cost * Math.max(0, Math.min(1, (r[0] + 3600e3 - (now - 3600e3)) / 3600e3));

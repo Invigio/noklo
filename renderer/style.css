@@ -440,6 +440,8 @@ code#dataDir { word-break: break-all; }
 .lim-plan { margin-top: 6px; font-size: 12px; color: var(--graphite); line-height: 1.4; }
 .lim-plan b { color: var(--ink); font-weight: 650; }
 
+.saved .hint { color: var(--warn-ink); }
+
 /* ---------- rhythm heatmap ---------- */
 .heat { display: grid; grid-template-columns: 24px repeat(24, 1fr); gap: 2px; align-items: center; }
 .heat i { aspect-ratio: 1; border-radius: 2px; background: var(--ink); }
