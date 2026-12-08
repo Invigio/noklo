@@ -1136,7 +1136,8 @@ function renderLimits(el, compact) {
       if (!wins.length && (l.status === 'ok' || !OLD_VAR[k])) return '';
     }
     const worth = compact ? null : planWorth(k);
-    const plan = (worth != null ? `<span class="note">${t('limit.worth', { x: nf(1).format(worth) })}</span>` : '') + (l.plan ? `<span class="plan">${esc(l.plan[0].toUpperCase() + l.plan.slice(1))}</span>` : '');
+    const worthNote = worth != null ? `<span class="note">${t('limit.worth', { x: nf(1).format(worth) })}</span>` : '';
+    const plan = l.plan ? `<span class="plan">${esc(l.plan[0].toUpperCase() + l.plan.slice(1))}</span>` : '';
     let body = wins.map(w => limitRow(w, k, !compact)).join('');
     if (l.status === 'ok' && !(l.windows || []).length) body += `<p class="note">${t('limit.none')}</p>`;
     if (l.status === 'loading') body += `<p class="note">${t('limit.loading')}</p>`;
@@ -1154,7 +1155,8 @@ function renderLimits(el, compact) {
     body += resetCredits(l, compact);
     if (!compact && l.credits) body += `<p class="note extra">${t('limit.credits', { p: fmtInt(l.credits.prompt), f: fmtInt(l.credits.flow) })}</p>`;
     const checked = !compact && l.checkedAt ? `<span class="note">${t('limit.checkedAt', { when: new Date(l.checkedAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) })}</span>` : '';
-    return `<div class="lim-col" style="--c:${a.color}"><div class="lim-head"><span class="who">${toolMark(k)}${esc(a.name)}</span><span class="lim-head-r">${checked}${plan}</span></div>${body}</div>`;
+    const sub = checked + worthNote;
+    return `<div class="lim-col" style="--c:${a.color}"><div class="lim-head"><span class="who">${toolMark(k)}${esc(a.name)}</span>${plan}</div>${sub ? `<div class="lim-sub">${sub}</div>` : ''}${body}</div>`;
   }).join('') || `<p class="note">${t(limitsAllOff() ? 'limit.allOff' : 'limit.nonePinned')}</p>`;
 }
 // Limits are switched off (Settings → Tools) for every listed tool that has them, or for every tool when none is listed.
@@ -1276,7 +1278,7 @@ function renderProjects(rg) {
         ? `<input class="grp-name" data-rename="${esc(p.group)}" value="${esc(p.group)}" maxlength="60" aria-label="${t('group.rename')}">`
         : `${ICON_FOLDER}<span class="gname">${esc(p.group)}</span><span class="cnt">${p.size}</span>`)
       : esc(p.name || t('project.none'));
-    const sub = p.group ? `${t('group.count', { n: p.members.length, word: plural(p.members.length, T.projectsWord) })} · ` : '';
+    const sub = p.group ? `${t('group.count', { n: p.members.length, word: plural(p.members.length, T.projectsWord) })}, ` : '';
     const btn = p.group
       ? `<button class="proj-btn proj-tg ${open ? 'open' : ''}" data-tg="${esc(p.group)}" aria-expanded="${open}" title="${t(open ? 'group.collapse' : 'group.expand')}" aria-label="${t(open ? 'group.collapse' : 'group.expand')}: ${esc(p.group)}">${ICON_CHEV}</button>`
       : `<button class="proj-btn proj-act" data-proj="${esc(p.name)}" title="${t('group.menu')}" aria-label="${t('group.menu')}: ${esc(p.name || t('project.none'))}" aria-haspopup="menu">${ICON_MORE}</button>`;
@@ -1284,7 +1286,7 @@ function renderProjects(rg) {
     return `<div class="proj-row ${child ? 'child' : ''} ${p.group ? 'folder' : ''}" data-kind="${p.group ? 'g' : 'p'}" data-name="${esc(p.group ?? p.name)}" ${inFolder ? `data-in="${esc(inFolder)}"` : ''}>
       <a class="proj ${on ? 'on' : ''} ${p.group ? 'grp' : ''}" href="#projects/${encodeURIComponent(p.name)}" ${on ? 'aria-current="true"' : ''}>
       <span class="pn">${label}</span><b>${money('pl-' + p.name, p.cost)}</b>
-      <div class="psplit">${split}</div><span class="note">${sub}${fmtTok(p.tokens)} · ${nf(0).format(p.cost / total * 100)}% · ${ago(p.last)}</span></a>${btn}</div>` +
+      <div class="psplit">${split}</div><span class="note">${sub}${fmtTok(p.tokens)}, ${nf(0).format(p.cost / total * 100)}%, ${ago(p.last)}</span></a>${btn}</div>` +
       (kids.length ? `<div class="proj-kids">${kids.map(m => row(m, true, p.group)).join('')}</div>` : '');
   };
   const fl = folders.filter(p => !q || hit(p) || p.members.some(hit)), sl = singles.filter(p => !q || hit(p));
@@ -1539,7 +1541,7 @@ function toolLine(s) {
   const sub = e.filter(([k]) => SUBAGENT_TOOLS.has(k)).reduce((a, [, n]) => a + n, 0);
   const top = e.filter(([k]) => !SUBAGENT_TOOLS.has(k)).sort((a, b) => b[1] - a[1]).slice(0, 4).map(([k, n]) => `${esc(k)} ${fmtInt(n)}`);
   if (sub) top.push(t('sessions.subagents', { n: fmtInt(sub) }));
-  return `<span class="note tools-line">${top.join(' · ')}</span>`;
+  return `<span class="note tools-line">${top.join(', ')}</span>`;
 }
 // Above the list: which tools the listed sessions call most, as a share of all their tool calls.
 function renderToolSummary(list) {
@@ -1549,7 +1551,7 @@ function renderToolSummary(list) {
   el.hidden = !total;
   if (!total) return;
   const top = Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => `${esc(SUBAGENT_TOOLS.has(k) ? t('sessions.subagentWord') : k)} ${nf(0).format(n / total * 100)}%`);
-  el.innerHTML = t('sessions.toolsSummary', { n: fmtInt(total), list: top.join(' · ') });
+  el.innerHTML = t('sessions.toolsSummary', { n: fmtInt(total), list: top.join(', ') });
 }
 function renderSessions(el, project, max) {
   if (el.id === 'sessionsAll') renderSessionChips();
@@ -1569,7 +1571,7 @@ function renderSessions(el, project, max) {
     const ctx = pct != null ? meter(pct, pct >= 90 ? 'full' : pct >= 70 ? 'hi' : '', 'ses-' + s.app + s.id) + `<span class="note">${t('sessions.ctx', { a: fmtTok(s.context), b: fmtTok(s.contextWindow) })}</span>`
       : `<span class="note">${t('sessions.ctxOnly', { a: fmtTok(s.context) })}</span>`;
     return `<div class="sess ${live ? 'live' : ''}" style="--c:${a.color}">
-      <div class="s-main"><b>${esc(s.title || s.project || t('project.none'))}</b><span class="note">${esc(a.name)}, ${modelMark(s.model)}${esc(s.model)}${sessionCost(s) > 0 ? ` · <span class="money">${fmtMoney(sessionCost(s))}</span>` : ''}</span>${toolLine(s)}</div>
+      <div class="s-main"><b>${esc(s.title || s.project || t('project.none'))}</b><span class="note">${esc(a.name)}, ${modelMark(s.model)}${esc(s.model)}${sessionCost(s) > 0 ? `, <span class="money">${fmtMoney(sessionCost(s))}</span>` : ''}</span>${toolLine(s)}</div>
       <div class="s-ctx">${ctx}</div>
       <div class="s-when">${live ? `<span class="live-dot">${t('sessions.live')}</span>` : ago(s.lastTs)}<span class="note">${fmtInt(s.calls)} ${plural(s.calls, T.calls)}</span></div></div>`;
   }).join('');
@@ -1711,7 +1713,7 @@ function renderPriceHistory() {
   groups.sort((a, b) => (b.segs.length > 1) - (a.segs.length > 1) || a.title.localeCompare(b.title));
   const changed = groups.filter(g => g.segs.length > 1).length;
   const head = `<div class="sec-head"><div><h2>${t('hist.title')}</h2><p class="note wide">${t('hist.note')}</p>
-      <p class="note">${H.fetchedAt ? t('hist.fetched', { when: new Date(H.fetchedAt).toLocaleString(locale(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) }) : t('prices.never')} · <a class="link" href="https://www.llm-prices.com" data-ext>llm-prices.com</a></p></div>
+      <p class="note">${H.fetchedAt ? t('hist.fetched', { when: new Date(H.fetchedAt).toLocaleString(locale(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) }) : t('prices.never')}. <a class="link" href="https://www.llm-prices.com" data-ext>llm-prices.com</a></p></div>
       <div class="hist-tools"><div class="seg small"><button data-hmode="used" aria-pressed="${state.histMode === 'used'}">${t('hist.used')}</button><button data-hmode="all" aria-pressed="${state.histMode === 'all'}">${t('hist.all', { n: new Set((H.prices || []).map(p => p.id)).size })}</button></div>
       <input type="search" id="histSearch" value="${esc(state.histQuery)}" placeholder="${t('hist.search')}" aria-label="${t('hist.search')}"></div></div>`;
   const body = groups.length ? groups.map(g => `<div class="hmodel ${g.segs.length > 1 ? 'changed' : ''}">
@@ -1788,7 +1790,7 @@ const CHEVRON = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4
 function renderLangPick() {
   const st = state.data.settings || {}, cur = st.language && st.language !== 'auto' ? st.language : 'auto';
   const sys = LANGS.find(l => l[0] === systemLang());
-  const label = cur === 'auto' ? `${t('set.langAuto')} · ${sys[1]}` : (LANGS.find(l => l[0] === cur) || LANGS[0])[1];
+  const label = cur === 'auto' ? `${t('set.langAuto')} (${sys[1]})` : (LANGS.find(l => l[0] === cur) || LANGS[0])[1];
   $('langBtn').innerHTML = `<span>${esc(label)}</span>${CHEVRON}`;
 }
 $('langBtn').addEventListener('click', () => {
@@ -1863,7 +1865,7 @@ function renderSettings() {
   if (document.activeElement !== $('setShortcut')) $('setShortcut').value = prettyShortcut(st.shortcut || '');
   $('setTrayRing').checked = st.trayRing !== false;
   const per = fx?.perUsd || {};
-  $('fxNote').textContent = fx ? t('fx.note', { date: fx.date, src: fx.source || '', rates: favCurrencies().filter(c => c !== 'USD' && per[c]).map(c => `${nf(per[c] >= 100 ? 2 : 4).format(per[c])} ${c}`).join(' · ') }) : t('fx.none');
+  $('fxNote').textContent = fx ? t('fx.note', { date: fx.date, src: fx.source || '', rates: favCurrencies().filter(c => c !== 'USD' && per[c]).map(c => `${nf(per[c] >= 100 ? 2 : 4).format(per[c])} ${c}`).join(', ') }) : t('fx.none');
   renderCurrencyPick();
   $('curNote').textContent = t('cur.note');
   state.exportPeriod ||= state.period;
@@ -2034,7 +2036,7 @@ function drawCard(p) {
   g.fillStyle = '#121417'; g.fillRect(0, 0, W, H);
   g.fillStyle = '#8a929c'; g.font = font(600, 26); g.fillText('Tallyo', 64, 84);
   const last = new Date(Math.min(rg.to, Date.now()) - 1);
-  const dates = p === 'all' ? '' : ` · ${new Date(Math.max(rg.from, minTs)).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })} – ${last.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  const dates = p === 'all' ? '' : `, ${new Date(Math.max(rg.from, minTs)).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })} – ${last.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })}`;
   g.fillStyle = '#e9ecef'; g.font = font(600, 34); g.fillText(periodLabel(p) + dates, 64, 150);
   g.fillStyle = '#ffffff'; g.font = font(750, 96); g.fillText(t('card.tokens', { n: fmtTok(s.total.tokens) }), 64, 270);
   g.fillStyle = '#b8c0c8'; g.font = font(500, 38); g.fillText(t('card.cost', { money: fmtMoney(s.total.cost) }), 64, 330);
@@ -2151,7 +2153,7 @@ function renderSync(st, focus) {
   $('syncWarn').textContent = t('sync.missing');
   if (focus !== $('syncName')) $('syncName').value = st.machineName || '';
   $('syncRow').hidden = !ms.length;
-  $('syncList').innerHTML = ms.map(m => `<label><span>${esc(m.name || m.id)}${m.this ? ` <span class="note">(${esc(t('sync.this'))})</span>` : ''}</span><span class="note">${fmtTok(m.tokens || 0)} · ${m.updatedAt ? esc(ago(m.updatedAt)) : '—'}</span></label>`).join('');
+  $('syncList').innerHTML = ms.map(m => `<label><span>${esc(m.name || m.id)}${m.this ? ` <span class="note">(${esc(t('sync.this'))})</span>` : ''}</span><span class="note">${fmtTok(m.tokens || 0)}, ${m.updatedAt ? esc(ago(m.updatedAt)) : '—'}</span></label>`).join('');
 }
 $('syncPick').onclick = async () => {
   const b = $('syncPick'); b.disabled = true;
