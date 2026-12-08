@@ -852,10 +852,10 @@ function niceMax(v) { const p = 10 ** Math.floor(Math.log10(v)); for (const m of
 
 // ---------------------------------------------------------------- tables
 // Model makers' logos (renderer/logos, from Lobe Icons, MIT; the marks belong to their owners). Mono ones take the text colour.
-const MONO_LOGOS = new Set(['openai', 'grok', 'xiaomimimo', 'githubcopilot', 'opencode', 'pi', 'cline', 'roocode', 'kilocode', 'goose']);
+const MONO_LOGOS = new Set(['openai', 'grok', 'xiaomimimo', 'kimi', 'factory', 'zed', 'mux', 'githubcopilot', 'opencode', 'pi', 'cline', 'roocode', 'kilocode', 'goose']);
 const MODEL_LOGOS = [
   [/claude|opus|sonnet|haiku|fable/, 'claude-color'], [/gemma/, 'gemma-color'], [/gemini/, 'gemini-color'],
-  [/gpt|codex|openai|chatgpt|^o\d/, 'openai'], [/grok/, 'grok'], [/qwen|qwq/, 'qwen-color'], [/kimi|moonshot/, 'kimi-color'],
+  [/gpt|codex|openai|chatgpt|^o\d/, 'openai'], [/grok/, 'grok'], [/qwen|qwq/, 'qwen-color'], [/kimi|moonshot/, 'kimi'],
   [/deepseek/, 'deepseek-color'], [/glm|zhipu|z-ai|zai/, 'zhipu-color'], [/mistral|devstral|codestral|magistral/, 'mistral-color'],
   [/llama/, 'meta-color'], [/minimax/, 'minimax-color'], [/nova/, 'nova-color'], [/command|cohere/, 'cohere-color'],
   [/mimo/, 'xiaomimimo'], [/longcat/, 'longcat-color'], [/hunyuan/, 'hunyuan-color'], [/step-/, 'stepfun-color'],
@@ -863,10 +863,11 @@ const MODEL_LOGOS = [
 ];
 const logoTag = f => f ? `<i class="logo${MONO_LOGOS.has(f) ? ' mono' : ''}" style="--logo:url(logos/${f}.svg)" aria-hidden="true"></i>` : '<i></i>';
 // Tools show their maker's logo (the tool's own when it isn't tied to one maker); no logo → the colour square.
+// Zed from Simple Icons (CC0); Factory and Mux from their own repositories' favicons.
 const TOOL_LOGOS = {
-  antigravity: 'gemini-color', claude: 'claude-color', codex: 'openai', gemini: 'gemini-color', qwen: 'qwen-color', kimi: 'kimi-color',
+  antigravity: 'gemini-color', claude: 'claude-color', codex: 'openai', gemini: 'gemini-color', qwen: 'qwen-color', kimi: 'kimi',
   grok: 'grok', copilot: 'githubcopilot', opencode: 'opencode', pi: 'pi', amp: 'amp-color', cline: 'cline', roo: 'roocode',
-  kilo: 'kilocode', goose: 'goose', kiro: 'kiro-color',
+  kilo: 'kilocode', goose: 'goose', kiro: 'kiro-color', droid: 'factory', zed: 'zed', mux: 'mux',
 };
 const toolMark = id => logoTag(TOOL_LOGOS[id]);
 const modelMark = model => { const m = String(model).toLowerCase(); return logoTag(MODEL_LOGOS.find(([re]) => re.test(m))?.[1]); };

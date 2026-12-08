@@ -318,6 +318,7 @@ i.logo, td.model i.logo, .who i.logo, .ord i.logo { display: inline-block; width
 td.model i.logo, .sess i.logo { margin-right: 4px; vertical-align: -2px; }
 td.model i.logo { margin-right: 6px; }
 .who i.logo, .ord i.logo { width: 16px; height: 16px; }
+.who i:not(.logo), .ord i:not(.logo) { margin-inline: 3.5px; } /* squares line up with the 16px logos */
 i.logo.mono, td.model i.logo.mono, .who i.logo.mono, .ord i.logo.mono { background: var(--ink); -webkit-mask: var(--logo) center / contain no-repeat; mask: var(--logo) center / contain no-repeat; }
 td.dim { color: var(--graphite); }
 td.money { font-weight: 700; }
