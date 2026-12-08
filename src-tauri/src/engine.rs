@@ -75,6 +75,8 @@ pub struct Settings {
     pub spike_alerts: bool,
     /// Monday notification with last week's cost and tokens.
     pub weekly_summary: bool,
+    /// Notification when a provider's status page reports a major outage (asks those pages, so off by default).
+    pub status_alerts: bool,
     /// Order and visibility of the tools (Antigravity, Claude Code, Codex).
     pub tools: Vec<LayoutItem>,
     /// Order and visibility of the side menu.
@@ -147,6 +149,7 @@ impl Default for Settings {
             use_it_alerts: false,
             spike_alerts: true,
             weekly_summary: true,
+            status_alerts: false,
             tools: items(&crate::tools::all().iter().map(|t| t.id).collect::<Vec<_>>()),
             nav: items(&["overview", "projects", "limits", "sessions", "prices", "settings"]),
             overview_limits: None,

@@ -124,6 +124,7 @@ The only other requests:
 - exchange rates per 1 USD every 12 hours ([open.er-api.com](https://www.exchangerate-api.com), fallback: ECB via [Frankfurter](https://frankfurter.dev));
 - the GitHub releases list every few hours, if the update check is on;
 - plan limits, for the tools that have them (switch any tool's limits off in Settings → Layout → Tools).
+- the public status pages of Claude, OpenAI and GitHub every 5 minutes, only for the tools you use, and only if "Warn about provider outages" is on (off by default).
 
 Each login token goes **only** to its own provider and is never stored, logged or shown:
 

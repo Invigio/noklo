@@ -52,7 +52,7 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 |---|---|
 | ✅ | Własne progi zamiast stałych 80/95 % (`src-tauri/src/lib.rs:206`). |
 | ✅ | „Wykorzystaj, zanim się odnowi”: limit tygodniowy lub miesięczny odnawia się w ciągu 6 h, a zostało ponad 50 % (opcja w Ustawieniach, domyślnie wył.). |
-| ⬜ | Awarie dostawców (status.anthropic.com, status.openai.com). |
+| ✅ | Awarie dostawców: status.claude.com, status.openai.com, githubstatus.com (tylko poważne, domyślnie wył.). Gemini: Google nie ma takiego API. |
 | ✅ | Globalny skrót do mini okna (Ustawienia → Działanie, domyślnie brak). |
 | ✅ | Tygodniowe podsumowanie w poniedziałek (od 9:00, domyślnie wł.). |
 

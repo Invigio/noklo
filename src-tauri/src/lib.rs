@@ -8,6 +8,7 @@ mod i18n;
 mod limits;
 mod prices;
 mod protobuf;
+mod status;
 mod statusline;
 mod sync;
 mod tools;
@@ -319,6 +320,37 @@ fn check_renewals(app: &AppHandle) {
     }
 }
 
+/// Provider outages (opt-in): the status pages of the tools in use, every 5 minutes, in a thread of its own.
+fn check_status(app: &AppHandle) {
+    let shell = app.state::<Shell>();
+    if !shell.engine.settings().status_alerts {
+        return;
+    }
+    let l = shell.lang(app);
+    for (id, name, tools_of, url, human) in status::PAGES {
+        if !tools::all().iter().any(|t| tools_of.contains(&t.id) && tools::detected(t)) {
+            continue;
+        }
+        let Some((ind, desc)) = status::fetch(url) else { continue };
+        let prev = shell.prefs.lock().unwrap()["statusSeen"][id].as_str().map(str::to_string);
+        if prev.as_deref() == Some(ind.as_str()) {
+            continue;
+        }
+        {
+            let mut p = shell.prefs.lock().unwrap();
+            if !p["statusSeen"].is_object() {
+                p["statusSeen"] = json!({});
+            }
+            p["statusSeen"][id] = json!(ind);
+        }
+        shell.save_prefs();
+        match status::change(prev.as_deref(), &ind) {
+            Some(status::Change::Down) => notify(app, &i18n::t(&l, "notify.outage").replace("{name}", name).replace("{desc}", &desc), &i18n::t(&l, "notify.outageBody").replace("{url}", human)),
+            Some(status::Change::Up) => notify(app, &i18n::t(&l, "notify.outageOver").replace("{name}", name), i18n::t(&l, "notify.outageOverBody")),
+            None => {}
+        }
+    }
+}
 /// Weekly summary: once a week, from Monday 9:00 on, last week's cost and tokens against the week before.
 fn check_weekly(app: &AppHandle) {
     use chrono::{Datelike, Timelike};
@@ -773,6 +805,11 @@ fn start_workers(app: AppHandle) {
             check_renewals(&app);
             check_unused(&app);
             check_weekly(&app);
+            if tick % 15 == 1 {
+                // provider status pages every ~5 min (opt-in)
+                let a = app.clone();
+                std::thread::spawn(move || check_status(&a));
+            }
             if tick % 3 == 0 {
                 // limits every ~60 s (each source also throttles itself)
                 let (e, a) = (engine.clone(), app.clone());

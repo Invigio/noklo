@@ -1813,6 +1813,7 @@ function renderSettings() {
   $('setUseIt').checked = st.useItAlerts === true;
   $('setSpike').checked = st.spikeAlerts !== false;
   $('setWeekly').checked = st.weeklySummary !== false;
+  $('setStatus').checked = st.statusAlerts === true;
   if (document.activeElement !== $('setShortcut')) $('setShortcut').value = prettyShortcut(st.shortcut || '');
   $('setTrayRing').checked = st.trayRing !== false;
   const per = fx?.perUsd || {};
@@ -1873,6 +1874,7 @@ $('setRenew').onchange = e => saveSettings({ renewAlerts: e.target.checked });
 $('setUseIt').onchange = e => saveSettings({ useItAlerts: e.target.checked });
 $('setSpike').onchange = e => saveSettings({ spikeAlerts: e.target.checked });
 $('setWeekly').onchange = e => saveSettings({ weeklySummary: e.target.checked });
+$('setStatus').onchange = e => saveSettings({ statusAlerts: e.target.checked });
 $('setTrayRing').onchange = e => saveSettings({ trayRing: e.target.checked });
 
 $('expPeriod').addEventListener('click', e => { const p = e.target.dataset.p; if (p) { state.exportPeriod = p; renderSettings(); } });
