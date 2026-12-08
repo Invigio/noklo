@@ -43,7 +43,7 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 |---|---|---|
 | ✅ | Ikona w trayu z liczbą lub pierścieniem % najciaśniejszego limitu. | ~3 h |
 | ✅ | Wykres spalania limitu (burndown). Dane już są: `add_samples` w `limits.rs`. | ~3 h |
-| ⬜ | Roczny wykres w stylu GitHub contributions. | ~2 h |
+| ✅ | Roczny wykres w stylu GitHub contributions (Przegląd → Ostatnie 12 miesięcy). | ~2 h |
 | ⬜ | Karta PNG do udostępnienia („Listopad: 1,2 mld tokenów, $3 400 w cenach API”). | |
 
 ## 5. Powiadomienia

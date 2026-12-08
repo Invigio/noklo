@@ -549,7 +549,7 @@ function renderDashboard(p, rg, project) {
   renderChart($(p + '-chart'), $(p + '-chartTitle'), rg, project, periodFor(p), p);
   renderModels($(p + '-models'), $(p + '-modelNote'), s);
   renderLedger($(p + '-ledger'), project);
-  if (p === 'ov') renderRhythm($('ov-rhythm'));
+  if (p === 'ov') { renderRhythm($('ov-rhythm')); renderYear($('ov-year')); }
   if (p === 'pr') renderSessions($('pr-sessions'), project, 6);
 }
 
@@ -1474,6 +1474,35 @@ function renderRhythm(el) {
     `<i style="opacity:${v ? (0.15 + 0.85 * Math.sqrt(v / max)).toFixed(2) : 0.07}" title="${days[i]} ${h}:00, ${fmtMoney(v)}"></i>`).join('')).join('');
   const axis = '<span></span>' + [0, 6, 12, 18].map(h => `<span class="hl" style="grid-column:${h + 2} / span 6">${h}:00</span>`).join('');
   el.innerHTML = `<div class="heat">${cells}${axis}</div><p class="note rhythm-note">${t('rhythm.peak', { when: t('rhythm.' + peak[0]), money: fmtMoney(peak[1]), total: fmtMoney(total) })}</p>`;
+}
+
+// ---------------------------------------------------------------- last 12 months: one square a day (by cost)
+function renderYear(el) {
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  // start on the Monday 52 weeks back, so each column is one week (Monday on top)
+  const start = new Date(today); start.setDate(start.getDate() - 7 * 52 - (today.getDay() + 6) % 7);
+  const n = Math.round((today - start) / DAY) + 1;
+  const key = d => d.getFullYear() * 1e4 + d.getMonth() * 100 + d.getDate();
+  const days = memo(`y|${+today}`, () => {
+    const by = new Map();
+    for (const r of state.data.rows) {
+      if (r[0] < +start) continue;
+      const k = key(new Date(r[0])); by.set(k, (by.get(k) || 0) + r.cost);
+    }
+    return Array.from({ length: n }, (_, i) => { const d = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i); return { d, v: by.get(key(d)) || 0 }; });
+  });
+  const max = Math.max(0, ...days.map(x => x.v));
+  if (!max) { el.innerHTML = `<p class="note">${t('rhythm.none')}</p>`; return; }
+  let streak = 0, run = 0, active = 0, top = days[0];
+  for (const x of days) { if (x.v >= 0.005) { active++; run++; streak = Math.max(streak, run); } else run = 0; if (x.v > top.v) top = x; }
+  const fd = d => d.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' });
+  const level = v => v < 0.005 ? 0 : Math.min(4, 1 + Math.floor(4 * Math.sqrt(v / max) - 1e-9));
+  const cells = days.map(x => `<i class="l${level(x.v)}" title="${fd(x.d)}: ${fmtMoney(x.v)}"></i>`).join('');
+  // month names over the week where the month starts
+  const months = [];
+  for (let w = 0; w * 7 < n; w++) { const d = days[w * 7].d; if (w === 0 || d.getDate() <= 7) months.push(`<span style="grid-column:${w + 1}">${d.toLocaleDateString(locale(), { month: 'short' })}</span>`); }
+  el.innerHTML = `<div class="year-scroll"><div class="year-months">${months.join('')}</div><div class="year">${cells}</div></div>
+    <p class="note rhythm-note">${t('year.note', { days: fmtInt(active), streak: fmtInt(streak), day: fd(top.d), money: fmtMoney(top.v) })}</p>`;
 }
 
 // ---------------------------------------------------------------- prices
