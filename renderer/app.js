@@ -1886,6 +1886,49 @@ $('csvBtn').onclick = async () => {
   const res = await tt.exportCsv(rg.from, rg.to, `tallyo-${p}.csv`);
   $('csvNote').textContent = res ? t('export.saved', { path: res }) : '';
 };
+// Share card: a 1200×630 PNG of the export period (tokens, cost at API prices, tools, top models). Drawn here,
+// saved by the native side. Only totals and model names go into it, no projects or paths.
+function drawCard(p) {
+  const rg = range(p, minTs), s = summarize(rg.from, rg.to), W = 1200, H = 630;
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const g = cv.getContext('2d'), css = getComputedStyle(document.documentElement);
+  const col = c => { const m = /^var\((--[\w-]+)\)$/.exec(c); return m ? css.getPropertyValue(m[1]).trim() || '#888' : c; };
+  const font = (w, px) => `${w} ${px}px system-ui, -apple-system, "Segoe UI", sans-serif`;
+  g.fillStyle = '#121417'; g.fillRect(0, 0, W, H);
+  g.fillStyle = '#8a929c'; g.font = font(600, 26); g.fillText('Tallyo', 64, 84);
+  const last = new Date(Math.min(rg.to, Date.now()) - 1);
+  const dates = p === 'all' ? '' : ` · ${new Date(Math.max(rg.from, minTs)).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })} – ${last.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  g.fillStyle = '#e9ecef'; g.font = font(600, 34); g.fillText(periodLabel(p) + dates, 64, 150);
+  g.fillStyle = '#ffffff'; g.font = font(750, 96); g.fillText(t('card.tokens', { n: fmtTok(s.total.tokens) }), 64, 270);
+  g.fillStyle = '#b8c0c8'; g.font = font(500, 38); g.fillText(t('card.cost', { money: fmtMoney(s.total.cost) }), 64, 330);
+  // tools: one bar, then the biggest four with their share
+  const apps = appList().filter(([k]) => s.apps[k]?.tokens).sort((a, b) => s.apps[b[0]].tokens - s.apps[a[0]].tokens), T0 = s.total.tokens || 1;
+  let x = 64; const bw = W - 128;
+  for (const [k, a] of apps) { const w = s.apps[k].tokens / T0 * bw; g.fillStyle = col(a.color); g.fillRect(x, 380, Math.max(w, 2), 18); x += w; }
+  g.font = font(500, 24); x = 64;
+  for (const [k, a] of apps.slice(0, 4)) {
+    const label = `${a.name} ${Math.round(s.apps[k].tokens / T0 * 100)}%`;
+    if (x + 26 + g.measureText(label).width > W - 64) break;
+    g.fillStyle = col(a.color); g.fillRect(x, 428, 16, 16); g.fillStyle = '#d5dae0'; g.fillText(label, x + 26, 444); x += g.measureText(label).width + 64;
+  }
+  // top models by cost
+  const top = [...s.models].sort((a, b) => b.cost - a.cost).slice(0, 3);
+  g.fillStyle = '#8a929c'; g.font = font(600, 22); g.fillText(t('card.models'), 64, 510);
+  g.font = font(500, 24); x = 64;
+  for (const m of top) {
+    const label = `${m.model}  ${fmtMoney(m.cost)}`, w = g.measureText(label).width;
+    if (x + w > W - 64) break; // only what fits on the card
+    g.fillStyle = '#e9ecef'; g.fillText(label, x, 548); x += w + 56;
+  }
+  g.fillStyle = '#5f6872'; g.font = font(500, 20); g.fillText('github.com/Invigio/tallyo', 64, 598);
+  return cv;
+}
+$('pngBtn').onclick = async () => {
+  const p = state.exportPeriod || state.period;
+  const blob = await new Promise(r => drawCard(p).toBlob(r, 'image/png'));
+  const res = blob && await tt.savePng(`tallyo-${p}.png`, new Uint8Array(await blob.arrayBuffer()));
+  $('csvNote').textContent = res ? t('export.saved', { path: res }) : '';
+};
 $('openData').onclick = () => tt.openDataDir();
 // Settings → Money → Plan prices: one field per tool you use that has plan limits
 function renderPlans() {

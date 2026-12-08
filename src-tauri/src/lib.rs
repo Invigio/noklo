@@ -542,6 +542,22 @@ fn export_csv(app: AppHandle, shell: State<Shell>, from: i64, to: i64, name: Str
     std::fs::write(&path, shell.engine.export_csv(from, to)).ok()?;
     Some(path.to_string_lossy().into())
 }
+/// Saves the share card (PNG bytes drawn by the UI) where the user picks. Returns the path, None when cancelled.
+#[tauri::command(async)]
+fn save_png(app: AppHandle, shell: State<Shell>, name: String, bytes: Vec<u8>) -> Option<String> {
+    if !bytes.starts_with(b"\x89PNG") {
+        return None;
+    }
+    let l = shell.lang(&app);
+    let safe: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_' { c } else { '_' }).collect();
+    let mut d = app.dialog().file().set_title(i18n::t(&l, "dialog.savePng")).set_file_name(&safe).add_filter("PNG", &["png"]);
+    if let Ok(dl) = app.path().download_dir() {
+        d = d.set_directory(dl);
+    }
+    let path = d.blocking_save_file()?.into_path().ok()?;
+    std::fs::write(&path, bytes).ok()?;
+    Some(path.to_string_lossy().into())
+}
 /// Picks the shared folder for usage from other computers (Settings → Your data). None when cancelled.
 #[tauri::command(async)]
 fn pick_sync_dir(app: AppHandle, shell: State<Shell>) -> Option<String> {
@@ -800,7 +816,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, tool_login, check_update, clear_archive, pick_sync_dir, statusline_status, statusline_set, export_csv, open_data_dir, get_autostart, set_autostart, mini, app_info, win_action])
+        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, tool_login, check_update, clear_archive, pick_sync_dir, statusline_status, statusline_set, export_csv, save_png, open_data_dir, get_autostart, set_autostart, mini, app_info, win_action])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() != "main" {

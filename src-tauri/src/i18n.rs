@@ -46,6 +46,7 @@ const ROWS: &[(&str, [&str; 20])] = &[
         "Потрачено", "Speso", "Uitgegeven", "Harcanan", "Витрачено", "Terpakai", "Đã chi", "ใช้ไป", "खर्च", "已花費", "Spenderat"]),
     ("notify.budget", ["with a budget of", "przy budżecie", "bei einem Budget von", "con un presupuesto de", "pour un budget de", "com orçamento de", "预算为", "予算", "예산",
         "при бюджете", "con un budget di", "bij een budget van", "bütçe:", "при бюджеті", "dari anggaran", "trên ngân sách", "จากงบ", "बजट", "預算為", "av en budget på"]),
+    ("dialog.savePng", ["Save image", "Zapisz obraz", "Bild speichern", "Guardar imagen", "Enregistrer l’image", "Salvar imagem", "保存图片", "画像を保存", "이미지 저장", "Сохранить изображение", "Salva immagine", "Afbeelding opslaan", "Görseli kaydet", "Зберегти зображення", "Simpan gambar", "Lưu ảnh", "บันทึกรูปภาพ", "छवि सहेजें", "儲存圖片", "Spara bild"]),
     ("dialog.saveCsv", ["Save CSV", "Zapisz CSV", "CSV speichern", "Guardar CSV", "Enregistrer le CSV", "Salvar CSV", "保存 CSV", "CSV を保存", "CSV 저장",
         "Сохранить CSV", "Salva CSV", "CSV opslaan", "CSV kaydet", "Зберегти CSV", "Simpan CSV", "Lưu CSV", "บันทึก CSV", "CSV सहेजें", "儲存 CSV", "Spara CSV"]),
     ("dialog.syncDir", ["Shared folder for usage", "Wspólny folder na użycie", "Gemeinsamer Ordner für die Nutzung", "Carpeta compartida para el uso", "Dossier partagé pour l'utilisation", "Pasta compartilhada para o uso", "用量共享文件夹", "使用量の共有フォルダー", "사용량 공유 폴더",

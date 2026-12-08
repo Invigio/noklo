@@ -44,7 +44,7 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 | ✅ | Ikona w trayu z liczbą lub pierścieniem % najciaśniejszego limitu. | ~3 h |
 | ✅ | Wykres spalania limitu (burndown). Dane już są: `add_samples` w `limits.rs`. | ~3 h |
 | ✅ | Roczny wykres w stylu GitHub contributions (Przegląd → Ostatnie 12 miesięcy). | ~2 h |
-| ⬜ | Karta PNG do udostępnienia („Listopad: 1,2 mld tokenów, $3 400 w cenach API”). | |
+| ✅ | Karta PNG do udostępnienia (Ustawienia → Twoje dane → „Zapisz obraz”). | |
 
 ## 5. Powiadomienia
 
@@ -124,5 +124,6 @@ Pytania bez odpowiedzi (nie dało się sprawdzić bez prawdziwych danych albo to
 
 1. ~~Archiwum historii (pkt 0)~~ zrobione.
 2. ~~Limity Claude ze statusline~~, ~~opłacalność planu + doradca~~, ~~tray z % + burndown~~, ~~`status.json` + `tallyo-cli`~~, ~~własne progi~~: zrobione 2026-12-07.
-3. Następne: wiele komputerów (pkt 7), „wykorzystaj, zanim się odnowi” (pkt 5), `tallyo-cli` w paczkach release.
+3. ~~„Wykorzystaj, zanim się odnowi”~~, ~~nietypowy dzień~~, ~~wykres roczny~~, ~~karta PNG~~, ~~`tallyo-cli` w paczkach~~: zrobione 2026-12-08.
+4. Następne: planer okna 5 h, raport dla klienta, automatyczne aktualizacje (wymaga klucza do podpisu).
 Uwaga: doradca nie podpowiada jeszcze tańszego planu (potrzebna historia szczytów z kilku miesięcy).
