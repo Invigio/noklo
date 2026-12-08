@@ -1,24 +1,8 @@
 # Changelog
 
-## 0.4.0 beta (unreleased)
+## 0.3.0 beta (unreleased)
 
-### New
-- **Claude limits from Claude Code's status line.** Settings → Claude Code status line → "Add to Claude Code". After each answer Claude Code hands its 5-hour and weekly limits to the status line (Pro, Max and Ultra); Tallyo saves them, so the limits keep coming even when the sign-in has expired, and show within seconds. Your own status line keeps showing (Tallyo runs it), a backup of `~/.claude/settings.json` is kept, and "Remove" puts everything back.
-- **Plan value.** Settings → Money → Plan prices: what each plan costs you a month. Overview (month) and Limits then say how many times that price this month's usage would cost at API prices.
-- **Switch advice.** When one tool's limit is at 85% or more and another's is under 50%, Overview says so, with the renewal time.
-- **Limit ring on the tray icon** for your tightest limit: green, amber from 80%, red from 95% (Settings → Behaviour).
-- **Burn-down chart** under each limit in Limits: use over the period so far, with an even-pace line.
-- **Your own notification levels** instead of the fixed 80% and 95% (Settings → Behaviour, up to 4).
-- **Usage from your other computers.** Settings → Other computers → "Choose folder": pick a folder your computers share (OneDrive, Dropbox, Syncthing, a network drive). Each Tallyo writes its own hourly totals there (`tallyo-<id>.json`: model, project folder name and token counts per hour, no prompts or paths; at most once a minute) and adds the others' to every view, budget and notification. The card lists each computer with its tokens and last update; give this one a name there. Nothing goes over the internet except through the sync tool you already use.
-- **Logos instead of colour squares.** Model names (model and price tables, Sessions) show their maker's logo: Claude, Gemini, OpenAI, Grok, Qwen, Kimi, DeepSeek, GLM, Mistral and more. Tool names (cost split, limit cards, mini window, Settings → Tools) show their maker's logo too: Claude Code → Claude, Codex → OpenAI, Antigravity and Gemini CLI → Gemini; tools not tied to one maker show their own. Logos from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT), Zed's from Simple Icons (CC0), Factory's and Mux's from their own repositories.
-- **`status.json` and `tallyo-cli`.** The app rewrites `status.json` in its data folder whenever the numbers change (today, week, month, limits), for status bars and scripts. `tallyo-cli [today|week|month|limits] [--json]` prints it in a terminal (built with `npm run build:exe`; not in the release downloads yet).
-
-### Fixed
-- No empty `tallyo\sqlite` folder is left in the cache folder after reading a SQLite store.
-
-## 0.3.0 beta (2026-12-04)
-
-Sixteen more AI coding tools, in beta. If you only use Antigravity, Claude Code and Codex, nothing changes on screen: a tool shows up only once it has usage on your computer.
+Sixteen more AI coding tools in beta, history that no longer shrinks, Claude limits without the sign-in, and more. A new tool shows up only once it has usage on your computer.
 
 ### New
 - **19 tools.** Besides Claude Code, Codex and Antigravity, Tallyo now reads Gemini CLI, Qwen Code, OpenCode, Pi (and Oh My Pi), Kimi (Kimi CLI and Kimi Code), Factory Droid, GitHub Copilot CLI, Grok CLI, Amp, Cline, Roo Code, Kilo Code (VS Code and Kilo CLI), Goose, Zed Agent, Mux and Kiro CLI. They count everywhere the first three do: totals, projects, sessions, budgets, notifications, tray, CSV.
@@ -27,9 +11,19 @@ Sixteen more AI coding tools, in beta. If you only use Antigravity, Claude Code 
 - **"Fetch limits" switch** per tool in Settings → Layout → Tools. Off: Tallyo stops asking that service and drops the limits it saved at the next check.
 - **"Refresh sign-in" for any tool that renews its sign-in when started** (Claude Code, Gemini CLI): the button opens a terminal with the tool's own command.
 - **Settings → Layout → Tools** lists the tools found on this computer first; "Show all supported tools" unfolds the rest, marked "Not found on this computer".
+- **Claude limits from Claude Code's status line.** Settings → Claude Code status line → "Add to Claude Code". After each answer Claude Code hands its 5-hour and weekly limits to the status line (Pro, Max and Ultra); Tallyo saves them, so the limits keep coming even when the sign-in has expired, and show within seconds. Your own status line keeps showing (Tallyo runs it), a backup of `~/.claude/settings.json` is kept, and "Remove" puts everything back.
+- **Plan value.** Settings → Money → Plan prices: what each plan costs you a month. Overview (month) and Limits then say how many times that price this month's usage would cost at API prices.
+- **Switch advice.** When one tool's limit is at 85% or more and another's is under 50%, Overview says so, with the renewal time.
+- **Limit ring on the tray icon** for your tightest limit: green, amber from 80%, red from 95% (Settings → Behaviour).
+- **Burn-down chart** under each limit in Limits: use over the period so far, with an even-pace line.
+- **Your own notification levels** instead of the fixed 80% and 95% (Settings → Behaviour, up to 4).
+- **Usage from your other computers.** Settings → Other computers → "Choose folder": pick a folder your computers share (OneDrive, Dropbox, Syncthing, a network drive). Each Tallyo writes its own hourly totals there (`tallyo-<id>.json`: model, project folder name and token counts per hour, no prompts or paths; at most once a minute) and adds the others' to every view, budget and notification. The card lists each computer with its tokens and last update; give this one a name there. Nothing goes over the internet except through the sync tool you already use.
+- **Logos instead of colour squares.** Model names (model and price tables, Sessions) show their maker's logo: Claude, Gemini, OpenAI, Grok, Qwen, Kimi, DeepSeek, GLM, Mistral and more. Tool names (cost split, limit cards, mini window, Settings → Tools) show their maker's logo too: Claude Code → Claude, Codex → OpenAI, Antigravity and Gemini CLI → Gemini; tools not tied to one maker show their own. Logos from [Lobe Icons](https://github.com/lobehub/lobe-icons) (MIT), Zed's from Simple Icons (CC0); Factory Droid and Mux keep their colour square.
+- **`status.json` and `tallyo-cli`.** The app rewrites `status.json` in its data folder whenever the numbers change (today, week, month, limits), for status bars and scripts. `tallyo-cli [today|week|month|limits] [--json]` prints it in a terminal (in the portable downloads next to Tallyo, and as its own download).
 
 ### Fixed
 - **History no longer shrinks when a tool deletes its logs.** Claude Code removes logs older than 30 days, and Tallyo used to forget their usage, so "Year" and "All" got smaller over time. Now the usage of a deleted log is kept (sessions from it are no longer listed). Settings → Your data has a switch for this (on by default) and "Clear archive". Usage already lost before this version can't be brought back.
+- No empty `tallyo\sqlite` folder is left in the cache folder after reading a SQLite store.
 
 ### Changed
 - Each tool has its own colour, readable in the light and dark theme. Antigravity, Claude Code and Codex keep theirs.

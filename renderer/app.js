@@ -852,7 +852,7 @@ function niceMax(v) { const p = 10 ** Math.floor(Math.log10(v)); for (const m of
 
 // ---------------------------------------------------------------- tables
 // Model makers' logos (renderer/logos, from Lobe Icons, MIT; the marks belong to their owners). Mono ones take the text colour.
-const MONO_LOGOS = new Set(['openai', 'grok', 'xiaomimimo', 'kimi', 'factory', 'zed', 'mux', 'githubcopilot', 'opencode', 'pi', 'cline', 'roocode', 'kilocode', 'goose']);
+const MONO_LOGOS = new Set(['openai', 'grok', 'xiaomimimo', 'kimi', 'zed', 'githubcopilot', 'opencode', 'pi', 'cline', 'roocode', 'kilocode', 'goose']);
 const MODEL_LOGOS = [
   [/claude|opus|sonnet|haiku|fable/, 'claude-color'], [/gemma/, 'gemma-color'], [/gemini/, 'gemini-color'],
   [/gpt|codex|openai|chatgpt|^o\d/, 'openai'], [/grok/, 'grok'], [/qwen|qwq/, 'qwen-color'], [/kimi|moonshot/, 'kimi'],
@@ -863,11 +863,11 @@ const MODEL_LOGOS = [
 ];
 const logoTag = f => f ? `<i class="logo${MONO_LOGOS.has(f) ? ' mono' : ''}" style="--logo:url(logos/${f}.svg)" aria-hidden="true"></i>` : '<i></i>';
 // Tools show their maker's logo (the tool's own when it isn't tied to one maker); no logo → the colour square.
-// Zed from Simple Icons (CC0); Factory and Mux from their own repositories' favicons.
+// Zed from Simple Icons (CC0). Droid and Mux keep the colour square: their logos carry no licence we can use (none / AGPL).
 const TOOL_LOGOS = {
   antigravity: 'gemini-color', claude: 'claude-color', codex: 'openai', gemini: 'gemini-color', qwen: 'qwen-color', kimi: 'kimi',
   grok: 'grok', copilot: 'githubcopilot', opencode: 'opencode', pi: 'pi', amp: 'amp-color', cline: 'cline', roo: 'roocode',
-  kilo: 'kilocode', goose: 'goose', kiro: 'kiro-color', droid: 'factory', zed: 'zed', mux: 'mux',
+  kilo: 'kilocode', goose: 'goose', kiro: 'kiro-color', zed: 'zed',
 };
 const toolMark = id => logoTag(TOOL_LOGOS[id]);
 const modelMark = model => { const m = String(model).toLowerCase(); return logoTag(MODEL_LOGOS.find(([re]) => re.test(m))?.[1]); };

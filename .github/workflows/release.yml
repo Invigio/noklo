@@ -45,6 +45,8 @@ jobs:
           releaseName: 'Tallyo ${{ github.ref_name }}'
           releaseDraft: true
           args: --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+      - name: Terminal companion (tallyo-cli)
+        run: cargo build --release --manifest-path src-tauri/Cargo.toml --bin tallyo-cli --target ${{ matrix.target }}
       - name: Portable packages
         shell: bash
         run: |
@@ -54,12 +56,15 @@ jobs:
           REL=src-tauri/target/${{ matrix.target }}/release
           case "${{ runner.os }}" in
             Windows)
-              mkdir -p pk/Tallyo-data && cp "$REL/tallyo.exe" "pk/Tallyo.exe"
-              (cd pk && 7z a "$OUT/Tallyo-$V-windows-${{ matrix.arch }}-portable.zip" "Tallyo.exe" Tallyo-data) ;;
+              mkdir -p pk/Tallyo-data && cp "$REL/tallyo.exe" "pk/Tallyo.exe" && cp "$REL/tallyo-cli.exe" "pk/tallyo-cli.exe"
+              (cd pk && 7z a "$OUT/Tallyo-$V-windows-${{ matrix.arch }}-portable.zip" "Tallyo.exe" "tallyo-cli.exe" Tallyo-data)
+              (cd "$REL" && 7z a "$OUT/tallyo-cli-$V-windows-${{ matrix.arch }}.zip" "tallyo-cli.exe") ;;
             macOS)
-              ditto -c -k --keepParent "$REL/bundle/macos/Tallyo.app" "$OUT/Tallyo-$V-macos-${{ matrix.arch }}-portable.zip" ;;
+              ditto -c -k --keepParent "$REL/bundle/macos/Tallyo.app" "$OUT/Tallyo-$V-macos-${{ matrix.arch }}-portable.zip"
+              tar -czf "$OUT/tallyo-cli-$V-macos-${{ matrix.arch }}.tar.gz" -C "$REL" tallyo-cli ;;
             Linux)
-              cp $REL/bundle/appimage/*.AppImage "$OUT/Tallyo-$V-linux-${{ matrix.arch }}-portable.AppImage" ;;
+              cp $REL/bundle/appimage/*.AppImage "$OUT/Tallyo-$V-linux-${{ matrix.arch }}-portable.AppImage"
+              tar -czf "$OUT/tallyo-cli-$V-linux-${{ matrix.arch }}.tar.gz" -C "$REL" tallyo-cli ;;
           esac
       - uses: softprops/action-gh-release@v2
         with:
