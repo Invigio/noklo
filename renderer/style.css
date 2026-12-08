@@ -437,6 +437,9 @@ code#dataDir { word-break: break-all; }
 .chips button { border: 1px solid var(--hair); background: none; border-radius: 999px; padding: 5px 13px; cursor: pointer; font-weight: 600; color: var(--graphite); }
 .chips button[aria-pressed="true"] { background: var(--ink); color: var(--alu); border-color: var(--ink); }
 
+.lim-plan { margin-top: 6px; font-size: 12px; color: var(--graphite); line-height: 1.4; }
+.lim-plan b { color: var(--ink); font-weight: 650; }
+
 /* ---------- rhythm heatmap ---------- */
 .heat { display: grid; grid-template-columns: 24px repeat(24, 1fr); gap: 2px; align-items: center; }
 .heat i { aspect-ratio: 1; border-radius: 2px; background: var(--ink); }

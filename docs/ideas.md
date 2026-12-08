@@ -54,7 +54,7 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 | ✅ | „Wykorzystaj, zanim się odnowi”: limit tygodniowy lub miesięczny odnawia się w ciągu 6 h, a zostało ponad 50 % (opcja w Ustawieniach, domyślnie wył.). |
 | ⬜ | Awarie dostawców (status.anthropic.com, status.openai.com). |
 | ⬜ | Globalny skrót do mini okna. |
-| ⬜ | Tygodniowe podsumowanie w poniedziałek. |
+| ✅ | Tygodniowe podsumowanie w poniedziałek (od 9:00, domyślnie wł.). |
 
 ## 6. Czego nie ma nikt
 
@@ -62,13 +62,13 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 |---|---|---|
 | ✅ | **Opłacalność planu:** „$1 840 w cenach API = 9,2× planu Max” + podpowiedź tańszego planu. | ~4 h |
 | ✅ | **Doradca przełączania:** „Claude 94 %, Codex 12 %, przejdź na Codex”. | ~2 h |
-| ⬜ | **Planer okna 5-godzinnego:** „wyślij coś o 7:00, limit odnowi się o 12:00”. | ~3 h |
+| ✅ | **Planer okna 5-godzinnego** (Limity, Claude Code i Codex): z mediany godziny startu w dni robocze. | ~3 h |
 | ✅ | **Agent w pętli i nietypowy koszt dnia** (3× zwykły dzień, min. 5 $). Sesja blisko pełnego kontekstu: jeszcze nie. | ~4 h |
-| ⬜ | **Raport dla klienta:** projekt → PDF/CSV za miesiąc, koszt i czas pracy agenta. | ~5 h |
+| ✅ | **Raport dla klienta:** projekt → CSV za wybrany okres, dzień po dniu z godzinami aktywności agenta. PDF: jeszcze nie. | ~5 h |
 | ⬜ | Skuteczność cache per projekt z podpowiedzią. | |
 | ⬜ | Analiza sesji: wywołania narzędzi (Edit, Bash, Read), subagenci, najdroższe sesje. | |
 | ⬜ | Notatki i tagi do dni lub projektów, widoczne na wykresie. | |
-| ⬜ | Prognoza miesiąca jako przedział („$1 600–$2 100”). | |
+| ✅ | Prognoza tygodnia i miesiąca jako przedział (25. i 75. percentyl dni z ostatnich 4 tygodni). | |
 
 ## 7. Wiele komputerów
 
@@ -125,5 +125,6 @@ Pytania bez odpowiedzi (nie dało się sprawdzić bez prawdziwych danych albo to
 1. ~~Archiwum historii (pkt 0)~~ zrobione.
 2. ~~Limity Claude ze statusline~~, ~~opłacalność planu + doradca~~, ~~tray z % + burndown~~, ~~`status.json` + `tallyo-cli`~~, ~~własne progi~~: zrobione 2026-12-07.
 3. ~~„Wykorzystaj, zanim się odnowi”~~, ~~nietypowy dzień~~, ~~wykres roczny~~, ~~karta PNG~~, ~~`tallyo-cli` w paczkach~~: zrobione 2026-12-08.
-4. Następne: planer okna 5 h, raport dla klienta, automatyczne aktualizacje (wymaga klucza do podpisu).
+4. ~~Planer 5 h~~, ~~raport dla klienta~~, ~~prognoza w przedziale~~, ~~podsumowanie tygodnia~~: zrobione 2026-12-08.
+5. Następne: skuteczność cache per projekt, analiza sesji, globalny skrót, automatyczne aktualizacje (wymaga klucza do podpisu).
 Uwaga: doradca nie podpowiada jeszcze tańszego planu (potrzebna historia szczytów z kilku miesięcy).

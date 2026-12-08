@@ -73,6 +73,8 @@ pub struct Settings {
     pub use_it_alerts: bool,
     /// System notification when today costs 3x a usual day (an agent stuck in a loop).
     pub spike_alerts: bool,
+    /// Monday notification with last week's cost and tokens.
+    pub weekly_summary: bool,
     /// Order and visibility of the tools (Antigravity, Claude Code, Codex).
     pub tools: Vec<LayoutItem>,
     /// Order and visibility of the side menu.
@@ -142,6 +144,7 @@ impl Default for Settings {
             renew_alerts: false,
             use_it_alerts: false,
             spike_alerts: true,
+            weekly_summary: true,
             tools: items(&crate::tools::all().iter().map(|t| t.id).collect::<Vec<_>>()),
             nav: items(&["overview", "projects", "limits", "sessions", "prices", "settings"]),
             overview_limits: None,
@@ -788,6 +791,14 @@ pub fn is_spike(today: f64, usual: f64) -> bool {
     today >= 5.0 && today >= 3.0 * usual
 }
 
+/// "+12%" / "-8%" for last week against the week before; None when the week before had nothing.
+pub fn change_pct(now: f64, before: f64) -> Option<String> {
+    (before >= 0.01).then(|| {
+        let p = ((now - before) / before * 100.0).round() as i64;
+        if p > 0 { format!("+{p}%") } else { format!("{p}%") }
+    })
+}
+
 /// The highest notification level a limit at `pct` % has reached; 0 = none.
 pub fn alert_level(pct: f64, levels: &[u32]) -> u32 {
     levels.iter().copied().filter(|l| pct >= *l as f64).max().unwrap_or(0)
@@ -841,6 +852,14 @@ mod tests {
     use super::*;
     use crate::collectors::{FileRef, Session};
     const T0: i64 = 1_795_000_000_000;
+
+    #[test]
+    fn week_change_reads_like_a_person_would() {
+        assert_eq!(change_pct(112.0, 100.0).as_deref(), Some("+12%"));
+        assert_eq!(change_pct(92.0, 100.0).as_deref(), Some("-8%"));
+        assert_eq!(change_pct(5.0, 0.0), None);
+        assert!(Settings::default().weekly_summary);
+    }
 
     #[test]
     fn spike_needs_history_and_a_real_jump() {

@@ -614,8 +614,9 @@ function heroExtra(s, p, per) {
     if (hour > 0.005) out.push(t('hero.rate', { money: fmtMoney(hour) }));
   }
   if (['week', 'month', 'year'].includes(per) && now > rg.from && now < rg.to && s.total.cost > 0) {
-    const done = (now - rg.from) / (rg.to - rg.from);
-    if (done > 0.05) out.push(t('hero.forecast.' + per, { money: fmtMoney(s.total.cost / done) }));
+    const done = (now - rg.from) / (rg.to - rg.from), band = per === 'year' ? null : forecastBand(s.total.cost, rg, p === 'pr' ? state.project : null);
+    if (band) out.push(t('hero.forecastRange.' + per, { low: fmtMoney(band[0]), high: fmtMoney(band[1]) }));
+    else if (done > 0.05) out.push(t('hero.forecast.' + per, { money: fmtMoney(s.total.cost / done) }));
   }
   if (p === 'ov' && per === 'month') {
     const plans = Object.entries(planPrices()).filter(([k]) => appIds().includes(k));
@@ -631,6 +632,21 @@ function heroExtra(s, p, per) {
       ${meter(Math.min(100, pct), pct >= 100 ? 'full' : pct >= 80 ? 'hi' : '', 'budget')}</div>`;
   }
   return out.map(x => `<p class="saved">${x}</p>`).join('') + bar;
+}
+// Week or month forecast as a range: what is spent so far plus the days left at a quiet (25th percentile) and a
+// busy (75th percentile) day of the last 28 days. Needs 7 days with usage; a range under 10 % wide is not worth it.
+function forecastBand(spent, rg, project) {
+  const now = Date.now(), today = new Date(); today.setHours(0, 0, 0, 0);
+  const sorted = memo(`fb|${+today}|${sk(project)}`, () => { // one walk over the rows per day and project
+    const from = +today - 28 * DAY, days = new Array(28).fill(0);
+    for (const r of state.data.rows) if (r[0] >= from && r[0] < +today && inScope(r, project)) days[Math.min(27, Math.floor((r[0] - from) / DAY))] += r.cost;
+    return days.filter(v => v >= 0.005).length < 7 ? null : days.sort((a, b) => a - b);
+  });
+  if (!sorted) return null;
+  const q = f => sorted[Math.floor(f * (sorted.length - 1))];
+  const left = Math.max(0, (rg.to - now) / DAY);
+  const low = spent + left * q(0.25), high = spent + left * q(0.75);
+  return high > low * 1.1 ? [low, high] : null;
 }
 const meter = (pct, cls = '', key = '') => `<div class="meter"><span class="${cls}" ${key ? `data-wk="${esc(key)}"` : ''} style="width:${Math.max(0, Math.min(100, pct)).toFixed(2)}%"></span></div>`;
 
@@ -992,7 +1008,30 @@ function limitRow(w, tool, full) {
     else if (w.ratePerHour > 0.05) pace = `<div class="lim-pace good">${t('limit.enough2')}</div>`;
   }
   return `<div class="lim2 ${cls}" title="${title}">${ring(left, cls, key)}<div class="lim-body"><div class="lim-name">${scope}${kind}</div>
-    <div class="lim-when">${when}</div>${pace}${full && !renewed ? burnSvg(tool, w) : ''}</div>${pin}</div>`;
+    <div class="lim-when">${when}</div>${pace}${full && !renewed ? burnSvg(tool, w) : ''}${full && w.kind === '5h' ? plan5h(tool) : ''}</div>${pin}</div>`;
+}
+// 5-hour window planner (Claude Code, Codex: the window starts with the first message after the last one ran out).
+// From the hour you usually start on weekdays (median of the last 30 days, at least 5 days): send a short message
+// 3 hours before, and the window renews 2 hours into your day, so the day gets two fresh windows instead of one.
+function usualStart(tool) {
+  return memo(`start|${tool}|${Math.floor(Date.now() / 3600e3)}`, () => {
+    const from = Date.now() - 30 * DAY, first = new Map();
+    for (const r of state.data.rows) {
+      if (r[1] !== tool || r[0] < from || !r.tok) continue;
+      const d = new Date(r[0]); if (d.getDay() === 0 || d.getDay() === 6) continue;
+      const k = d.toDateString(), h = d.getHours() + d.getMinutes() / 60;
+      if (!first.has(k) || h < first.get(k)) first.set(k, h);
+    }
+    const hs = [...first.values()].sort((a, b) => a - b);
+    return hs.length >= 5 ? Math.floor(hs[Math.floor(hs.length / 2)]) : null;
+  });
+}
+function plan5h(tool) {
+  if (tool !== 'claude' && tool !== 'codex') return '';
+  const s = usualStart(tool);
+  if (s == null || s < 3 || s > 20) return '';
+  const at = h => new Date(2000, 0, 1, h).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' });
+  return `<div class="lim-plan">${t('limit.plan5h', { start: `<b>${at(s)}</b>`, prime: `<b>${at(s - 3)}</b>`, renew: `<b>${at(s + 2)}</b>` })}</div>`;
 }
 // Burn-down of one window: use over this period from the samples the engine keeps (limits.rs add_samples), with
 // a dashed line for an even pace from 0 at the start to 100 % at renewal.
@@ -1727,6 +1766,7 @@ function renderSettings() {
   $('setRenew').checked = st.renewAlerts === true;
   $('setUseIt').checked = st.useItAlerts === true;
   $('setSpike').checked = st.spikeAlerts !== false;
+  $('setWeekly').checked = st.weeklySummary !== false;
   $('setTrayRing').checked = st.trayRing !== false;
   const per = fx?.perUsd || {};
   $('fxNote').textContent = fx ? t('fx.note', { date: fx.date, src: fx.source || '', rates: favCurrencies().filter(c => c !== 'USD' && per[c]).map(c => `${nf(per[c] >= 100 ? 2 : 4).format(per[c])} ${c}`).join(' · ') }) : t('fx.none');
@@ -1785,6 +1825,7 @@ $('setAlertAt').onchange = e => {
 $('setRenew').onchange = e => saveSettings({ renewAlerts: e.target.checked });
 $('setUseIt').onchange = e => saveSettings({ useItAlerts: e.target.checked });
 $('setSpike').onchange = e => saveSettings({ spikeAlerts: e.target.checked });
+$('setWeekly').onchange = e => saveSettings({ weeklySummary: e.target.checked });
 $('setTrayRing').onchange = e => saveSettings({ trayRing: e.target.checked });
 
 $('expPeriod').addEventListener('click', e => { const p = e.target.dataset.p; if (p) { state.exportPeriod = p; renderSettings(); } });
@@ -1929,6 +1970,33 @@ $('pngBtn').onclick = async () => {
   const blob = await new Promise(r => drawCard(p).toBlob(r, 'image/png'));
   const res = blob && await tt.savePng(`tallyo-${p}.png`, new Uint8Array(await blob.arrayBuffer()));
   $('csvNote').textContent = res ? t('export.saved', { path: res }) : '';
+};
+// Client report: one project over its chosen period, a line per day (hours with agent activity, calls, tokens,
+// cost) and a total. Same format as the full CSV export (";" and decimal commas, opens in Excel).
+function projectReport(project, p) {
+  const rg = range(p, minTs), days = new Map(), c = currency(), rate = c !== 'USD' ? state.data.fx?.perUsd?.[c] || null : null;
+  for (const r of state.data.rows) {
+    if (r[0] < rg.from || r[0] >= rg.to || !inScope(r, project)) continue;
+    const d = new Date(r[0]), k = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    let x = days.get(k); if (!x) days.set(k, x = { ...blank(), hours: new Set(), models: new Set() });
+    add(x, r); x.hours.add(d.getHours()); x.models.add(r[2]);
+  }
+  const num = v => v.toFixed(4).replace('.', ','), q = v => /[;"\n,]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  const cur = rate ? [`cost_${c.toLowerCase()}`] : [];
+  const lines = [['date', 'hours_active', 'calls', 'input', 'output', 'cache_read', 'cache_write', 'tokens', 'cost_usd', ...cur, 'models'].join(';')];
+  const tot = { ...blank(), hours: 0 };
+  for (const [k, x] of [...days].sort((a, b) => a[0] < b[0] ? -1 : 1)) {
+    lines.push([k, x.hours.size, x.calls, x.in, x.out, x.cr, x.cw, x.tokens, num(x.cost), ...(rate ? [num(x.cost * rate)] : []), q([...x.models].join(', '))].join(';'));
+    for (const f of ['calls', 'in', 'out', 'cr', 'cw', 'tokens', 'cost']) tot[f] += x[f];
+    tot.hours += x.hours.size;
+  }
+  lines.push(['total', tot.hours, tot.calls, tot.in, tot.out, tot.cr, tot.cw, tot.tokens, num(tot.cost), ...(rate ? [num(tot.cost * rate)] : []), ''].join(';'));
+  return '\ufeff' + lines.join('\r\n') + '\r\n'; // BOM: Excel reads the project and model names as UTF-8
+}
+$('prReport').onclick = async () => {
+  const project = state.project; if (project == null) return;
+  const p = periodFor('pr'), res = await tt.saveCsv(`tallyo-report-${scopeName(project)}-${p}.csv`, projectReport(project, p));
+  $('prReportNote').textContent = res ? t('export.saved', { path: res }) : '';
 };
 $('openData').onclick = () => tt.openDataDir();
 // Settings → Money → Plan prices: one field per tool you use that has plan limits

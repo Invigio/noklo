@@ -23,6 +23,7 @@
       checkUpdate: () => call('check_update'),
       exportCsv: (from, to, name) => call('export_csv', { from: Math.round(from), to: Math.round(to), name }),
       savePng: (name, bytes) => call('save_png', { name, bytes: Array.from(bytes) }),
+      saveCsv: (name, text) => call('save_csv', { name, text }),
       openDataDir: () => call('open_data_dir'),
       clearArchive: () => call('clear_archive'),
       pickSyncDir: () => call('pick_sync_dir'),
@@ -52,7 +53,7 @@
     setSettings: p => load().then(s => (Object.assign(s.settings, p), s.settings)),
     refreshLimits: () => load().then(s => s.limits), refreshPrices: () => load().then(s => s.prices),
     getPriceHistory: () => Promise.resolve({ prices: [], used: {} }), openUrl: url => window.open(url), toolLogin: () => Promise.resolve(false), claudeLogin: () => Promise.resolve(false), checkUpdate: () => Promise.resolve({ available: false }),
-    exportCsv: () => Promise.resolve(null), savePng: () => Promise.resolve(null), openDataDir: () => { }, clearArchive: () => Promise.resolve(0), pickSyncDir: () => Promise.resolve(null), statusline: () => Promise.resolve({ installed: false }), setStatusline: () => Promise.resolve({ installed: false }), openMini: () => { }, closeMini: () => { }, setChrome: () => { },
+    exportCsv: () => Promise.resolve(null), savePng: () => Promise.resolve(null), saveCsv: () => Promise.resolve(null), openDataDir: () => { }, clearArchive: () => Promise.resolve(0), pickSyncDir: () => Promise.resolve(null), statusline: () => Promise.resolve({ installed: false }), setStatusline: () => Promise.resolve({ installed: false }), openMini: () => { }, closeMini: () => { }, setChrome: () => { },
     win: () => { }, onUpdate: () => () => { }, onSettings: () => () => { },
   };
 })();

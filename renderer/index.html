@@ -89,7 +89,7 @@
               <div><p class="lead" id="pr-lead"></p><div id="pr-hero"></div><div id="pr-extra"></div></div>
               <div class="split" id="pr-split"></div>
             </div>
-            <div class="sec-head gap"><h2 data-i18n="sec.periods">All periods</h2></div>
+            <div class="sec-head gap"><h2 data-i18n="sec.periods">All periods</h2><span class="note ok" id="prReportNote"></span><button class="ghost small" id="prReport" data-i18n="report.btn">Client report (CSV)</button></div>
             <table class="ledger strip" id="pr-ledger"></table>
             <section class="card chart-card">
               <div class="sec-head chart-head"><h2 id="pr-chartTitle"></h2><span class="cmp-note" id="pr-cmpNote" hidden></span>
@@ -204,6 +204,10 @@
           <label class="set-row switch-row">
             <div class="set-label"><b data-i18n="set.spike">Warn about an unusually expensive day</b><span class="note" data-i18n="set.spikeNote"></span></div>
             <input type="checkbox" class="toggle-sw" id="setSpike">
+          </label>
+          <label class="set-row switch-row">
+            <div class="set-label"><b data-i18n="set.weekly">Weekly summary</b><span class="note" data-i18n="set.weeklyNote"></span></div>
+            <input type="checkbox" class="toggle-sw" id="setWeekly">
           </label>
           <label class="set-row switch-row">
             <div class="set-label"><b data-i18n="set.trayRing">Limit ring on the tray icon</b><span class="note" data-i18n="set.trayRingNote"></span></div>

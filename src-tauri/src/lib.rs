@@ -319,6 +319,35 @@ fn check_renewals(app: &AppHandle) {
     }
 }
 
+/// Weekly summary: once a week, from Monday 9:00 on, last week's cost and tokens against the week before.
+fn check_weekly(app: &AppHandle) {
+    use chrono::{Datelike, Timelike};
+    let shell = app.state::<Shell>();
+    let e = &shell.engine;
+    if !e.settings().weekly_summary {
+        return;
+    }
+    let now = chrono::Local::now();
+    let ws = day_start_ms() - now.weekday().num_days_from_monday() as i64 * 86_400_000;
+    if (now.weekday() == chrono::Weekday::Mon && now.hour() < 9) || shell.prefs.lock().unwrap()["weeklyTold"].as_i64() == Some(ws) {
+        return;
+    }
+    shell.prefs.lock().unwrap()["weeklyTold"] = json!(ws);
+    shell.save_prefs();
+    const W: i64 = 7 * 86_400_000;
+    let (tok, cost) = e.totals(ws - W, ws);
+    if cost < 0.01 {
+        return;
+    }
+    let before = e.totals(ws - 2 * W, ws - W).1;
+    let l = shell.lang(app);
+    let tok_s = if tok >= 1_000_000 { format!("{:.1}M", tok as f64 / 1e6) } else { format!("{}K", tok / 1000) };
+    let mut body = format!("{tok_s} {}", i18n::t(&l, "tokens"));
+    if let Some(c) = engine::change_pct(cost, before) {
+        body = format!("{body} · {c} {}", i18n::t(&l, "notify.weekVs"));
+    }
+    notify(app, &i18n::t(&l, "notify.week").replace("{money}", &money(e, cost)), &body);
+}
 /// "Use it before it renews" notifications (opt-in): a weekly or monthly limit renews within 6 h and
 /// more than half is unused. Runs with the renewal check.
 fn check_unused(app: &AppHandle) {
@@ -542,6 +571,19 @@ fn export_csv(app: AppHandle, shell: State<Shell>, from: i64, to: i64, name: Str
     std::fs::write(&path, shell.engine.export_csv(from, to)).ok()?;
     Some(path.to_string_lossy().into())
 }
+/// Saves a CSV the UI wrote (the client report of one project) where the user picks. None when cancelled.
+#[tauri::command(async)]
+fn save_csv(app: AppHandle, shell: State<Shell>, name: String, text: String) -> Option<String> {
+    let l = shell.lang(&app);
+    let safe: String = name.chars().map(|c| if c.is_alphanumeric() || c == '.' || c == '-' || c == '_' { c } else { '_' }).collect();
+    let mut d = app.dialog().file().set_title(i18n::t(&l, "dialog.saveCsv")).set_file_name(&safe).add_filter("CSV", &["csv"]);
+    if let Ok(dl) = app.path().download_dir() {
+        d = d.set_directory(dl);
+    }
+    let path = d.blocking_save_file()?.into_path().ok()?;
+    std::fs::write(&path, text).ok()?;
+    Some(path.to_string_lossy().into())
+}
 /// Saves the share card (PNG bytes drawn by the UI) where the user picks. Returns the path, None when cancelled.
 #[tauri::command(async)]
 fn save_png(app: AppHandle, shell: State<Shell>, name: String, bytes: Vec<u8>) -> Option<String> {
@@ -710,6 +752,7 @@ fn start_workers(app: AppHandle) {
             }
             check_renewals(&app);
             check_unused(&app);
+            check_weekly(&app);
             if tick % 3 == 0 {
                 // limits every ~60 s (each source also throttles itself)
                 let (e, a) = (engine.clone(), app.clone());
@@ -816,7 +859,7 @@ pub fn run() {
         .plugin(tauri_plugin_autostart::init(tauri_plugin_autostart::MacosLauncher::LaunchAgent, Some(vec!["--hidden"])))
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, tool_login, check_update, clear_archive, pick_sync_dir, statusline_status, statusline_set, export_csv, save_png, open_data_dir, get_autostart, set_autostart, mini, app_info, win_action])
+        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, tool_login, check_update, clear_archive, pick_sync_dir, statusline_status, statusline_set, export_csv, save_png, save_csv, open_data_dir, get_autostart, set_autostart, mini, app_info, win_action])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() != "main" {
