@@ -1,4 +1,4 @@
-// UI strings. Shared by the renderer (window.I18N) and the main process (require).
+// UI strings for the renderer (window.I18N). Tray, notification and dialog strings live in src-tauri/src/i18n.rs.
 (function (root) {
   const en = {
     units: ['K', 'M', 'B'], calls: ['call', 'calls'], modelsWord: ['model', 'models'], projectsWord: ['project', 'projects'],
@@ -111,12 +111,6 @@
     'fx.note': 'Rates per 1 USD ({src}, {date}): {rates}', 'fx.none': 'Exchange rates are not downloaded yet; amounts are shown in USD.',
     'live.title': 'Green dot: the app is watching the tools live. Usage updates within a second of a tool writing it, limits every 1-3 minutes. The time says when the data last changed, so it stays put while you are not using any tool. Last change:', 'live.updated': 'updated {when}', 'live.error': 'Cannot read data',
     'mini.open': 'Mini', 'mini.title': 'Small always-on-top window', 'mini.close': 'Close mini window',
-    // main process
-    'tray.show': 'Show Tallyo', 'tray.mini': 'Mini window on top', 'tray.autostart': 'Start with the system', 'tray.quit': 'Quit',
-    'tray.tip': 'Tallyo\nToday: {money}, {tok} tokens',
-    'notify.limit': '{tool}: {name} {pct}% used', 'notify.limitBody': 'Renews {when}.', 'notify.renewed': '{tool}: {name} renewed', 'notify.renewedBody': 'You are back to full speed.',
-    'notify.budget.day': 'Daily budget exceeded', 'notify.budget.month': 'Monthly budget exceeded', 'notify.budgetBody': 'Spent {money} with a budget of {budget}.',
-    'dialog.saveCsv': 'Save CSV',
   };
   const pl = {
     units: ['tys.', 'mln', 'mld'], calls: ['wywołaniu', 'wywołaniach', 'wywołaniach'], modelsWord: ['model', 'modele', 'modeli'], projectsWord: ['projekt', 'projekty', 'projektów'],
@@ -229,11 +223,6 @@
     'fx.note': 'Kursy za 1 USD ({src}, {date}): {rates}', 'fx.none': 'Kursy walut jeszcze się nie pobrały, kwoty są w USD.',
     'live.title': 'Zielona kropka: aplikacja śledzi narzędzia na żywo. Zużycie odświeża się w sekundę po zapisie przez narzędzie, limity co 1–3 minuty. Czas mówi, kiedy dane ostatnio się zmieniły, więc stoi, gdy nie używasz żadnego narzędzia. Ostatnia zmiana:', 'live.updated': 'aktualizacja {when}', 'live.error': 'Nie można odczytać danych',
     'mini.open': 'Mini', 'mini.title': 'Małe okno zawsze na wierzchu', 'mini.close': 'Zamknij mini okno',
-    'tray.show': 'Pokaż Tallyo', 'tray.mini': 'Mini okno na wierzchu', 'tray.autostart': 'Uruchamiaj razem z systemem', 'tray.quit': 'Zamknij',
-    'tray.tip': 'Tallyo\nDziś: {money}, {tok} tokenów',
-    'notify.limit': '{tool}: {name} zużyty w {pct}%', 'notify.limitBody': 'Odnowi się {when}.', 'notify.renewed': '{tool}: {name} odnowiony', 'notify.renewedBody': 'Możesz znowu pracować pełną parą.',
-    'notify.budget.day': 'Przekroczony budżet dzienny', 'notify.budget.month': 'Przekroczony budżet miesięczny', 'notify.budgetBody': 'Wydane {money} przy budżecie {budget}.',
-    'dialog.saveCsv': 'Zapisz CSV',
   };
   const I18N = { en, pl };
   if (typeof module !== 'undefined' && module.exports) module.exports = I18N; else root.I18N = I18N;

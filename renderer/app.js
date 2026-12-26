@@ -1,6 +1,6 @@
 'use strict';
 /* global I18N */
-/* global tt: provided by electron/preload.js */
+/* global tt: provided by bridge.js */
 const $ = id => document.getElementById(id);
 const DAY = 864e5;
 // The tools, from the app's registry (state.tools). Without it (an older state, ?mock= screenshots) the first three.
@@ -83,7 +83,7 @@ function tokParts(n) {
 }
 const fmtTok = n => tokParts(n).join(lang === 'en' ? '' : ' ').trim();
 const fmtInt = n => nf(0).format(n);
-const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // Money is computed in USD and shown in the chosen currency.
 const currency = () => {
@@ -444,7 +444,10 @@ function pickPeriodRow(tr) {
 function route() {
   const [v, ...rest] = here.replace(/^#/, '').split('/');
   state.view = VIEWS.includes(v) ? v : 'overview';
-  if (state.view === 'projects') state.project = rest.length ? decodeURIComponent(rest.join('/')) : null;
+  if (state.view === 'projects') {
+    const raw = rest.join('/');
+    try { state.project = rest.length ? decodeURIComponent(raw) : null; } catch { state.project = rest.length ? raw : null; }
+  }
   for (const el of document.querySelectorAll('.nav a')) el.setAttribute('aria-current', el.dataset.view === state.view ? 'page' : 'false');
   for (const v2 of VIEWS) $('view-' + v2).hidden = v2 !== state.view;
   closeMoveMenu(); closeRangeMenu();
@@ -1215,7 +1218,8 @@ function projectEntries(rg) {
   const byCost = (a, b) => b.cost - a.cost;
   return { all, folders: folders.sort(byCost), singles: singles.sort(byCost) };
 }
-const openGroups = new Set(JSON.parse(localStorage.openGroups || '[]'));
+let _openGroups = []; try { const v = JSON.parse(localStorage.openGroups || '[]'); if (Array.isArray(v)) _openGroups = v; } catch {}
+const openGroups = new Set(_openGroups);
 const saveOpen = () => { localStorage.openGroups = JSON.stringify([...openGroups]); };
 const ICON_FOLDER = `<svg class="ico" viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2h6a1.5 1.5 0 0 1 1.5 1.5v7.5a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5z"/></svg>`;
 const ICON_MORE = `<svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="5" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="15" cy="10" r="1.6"/></svg>`;
@@ -1239,7 +1243,8 @@ function folderNameFor(names) {
   while (groups().some(g => g.name === out)) out = `${nice} ${n++}`;
   return out;
 }
-const dismissed = new Set(JSON.parse(localStorage.folderTipsOff || '[]'));
+let _dismissed = []; try { const v = JSON.parse(localStorage.folderTipsOff || '[]'); if (Array.isArray(v)) _dismissed = v; } catch {}
+const dismissed = new Set(_dismissed);
 function folderSuggestions() {
   return memo(`sg|${JSON.stringify(groups())}|${dismissed.size}`, () => {
     const allTime = range('all', minTs), list = projectList(allTime).filter(p => p.name && !groupOf(p.name));
@@ -1359,11 +1364,17 @@ function renameGroup(from, to) {
   if (dst) { dst.members.push(...src.members); next.splice(next.indexOf(src), 1); } else src.name = to; // same name = merge the folders
   if (openGroups.delete(from)) { openGroups.add(to); saveOpen(); }
   if (state.project === G + from) { state.project = G + to; here = '#projects/' + encodeURIComponent(state.project); }
+  const oldNotes = state.data.settings.notes || [], notes = oldNotes.map(n => n.project === G + from ? { ...n, project: G + to } : n);
+  const changedNotes = notes.some((n, i) => n !== oldNotes[i]);
   saveGroups(next);
+  if (changedNotes) saveSettings({ notes });
 }
 function ungroup(name) {
   if (state.project === G + name) state.project = null;
+  const oldNotes = state.data.settings.notes || [], notes = oldNotes.map(n => n.project === G + name ? { ...n, project: '' } : n);
+  const changedNotes = notes.some((n, i) => n !== oldNotes[i]);
   saveGroups(copyGroups().filter(g => g.name !== name), t('group.ungrouped', { name }));
+  if (changedNotes) saveSettings({ notes });
 }
 $('grpBar').addEventListener('click', e => {
   const act = e.target.closest('[data-gact]')?.dataset.gact, name = scopeName(state.project);
@@ -1531,10 +1542,10 @@ function renderSessionChips() {
 // A session's cost at API prices, from its tokens per model (engine: session "usage"; only tools with one session per file).
 function sessionCost(s) {
   if (!s.usage) return 0;
-  if (s._cost !== undefined && s._costKey === state.data.prices) return s._cost;
+  if (s._cost !== undefined && s._costKey === state.data.prices && s._histKey === state.data.priceHistory) return s._cost;
   let c = 0;
   for (const [m, u] of Object.entries(s.usage)) { const p = priceOf(m, s.lastTs); c += (u[0] * p.in + u[1] * p.out + u[2] * p.cacheRead + u[3] * p.cacheWrite5m + u[4] * p.cacheWrite1h) / 1e6; }
-  s._costKey = state.data.prices; return (s._cost = c);
+  s._costKey = state.data.prices; s._histKey = state.data.priceHistory; return (s._cost = c);
 }
 const SUBAGENT_TOOLS = new Set(['Task', 'Agent']);
 // Tool calls by shown name: MCP tools (mcp__server__tool) go together as "MCP".
@@ -1666,7 +1677,10 @@ function renderPrices() {
         <td>${pin ? `<button class="link" data-reset="${esc(m)}">${t('prices.restore')}</button>` : ''}</td></tr>`;
     }).join('') + '</tbody>';
 }
-async function saveRules() { state.data.prices = await tt.setRules(state.rules); document.activeElement?.blur?.(); render(); }
+async function saveRules() {
+  try { state.data.prices = await tt.setRules(state.rules); document.activeElement?.blur?.(); render(); }
+  catch (e) { console.error(e); showToast(String(e)); }
+}
 $('priceTable').addEventListener('change', e => {
   const x = e.target, m = x.dataset.m; if (!m) return;
   const p = priceOf(m);
@@ -1908,6 +1922,7 @@ function saveSettings(patch, animate) {
         // the app may correct a value (unknown currency, wrong type): take its version unless more changes are queued
         if (!settingsQueue && saved && !sameJson(saved, state.data.settings)) { state.data.settings = saved; render(); }
       }
+      return state.data.settings;
     } catch (e) {
       console.error(e); settingsQueue = null; setTimeout(load); // out of sync: reload what is really saved
     } finally { settingsSaving = null; }
@@ -2029,9 +2044,11 @@ function renderOrderList(el, field, items) {
   };
 }
 $('csvBtn').onclick = async () => {
-  const p = state.exportPeriod || state.period, rg = range(p, minTs);
-  const res = await tt.exportCsv(rg.from, rg.to, `tallyo-${p}.csv`);
-  $('csvNote').textContent = res ? t('export.saved', { path: res }) : '';
+  try {
+    const p = state.exportPeriod || state.period, rg = range(p, minTs);
+    const res = await tt.exportCsv(rg.from, rg.to, `tallyo-${p}.csv`);
+    $('csvNote').textContent = res ? t('export.saved', { path: res }) : '';
+  } catch (e) { console.error(e); showToast(String(e)); }
 };
 // Share card: a 1200×630 PNG of the export period (tokens, cost at API prices, tools, top models). Drawn here,
 // saved by the native side. Only totals and model names go into it, no projects or paths.
@@ -2071,10 +2088,12 @@ function drawCard(p) {
   return cv;
 }
 $('pngBtn').onclick = async () => {
-  const p = state.exportPeriod || state.period;
-  const blob = await new Promise(r => drawCard(p).toBlob(r, 'image/png'));
-  const res = blob && await tt.savePng(`tallyo-${p}.png`, new Uint8Array(await blob.arrayBuffer()));
-  $('csvNote').textContent = res ? t('export.saved', { path: res }) : '';
+  try {
+    const p = state.exportPeriod || state.period;
+    const blob = await new Promise(r => drawCard(p).toBlob(r, 'image/png'));
+    const res = blob && await tt.savePng(`tallyo-${p}.png`, new Uint8Array(await blob.arrayBuffer()));
+    $('csvNote').textContent = res ? t('export.saved', { path: res }) : '';
+  } catch (e) { console.error(e); showToast(String(e)); }
 };
 // Client report: one project over its chosen period, a line per day (hours with agent activity, calls, tokens,
 // cost) and a total. Same format as the full CSV export (";" and decimal commas, opens in Excel).
@@ -2086,7 +2105,7 @@ function projectReport(project, p) {
     let x = days.get(k); if (!x) days.set(k, x = { ...blank(), hours: new Set(), models: new Set() });
     add(x, r); x.hours.add(d.getHours()); x.models.add(r[2]);
   }
-  const num = v => v.toFixed(4).replace('.', ','), q = v => /[;"\n,]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
+  const num = v => v.toFixed(4).replace('.', ','), q = v => { const s = /^[=+\-@\t\r]/.test(v) ? "'" + v : v; return /[;"\n,\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
   const cur = rate ? [`cost_${c.toLowerCase()}`] : [];
   const lines = [['date', 'hours_active', 'calls', 'input', 'output', 'cache_read', 'cache_write', 'tokens', 'cost_usd', ...cur, 'models'].join(';')];
   const tot = { ...blank(), hours: 0 };
@@ -2099,9 +2118,11 @@ function projectReport(project, p) {
   return '\ufeff' + lines.join('\r\n') + '\r\n'; // BOM: Excel reads the project and model names as UTF-8
 }
 $('prReport').onclick = async () => {
-  const project = state.project; if (project == null) return;
-  const p = periodFor('pr'), res = await tt.saveCsv(`tallyo-report-${scopeName(project)}-${p}.csv`, projectReport(project, p));
-  $('prReportNote').textContent = res ? t('export.saved', { path: res }) : '';
+  try {
+    const project = state.project; if (project == null) return;
+    const p = periodFor('pr'), res = await tt.saveCsv(`tallyo-report-${scopeName(project)}-${p}.csv`, projectReport(project, p));
+    $('prReportNote').textContent = res ? t('export.saved', { path: res }) : '';
+  } catch (e) { console.error(e); showToast(String(e)); }
 };
 // Global shortcut for the mini window: press the keys in the field. Stored as the shortcut plugin reads it
 // ("Ctrl+Alt+KeyT"); needs Ctrl, Alt or the Windows/Cmd key, so a plain letter never gets taken system-wide.
@@ -2140,13 +2161,18 @@ $('plansList').addEventListener('change', e => {
   saveSettings({ plans: next });
 });
 // Settings → Claude Code status line: install or remove ours (it writes Claude Code's settings, so only on a click)
-let slState = null;
+let slState = null, slLoading = false;
 function renderStatusline() {
   const s = slState || {}, b = $('slBtn'), n = $('slNote');
   b.textContent = s.installed && !s.otherCopy ? t('set.slOff') : t('set.slOn');
   n.textContent = s.installed && s.otherCopy ? t('set.slCopy') : s.installed ? (s.readingAt ? t('set.slLast', { t: ago(s.readingAt) }) : t('set.slWaiting')) : s.other ? t('set.slKeeps', { cmd: s.other }) : '';
 }
-async function loadStatusline() { try { slState = await tt.statusline(); } catch (e) { console.error(e); } renderStatusline(); }
+async function loadStatusline() {
+  if (slLoading) return;
+  slLoading = true;
+  try { slState = await tt.statusline(); } catch (e) { console.error(e); } finally { slLoading = false; }
+  renderStatusline();
+}
 $('slBtn').onclick = async () => {
   const b = $('slBtn'); b.disabled = true;
   try { slState = await tt.setStatusline(!(slState?.installed && !slState?.otherCopy)); } catch (e) { showToast(String(e)); }
@@ -2186,7 +2212,7 @@ $('limitsRefresh').onclick = async () => {
 };
 if (tt.getAutostart) {
   $('autoRow').hidden = false;
-  tt.getAutostart().then(v => { $('setAuto').checked = v; });
+  tt.getAutostart().then(v => { $('setAuto').checked = v; }).catch(e => console.error(e));
   $('setAuto').onchange = e => tt.setAutostart(e.target.checked);
 }
 
@@ -2212,7 +2238,7 @@ function renderMini() {
       <button class="ghost" id="miniClose" aria-label="${t('mini.close')}">×</button></div>
     <div class="mini-fig">${big}<span>${small}</span></div>` +
     appList().map(([k, a]) => {
-      const w = worst(k), pct = w ? (w.resetsAt && w.resetsAt < Date.now() ? 0 : w.usedPct) : null;
+      const w = worst(k), rawPct = w ? (w.resetsAt && w.resetsAt < Date.now() ? 0 : w.usedPct) : null, pct = rawPct === null ? null : Math.max(0, Math.min(100, rawPct));
       const lim = w ? meter(pct, pct >= 95 ? 'full' : pct >= 75 ? 'hi' : '', 'mini-' + k) + `<span class="note">${esc(windowName(w))}: ${t('limit.left', { pct: nf(0).format(100 - pct) })}${w.resetsAt ? ', ' + untilText(w.resetsAt) : ''}</span>`
         : !showsLimits(k) || L[k]?.status === 'ok' || (!OLD_VAR[k] && L[k]) ? '' : `<span class="note">${esc(L[k] ? limitMsg(k, { ...L[k], detail: '' }) : t('limit.loading'))}</span>`;
       const fig = tokens ? num('mini-tok-' + k, s.apps[k]?.tokens || 0, 'tok') : money('mini-' + k, s.apps[k]?.cost || 0);
@@ -2272,7 +2298,7 @@ async function loadOnce() {
     if (!first && settingsBusy()) d.settings = state.data.settings; // a save is on its way: keep what the user just picked
     // Same data as on screen (e.g. the echo of a setting we just saved): don't redraw.
     const same = sameJson;
-    if (!first && d.scannedAt === state.data.scannedAt && same(d.settings, state.data.settings) && same(d.limits, state.data.limits) && same(d.fx, state.data.fx) && same(d.prices, state.data.prices) && same(d.update, state.data.update) && (!d.tools || same(d.tools, state.data.tools))) return;
+    if (!first && d.scannedAt === state.data.scannedAt && same(d.settings, state.data.settings) && same(d.limits, state.data.limits) && same(d.fx, state.data.fx) && same(d.prices, state.data.prices) && same(d.update, state.data.update) && same(d.advice, state.data.advice) && same(d.machines, state.data.machines) && same(d.archive, state.data.archive) && same(d.sessions, state.data.sessions) && same(d.priceHistory, state.data.priceHistory) && (!d.tools || same(d.tools, state.data.tools))) return;
     if (d.tools) syncTools(d.tools); else if (!first) d.tools = state.data.tools;
     state.data = d; state.allRows = d.rows; state.usedApps = new Set(d.rows.map(r => r[1])); if (rules) state.rules = rules;
     document.body.classList.toggle('platform-' + tt.platform, true);

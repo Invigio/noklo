@@ -179,7 +179,7 @@ const CONSISTENCY = `(async () => {
     if (on && Math.abs(parseFloat(th.style.width) - on.offsetWidth) > 1) bad.push('period thumb width out of sync');
   }
   const back = (await tt.getState()).settings, front = state.data.settings;
-  for (const k of ['language', 'theme', 'currency', 'closeAction', 'alerts', 'renewAlerts', 'dailyBudget', 'projectGroups'])
+  for (const k of ['language', 'theme', 'currency', 'closeAction', 'alerts', 'renewAlerts', 'dailyBudget', 'projectGroups', 'keepHistory', 'useItAlerts', 'spikeAlerts', 'weeklySummary', 'statusAlerts', 'trayRing', 'alertAt', 'plans', 'limitsOff', 'notes'])
     if (JSON.stringify(back[k]) !== JSON.stringify(front[k])) bad.push('setting ' + k + ': screen ' + JSON.stringify(front[k]) + ' / saved ' + JSON.stringify(back[k]));
   for (const seg of document.querySelectorAll('.seg[data-setting]')) {
     const on = [...seg.querySelectorAll('button[aria-pressed="true"]')].map(b => b.dataset.v);
@@ -516,6 +516,7 @@ async function main() {
   });
   await goto('limits');
   await scenario('limits pins spam', async () => {
+    if (!(await centre('.pin[data-pin]'))) { await click('.nav a[data-view="limits"]'); return; }
     for (let i = 0; i < N(120); i++) await click('.pin[data-pin]', rand(12));
   });
   await scenario('backend update storm', async () => {
@@ -533,7 +534,7 @@ async function main() {
   }, { ackP95: 80 }); // each step lays out the whole window and redraws the chart: a heavier kind of input
   await scenario('chaos (random clicks)', async () => {
     // everything clickable except what leaves the window or touches the system (mini window, close, dialogs, autostart)
-    const SAFE = `button:not(#miniBtn):not(#csvBtn):not(#pngBtn):not(#prReport):not(#openData):not(#fetchPrices):not([data-act]):not(.ord-grip):not(#toolsIssue):not([data-tool-login]), .nav a, tr[data-p], th[data-sort], .proj, input[type=checkbox]:not(#setAuto)`;
+    const SAFE = `button:not(#miniBtn):not(#csvBtn):not(#pngBtn):not(#prReport):not(#openData):not(#fetchPrices):not(#slBtn):not(#syncPick):not(#syncOff):not(#archClear):not(#shortcutOff):not(#updCheck):not(#limitsRefresh):not([data-act]):not(.ord-grip):not(#toolsIssue):not([data-tool-login]), .nav a, tr[data-p], th[data-sort], .proj, input[type=checkbox]:not(#setAuto)`;
     for (let i = 0; i < N(800); i++) {
       if (i % 50 === 0) await goto(['overview', 'projects', 'limits', 'sessions', 'prices', 'settings'][rand(6)]);
       if (i % 37 === 0) await key(String(1 + rand(6)), rand(2) === 1);

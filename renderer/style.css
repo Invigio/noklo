@@ -345,7 +345,6 @@ tbody tr:hover td { background: color-mix(in srgb, var(--sheet) 70%, transparent
 .ledger td .c { font-weight: 700; }
 .ledger tr { cursor: pointer; }
 .ledger tr.on td { background: var(--sheet); }
-.ledger tr.on td { background: var(--sheet); }
 .ledger tr.on td:first-child { font-weight: 700; }
 /* In a project the periods are a strip of six tiles right under the numbers: nothing above them changes
    height with the period, so the tile under the pointer never moves. */
