@@ -47,16 +47,27 @@ function t(key, vars) {
 }
 // Languages of the UI: id, own name, locale for numbers and dates. The system language picks one of these;
 // anything else gets English.
-const LANGS = [['en', 'English', 'en-US'], ['zh', '中文（简体）', 'zh-CN'], ['zh-TW', '中文（繁體）', 'zh-TW'], ['es', 'Español', 'es-ES'], ['hi', 'हिन्दी', 'hi-IN'],
+const LANGS = [
+  ['en', 'English', 'en-US'], ['zh', '中文（简体）', 'zh-CN'], ['zh-TW', '中文（繁體）', 'zh-TW'], ['es', 'Español', 'es-ES'], ['hi', 'हिन्दी', 'hi-IN'],
   ['pt', 'Português', 'pt-BR'], ['ru', 'Русский', 'ru-RU'], ['ja', '日本語', 'ja-JP'], ['de', 'Deutsch', 'de-DE'], ['fr', 'Français', 'fr-FR'],
   ['ko', '한국어', 'ko-KR'], ['it', 'Italiano', 'it-IT'], ['tr', 'Türkçe', 'tr-TR'], ['id', 'Bahasa Indonesia', 'id-ID'], ['vi', 'Tiếng Việt', 'vi-VN'],
-  ['pl', 'Polski', 'pl-PL'], ['uk', 'Українська', 'uk-UA'], ['nl', 'Nederlands', 'nl-NL'], ['th', 'ไทย', 'th-TH'], ['sv', 'Svenska', 'sv-SE']];
+  ['pl', 'Polski', 'pl-PL'], ['uk', 'Українська', 'uk-UA'], ['nl', 'Nederlands', 'nl-NL'], ['th', 'ไทย', 'th-TH'], ['sv', 'Svenska', 'sv-SE'],
+  ['ar', 'العربية', 'ar-SA'], ['bn', 'বাংলা', 'bn-BD'], ['ur', 'اردو', 'ur-PK'], ['mr', 'मराठी', 'mr-IN'], ['te', 'తెలుగు', 'te-IN'],
+  ['sw', 'Kiswahili', 'sw-KE'], ['ha', 'Hausa', 'ha-NG'], ['pa', 'ਪੰਜਾਬੀ', 'pa-IN'], ['fil', 'Filipino', 'fil-PH'], ['ta', 'தமிழ்', 'ta-IN'],
+  ['yue', '粵語', 'yue-HK'], ['fa', 'فارسی', 'fa-IR'], ['am', 'አማርኛ', 'am-ET'], ['jv', 'Basa Jawa', 'jv-ID'], ['gu', 'ગુજરાતી', 'gu-IN'],
+  ['kn', 'ಕನ್ನಡ', 'kn-IN'], ['yo', 'Yorùbá', 'yo-NG'], ['ms', 'Bahasa Melayu', 'ms-MY'], ['my', 'မြန်မာ', 'my-MM'], ['ml', 'മലയാളം', 'ml-IN'],
+  ['uz', 'Oʻzbekcha', 'uz-UZ'], ['az', 'Azərbaycanca', 'az-AZ'], ['ne', 'नेपाली', 'ne-NP'], ['ro', 'Română', 'ro-RO'], ['kk', 'Қазақша', 'kk-KZ'],
+  ['el', 'Ελληνικά', 'el-GR'], ['cs', 'Čeština', 'cs-CZ'], ['hu', 'Magyar', 'hu-HU'], ['he', 'עברית', 'he-IL'], ['da', 'Dansk', 'da-DK'],
+];
+const RTL_LANGS = new Set(['ar', 'ur', 'fa', 'he']);
+const LANG_ALIASES = { tl: 'fil', iw: 'he', in: 'id' };
 const locale = () => (LANGS.find(l => l[0] === lang) || LANGS[0])[2];
 function systemLang() {
   for (const l of navigator.languages?.length ? navigator.languages : [navigator.language || 'en']) {
     const tag = String(l).toLowerCase();
+    if (tag.startsWith('yue') && I18N.yue) return 'yue';
     if (/^zh-(tw|hk|mo|hant)/.test(tag) && I18N['zh-TW']) return 'zh-TW'; // traditional characters
-    const base = tag.split('-')[0];
+    const raw = tag.split('-')[0], base = LANG_ALIASES[raw] || raw;
     if (LANGS.some(x => x[0] === base) && I18N[base]) return base;
   }
   return 'en';
@@ -92,8 +103,39 @@ const currency = () => {
   return c !== 'USD' && !state.data?.fx?.perUsd?.[c] ? 'USD' : c;
 };
 // Currencies you can pick (any the exchange-rate source has), with the symbol for the switch at the top.
-const CURRENCIES = ['USD', 'EUR', 'GBP', 'PLN', 'CHF', 'JPY', 'CNY', 'KRW', 'BRL', 'CAD', 'AUD', 'INR', 'MXN', 'SEK', 'NOK', 'DKK', 'CZK', 'HUF', 'UAH', 'TRY', 'HKD', 'SGD', 'NZD', 'ZAR'];
-const SYMBOLS = { USD: '$', EUR: '€', GBP: '£', PLN: 'zł', CHF: 'CHF', JPY: '¥', CNY: '元', KRW: '₩', BRL: 'R$', CAD: 'C$', AUD: 'A$', INR: '₹', MXN: 'MX$', SEK: 'SEK', NOK: 'NOK', DKK: 'DKK', CZK: 'Kč', HUF: 'Ft', UAH: '₴', TRY: '₺', HKD: 'HK$', SGD: 'S$', NZD: 'NZ$', ZAR: 'R' };
+// Top 50 world currencies plus every official currency across all 50 language zones (mirrors src-tauri/src/fx.rs).
+const CURRENCIES = [
+  'USD', 'EUR', 'GBP', 'PLN', 'CHF', 'JPY', 'CNY', 'KRW', 'BRL', 'CAD', 'AUD', 'INR', 'MXN', 'SEK', 'NOK', 'DKK', 'CZK', 'HUF', 'UAH', 'TRY', 'HKD', 'SGD', 'NZD', 'ZAR',
+  'TWD', 'THB', 'IDR', 'MYR', 'PHP', 'VND', 'ILS', 'AED', 'SAR', 'RUB', 'CLP', 'COP', 'PEN', 'ARS', 'EGP', 'NGN', 'PKR', 'BDT', 'RON', 'BGN', 'RSD', 'ISK', 'QAR', 'KWD', 'MAD', 'KES',
+  'AOA', 'MZN', 'CVE', 'STN', 'XOF', 'XAF', 'MOP', 'VES', 'GTQ', 'BOB', 'CUP', 'DOP', 'HNL', 'PYG', 'NIO', 'CRC', 'PAB', 'UYU',
+  'XPF', 'CDF', 'MGA', 'HTG', 'RWF', 'BIF', 'DJF', 'KMF', 'GNF', 'MRU', 'DZD', 'TND', 'MUR', 'SCR', 'VUV',
+  'BHD', 'OMR', 'JOD', 'IQD', 'LBP', 'LYD', 'SDG', 'YER', 'SYP', 'SOS',
+  'GHS', 'UGX', 'TZS', 'ZMW', 'MWK', 'BWP', 'NAD', 'SZL', 'LSL', 'LRD', 'SLE', 'GMD', 'JMD', 'TTD', 'BBD', 'BSD', 'BZD', 'GYD', 'XCD', 'FJD', 'PGK', 'SBD', 'WST', 'TOP', 'BMD', 'KYD', 'SSP', 'ZWG',
+  'SRD', 'AWG', 'XCG', 'LKR', 'NPR', 'BTN', 'MVR', 'IRR', 'AFN', 'TJS', 'BYN', 'KZT', 'UZS', 'AZN', 'KGS', 'TMT', 'MDL', 'GEL', 'AMD', 'BND', 'MMK', 'KHR', 'LAK', 'ETB', 'ERN', 'BAM', 'ALL', 'MKD',
+];
+const SYMBOLS = {
+  USD: '$', EUR: '€', GBP: '£', PLN: 'zł', CHF: 'CHF', JPY: '¥', CNY: '元', KRW: '₩', BRL: 'R$', CAD: 'C$', AUD: 'A$', INR: '₹', MXN: 'MX$', SEK: 'SEK', NOK: 'NOK', DKK: 'DKK', CZK: 'Kč', HUF: 'Ft', UAH: '₴', TRY: '₺', HKD: 'HK$', SGD: 'S$', NZD: 'NZ$', ZAR: 'R',
+  TWD: 'NT$', THB: '฿', IDR: 'Rp', MYR: 'RM', PHP: '₱', VND: '₫', ILS: '₪', AED: 'د.إ', SAR: '﷼', RUB: '₽', EGP: 'E£', NGN: '₦', PKR: '₨', BDT: '৳', RON: 'lei', BGN: 'лв', RSD: 'дин', ISK: 'kr', AOA: 'Kz', MZN: 'MT', MOP: 'MOP$', PEN: 'S/', CRC: '₡', PYG: '₲', GTQ: 'Q', HNL: 'L', NIO: 'C$', DOP: 'RD$', UYU: '$U', GHS: '₵', KES: 'KSh', TZS: 'TSh', UGX: 'USh', ETB: 'Br', LKR: 'Rs', NPR: '₨', KZT: '₸', AZN: '₼', GEL: '₾', AMD: '֏', KHR: '៛', LAK: '₭', MMK: 'K', XCG: 'Cg', AWG: 'ƒ',
+};
+const LANG_CURRENCIES = {
+  en: ['USD', 'GBP', 'CAD', 'AUD', 'NZD', 'EUR', 'SGD', 'HKD', 'INR', 'PKR', 'NGN', 'PHP', 'ZAR', 'KES', 'GHS', 'UGX', 'TZS', 'ZMW', 'MWK', 'BWP', 'NAD', 'SZL', 'LSL', 'LRD', 'SLE', 'GMD', 'JMD', 'TTD', 'BBD', 'BSD', 'BZD', 'GYD', 'XCD', 'FJD', 'PGK', 'SBD', 'WST', 'TOP', 'BMD', 'KYD', 'SSP', 'ZWG'],
+  pt: ['BRL', 'EUR', 'AOA', 'MZN', 'CVE', 'STN', 'XOF', 'XAF', 'MOP', 'USD'],
+  es: ['MXN', 'EUR', 'COP', 'ARS', 'PEN', 'CLP', 'VES', 'GTQ', 'BOB', 'CUP', 'DOP', 'HNL', 'PYG', 'NIO', 'CRC', 'PAB', 'UYU', 'USD', 'XAF'],
+  fr: ['EUR', 'CAD', 'CHF', 'XOF', 'XAF', 'XPF', 'CDF', 'MGA', 'HTG', 'RWF', 'BIF', 'DJF', 'KMF', 'GNF', 'MRU', 'DZD', 'MAD', 'TND', 'MUR', 'SCR', 'VUV'],
+  ar: ['SAR', 'AED', 'EGP', 'QAR', 'KWD', 'BHD', 'OMR', 'JOD', 'IQD', 'LBP', 'LYD', 'DZD', 'MAD', 'TND', 'SDG', 'YER', 'SYP', 'SOS', 'MRU', 'DJF', 'KMF', 'ILS'],
+  zh: ['CNY', 'SGD', 'MYR', 'HKD', 'MOP', 'TWD'],
+  'zh-TW': ['TWD', 'HKD', 'MOP', 'CNY', 'SGD'],
+  yue: ['HKD', 'MOP', 'CNY'],
+  hi: ['INR', 'NPR', 'FJD', 'MUR'],
+  de: ['EUR', 'CHF'],
+  ru: ['RUB', 'BYN', 'KZT', 'KGS', 'UZS', 'TJS', 'TMT', 'AMD', 'AZN', 'GEL', 'MDL'],
+  ja: ['JPY'], ko: ['KRW'], it: ['EUR', 'CHF'], tr: ['TRY'], id: ['IDR'], vi: ['VND'], pl: ['PLN', 'EUR'], uk: ['UAH'], nl: ['EUR', 'SRD', 'AWG', 'XCG'], th: ['THB'], sv: ['SEK', 'EUR'],
+  bn: ['BDT', 'INR'], ur: ['PKR', 'INR'], mr: ['INR'], te: ['INR'], ta: ['INR', 'LKR', 'SGD', 'MYR'], pa: ['INR', 'PKR'], gu: ['INR'], kn: ['INR'], ml: ['INR', 'AED', 'SAR'], ne: ['NPR', 'INR', 'BTN'],
+  fa: ['IRR', 'AFN', 'TJS'], he: ['ILS'], az: ['AZN'], uz: ['UZS'], kk: ['KZT'],
+  fil: ['PHP'], ms: ['MYR', 'SGD', 'BND', 'IDR'], jv: ['IDR'], my: ['MMK'],
+  sw: ['KES', 'TZS', 'UGX', 'RWF', 'BIF', 'CDF'], ha: ['NGN', 'XOF', 'GHS'], yo: ['NGN', 'XOF'], am: ['ETB'],
+  ro: ['RON', 'MDL'], el: ['EUR'], cs: ['CZK'], hu: ['HUF'], da: ['DKK'],
+};
 const curSymbol = c => SYMBOLS[c] || c;
 const MAX_FAVS = 8;
 // The ones in the switch at the top (Settings → Money), in your order; only those with a rate.
@@ -390,6 +432,7 @@ function applyPrefs() {
   const want = s.language && s.language !== 'auto' ? s.language : systemLang();
   lang = I18N[want] ? want : 'en'; T = I18N[lang];
   document.documentElement.lang = lang;
+  document.documentElement.dir = RTL_LANGS.has(lang) ? 'rtl' : 'ltr';
   const dark = s.theme === 'dark' || (s.theme !== 'light' && DARK.matches);
   document.documentElement.dataset.theme = dark ? 'dark' : 'light';
   if (dark !== applyPrefs.dark) setToolColors();
@@ -1820,15 +1863,18 @@ $('fetchPrices').onclick = async () => {
 // It lives at the end of <body>, so nothing in the page (scrolling, animations) can move it off its button.
 // `build()` returns the rows: [id, name, second name] or [null, null, null, heading]; a 5th item true/false adds
 // a star (favourite) that toggles in place through `onStar(id)` without closing the list.
-function openPicker(btn, build, cur, onPick, onStar) {
+function openPicker(btn, build, cur, onPick, onStar, searchHint = '') {
   const m = $('picker');
   if (!m.hidden && m._btn === btn) { closePicker(); return; }
-  Object.assign(m, { _btn: btn, _pick: onPick, _star: onStar, _build: build, _cur: cur });
+  Object.assign(m, { _btn: btn, _pick: onPick, _star: onStar, _build: build, _cur: cur, _q: '' });
+  const rows = build(), searchable = rows.filter(x => !x[3]).length > 15;
+  const ph = searchHint ? `${searchHint}…` : '…';
+  m.innerHTML = (searchable ? `<div class="pk-find"><input type="search" class="pk-search" placeholder="${esc(ph)}" aria-label="${esc(searchHint || ph)}" autocomplete="off"></div>` : '') + `<div class="pk-list"></div>`;
   fillPicker();
   m.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
   const r = btn.getBoundingClientRect(), below = innerHeight - r.bottom - 12, above = r.top - 12, down = below >= Math.min(m.scrollHeight, above);
-  m.style.maxHeight = Math.max(160, Math.min(460, down ? below : above)) + 'px';
+  m.style.maxHeight = Math.max(180, Math.min(460, down ? below : above)) + 'px';
   m.style.minWidth = Math.max(260, r.width) + 'px';
   m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + 'px';
   m.style.top = (down ? r.bottom + 6 : r.top - 6 - m.offsetHeight) + 'px';
@@ -1836,15 +1882,25 @@ function openPicker(btn, build, cur, onPick, onStar) {
   on?.focus({ preventScroll: true }); on?.scrollIntoView({ block: 'nearest' });
 }
 function fillPicker() {
-  const m = $('picker'), cur = m._cur, top = m.scrollTop;
-  m.innerHTML = m._build().map(([id, a, b, head, star]) => head
+  const m = $('picker'), list = m.querySelector('.pk-list') || m, cur = m._cur, q = (m._q || '').trim().toLowerCase(), top = list.scrollTop;
+  const rows = m._build().filter(([id, a, b, head]) => {
+    if (head) return !q;
+    if (!q) return true;
+    return `${id} ${a || ''} ${b || ''}`.toLowerCase().includes(q);
+  });
+  list.innerHTML = rows.map(([id, a, b, head, star]) => head
     ? `<div class="pk-head">${esc(head)}</div>`
     : `<button role="menuitemradio" data-id="${esc(id)}" aria-checked="${id === cur}" class="${star == null ? '' : 'has-star'}"><b>${esc(a)}</b><small>${b && b !== a ? esc(b) : ''}</small>` +
       (star == null ? '' : `<span class="pk-star ${star ? 'on' : ''}" data-star="${esc(id)}" role="checkbox" aria-checked="${star}" title="${t(star ? 'cur.unstar' : 'cur.star')}" aria-label="${t(star ? 'cur.unstar' : 'cur.star')}">${star ? '★' : '☆'}</span>`) +
-      `<i>${id === cur ? '✓' : ''}</i></button>`).join('');
-  m.scrollTop = top;
+      `<i>${id === cur ? '✓' : ''}</i></button>`).join('') || `<div class="pk-head">${esc(t('projects.noMatch'))}</div>`;
+  list.scrollTop = top;
 }
 function closePicker() { const m = $('picker'); m.hidden = true; m._btn?.setAttribute('aria-expanded', 'false'); m._btn = null; }
+$('picker').addEventListener('input', e => {
+  if (!e.target.classList.contains('pk-search')) return;
+  $('picker')._q = e.target.value;
+  fillPicker();
+});
 $('picker').addEventListener('click', e => {
   const m = $('picker'), st = e.target.closest('[data-star]');
   if (st) { e.stopPropagation(); m._star?.(st.dataset.star); fillPicker(); return; } // a star: keep the list open
@@ -1852,6 +1908,10 @@ $('picker').addEventListener('click', e => {
   const pick = m._pick; closePicker(); pick(b.dataset.id);
 });
 $('picker').addEventListener('keydown', e => {
+  if (e.target.classList.contains('pk-search')) {
+    if (e.key === 'ArrowDown') { e.preventDefault(); $('picker').querySelector('[data-id]')?.focus(); }
+    return;
+  }
   if (e.key === 'f' || e.key === '*') { const b = document.activeElement?.closest?.('[data-id]'); const st = b?.querySelector('[data-star]'); if (st) { e.preventDefault(); $('picker')._star?.(st.dataset.star); fillPicker(); $('picker').querySelector(`[data-id="${b.dataset.id}"]`)?.focus(); } return; }
   if (!['ArrowDown', 'ArrowUp'].includes(e.key)) return;
   e.preventDefault();
@@ -1874,7 +1934,7 @@ $('langBtn').addEventListener('click', () => {
   const names = (() => { try { return new Intl.DisplayNames([locale()], { type: 'language' }); } catch { return null; } })();
   const sys = LANGS.find(l => l[0] === systemLang());
   openPicker($('langBtn'), () => [['auto', t('set.langAuto'), sys[1]], ...LANGS.map(([id, own]) => [id, own, id === lang ? '' : names?.of(id) || ''])], cur,
-    id => saveSettings({ language: id }));
+    id => saveSettings({ language: id }), null, t('set.language'));
 });
 
 // Currency: one list, opened from the top bar or from Settings. Your favourites (★) are on top; the star on any
@@ -1883,8 +1943,10 @@ const curName = code => { try { return new Intl.DisplayNames([locale()], { type:
 const curLabel = c => curSymbol(c) === c ? c : `${curSymbol(c)}  ${c}`;
 function currencyRows() {
   const per = state.data.fx?.perUsd || {}, fav = favCurrencies(), avail = CURRENCIES.filter(c => c === 'USD' || per[c] || !state.data.fx);
+  const favSet = new Set(fav), langPref = (LANG_CURRENCIES[lang] || []).filter(c => avail.includes(c) && !favSet.has(c)), langSet = new Set(langPref);
+  const rest = avail.filter(c => !favSet.has(c) && !langSet.has(c));
   return [[null, null, null, t('cur.favs')], ...fav.filter(c => avail.includes(c)).map(c => [c, curLabel(c), curName(c), null, true]),
-    [null, null, null, t('cur.all')], ...avail.filter(c => !fav.includes(c)).map(c => [c, curLabel(c), curName(c), null, false])];
+    [null, null, null, t('cur.all')], ...[...langPref, ...rest].map(c => [c, curLabel(c), curName(c), null, false])];
 }
 function toggleFavCurrency(c) {
   const fav = favCurrencies();
@@ -1894,7 +1956,7 @@ function toggleFavCurrency(c) {
   saveSettings({ currencies: next });
 }
 function openCurrencies(btn) {
-  openPicker(btn, currencyRows, currency(), c => { if (c !== currency()) { state.nextTween = 1100; saveSettings({ currency: c }); } }, toggleFavCurrency);
+  openPicker(btn, currencyRows, currency(), c => { if (c !== currency()) { state.nextTween = 1100; saveSettings({ currency: c }); } }, toggleFavCurrency, t('set.currency'));
 }
 function renderCurrencyPick() {
   $('curBtn').innerHTML = `<span><b>${esc(currency())}</b> ${esc(curName(currency()))}</span>${CHEVRON}`;
@@ -2306,7 +2368,7 @@ $('plansList').addEventListener('click', e => {
   const k = btn.dataset.planCur;
   openPicker(btn, currencyRows, planCurrency(k), c => {
     if (c !== planCurrency(k)) saveSettings({ planCurrencies: { ...planCurrencies(), [k]: c } });
-  }, toggleFavCurrency);
+  }, toggleFavCurrency, t('set.currency'));
 });
 // Settings → Claude Code status line: install or remove ours (it writes Claude Code's settings, so only on a click)
 let slState = null, slLoading = false;

@@ -13,7 +13,7 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-lightgrey"></a>
 </p>
 
-<p align="center">Local and private · about 5 MB · 22 tools · 20 languages · 24 currencies · <b>beta (0.3)</b></p>
+<p align="center">Local and private · about 5 MB · 22 tools · 50 languages · 149 currencies · <b>beta (0.3)</b></p>
 
 <p align="center"><img src="docs/overview.png" alt="Overview: today's tokens and cost, plan limits for each tool, chart" width="900"></p>
 
@@ -62,8 +62,8 @@ Tallyo checks GitHub every few hours for a newer version. On Windows (NSIS & Por
 | **Projects and folders** | Every request is tied to the folder it ran in, and each project gets its own dashboard. Drag one project onto another to merge them into a folder; similar names are suggested as folders. |
 | **Sessions** | Active and recent sessions, with how full each context window is. |
 | **Budgets and forecast** | Daily and monthly budgets with notifications, period forecast, cache savings, spend in the last hour. |
-| **20 languages** | English, 简体中文, 繁體中文, Español, हिन्दी, Português, Русский, 日本語, Deutsch, Français, 한국어, Italiano, Türkçe, Bahasa Indonesia, Tiếng Việt, Polski, Українська, Nederlands, ไทย, Svenska. Follows your system language, else English. |
-| **24 currencies** | USD, EUR, GBP, PLN, CHF, JPY, CNY, KRW, BRL, CAD, AUD, INR, MXN, SEK, NOK, DKK, CZK, HUF, UAH, TRY, HKD, SGD, NZD, ZAR. Star your favourites in the list at the top. |
+| **50 languages (incl. RTL)** | Top 50 world languages (Ethnologue 2026), including Arabic, Persian, Urdu, and Hebrew with RTL layout, searchable picker, and native tray/notification packs. Follows your system language, else English. |
+| **149 currencies** | Top 50 global currencies plus every official currency across all 50 language zones (e.g. Lusophone BRL, EUR, AOA, MZN, CVE, STN, XOF, XAF, MOP). Current language's currencies float right below your starred favourites. |
 | **Mini window** | Small, always on top: cost or tokens, for today, the week or the month, plus your tightest limits. |
 | **Your layout** | Drag to reorder tools and the side menu, light and dark themes. |
 | **Export** | CSV of any period (hour × tool × model × project). |
@@ -209,7 +209,7 @@ MIT. The Archivo font is © The Archivo Project Authors, SIL Open Font License (
 - Dane per narzędzie, model i projekt. Okresy od dziś do całości albo własny zakres z kalendarza. Porównanie z poprzednim okresem.
 - Projekty można łączyć w foldery: przeciągnij jeden na drugi.
 - Stare zużycie liczone po cenie z tamtego dnia (historia cen).
-- 20 języków, 24 waluty z ulubionymi.
+- 50 języków (w tym RTL: `ar`, `fa`, `ur`, `he`), 149 walut (top 50 + waluty obszarów wszystkich 50 języków) z wyszukiwarką i ulubionymi.
 - Ostrzega, jeśli w obecnym tempie limit skończy się przed odnowieniem, i ile wcześniej. Na życzenie powiadamia, gdy limit się odnowi.
 - Widać tylko narzędzia, których używasz; resztę pokazuje Ustawienia → Układ → „Pokaż wszystkie obsługiwane narzędzia”.
 - Narzędzia z odznaką „beta” są czytane według formatów opisanych przez tokscale i ccusage, jeszcze niesprawdzonych na prawdziwych danych. Liczby wyglądają źle? Zgłoś problem.

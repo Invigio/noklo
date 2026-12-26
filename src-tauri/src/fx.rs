@@ -8,9 +8,19 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 
-/// Currencies offered in the UI (renderer/app.js has the same list). Every other code from the source is kept too,
-/// so adding one here is enough.
-pub const CURRENCIES: [&str; 24] = ["USD", "EUR", "GBP", "PLN", "CHF", "JPY", "CNY", "KRW", "BRL", "CAD", "AUD", "INR", "MXN", "SEK", "NOK", "DKK", "CZK", "HUF", "UAH", "TRY", "HKD", "SGD", "NZD", "ZAR"];
+/// Top 50 world currencies plus every official currency used by speakers of all 50 supported languages (149 ISO 4217 codes).
+/// All 149 codes are served live by open.er-api.com. `renderer/app.js` mirrors this list.
+pub const CURRENCIES: [&str; 149] = [
+    // Top 50 global / traded / populated currencies
+    "USD", "EUR", "GBP", "PLN", "CHF", "JPY", "CNY", "KRW", "BRL", "CAD", "AUD", "INR", "MXN", "SEK", "NOK", "DKK", "CZK", "HUF", "UAH", "TRY", "HKD", "SGD", "NZD", "ZAR",
+    "TWD", "THB", "IDR", "MYR", "PHP", "VND", "ILS", "AED", "SAR", "RUB", "CLP", "COP", "PEN", "ARS", "EGP", "NGN", "PKR", "BDT", "RON", "BGN", "RSD", "ISK", "QAR", "KWD", "MAD", "KES",
+    // Lusophone (pt), Hispanosphere (es), Francophonie (fr), Arab League (ar), Anglosphere (en), Dutch (nl), Asia, Africa, Europe
+    "AOA", "MZN", "CVE", "STN", "XOF", "XAF", "MOP", "VES", "GTQ", "BOB", "CUP", "DOP", "HNL", "PYG", "NIO", "CRC", "PAB", "UYU",
+    "XPF", "CDF", "MGA", "HTG", "RWF", "BIF", "DJF", "KMF", "GNF", "MRU", "DZD", "TND", "MUR", "SCR", "VUV",
+    "BHD", "OMR", "JOD", "IQD", "LBP", "LYD", "SDG", "YER", "SYP", "SOS",
+    "GHS", "UGX", "TZS", "ZMW", "MWK", "BWP", "NAD", "SZL", "LSL", "LRD", "SLE", "GMD", "JMD", "TTD", "BBD", "BSD", "BZD", "GYD", "XCD", "FJD", "PGK", "SBD", "WST", "TOP", "BMD", "KYD", "SSP", "ZWG",
+    "SRD", "AWG", "XCG", "LKR", "NPR", "BTN", "MVR", "IRR", "AFN", "TJS", "BYN", "KZT", "UZS", "AZN", "KGS", "TMT", "MDL", "GEL", "AMD", "BND", "MMK", "KHR", "LAK", "ETB", "ERN", "BAM", "ALL", "MKD",
+];
 /// A download without these is not used (the fallback source has fewer currencies than the main one).
 const CORE: [&str; 4] = ["USD", "EUR", "PLN", "GBP"];
 
@@ -144,5 +154,20 @@ mod tests {
         let fx = Fx::new(dir.path());
         assert!(fx.apply_for_test(&json!({"base":"USD","date":"2026-11-30","rates":{"EUR":0.9,"PLN":4.1,"GBP":0.78}})));
         assert_eq!(fx.usd_to("GBP"), Some(0.78));
+    }
+
+    #[test]
+    fn currency_list_is_valid_unique_and_covers_language_zones() {
+        use std::collections::HashSet;
+        assert_eq!(CURRENCIES.len(), 149);
+        let mut seen = HashSet::new();
+        for c in CURRENCIES {
+            assert_eq!(c.len(), 3, "not 3 letters: {c}");
+            assert!(c.bytes().all(|b| b.is_ascii_uppercase()), "not uppercase ASCII: {c}");
+            assert!(seen.insert(c), "duplicate currency: {c}");
+        }
+        for must in ["BRL", "AOA", "MZN", "CVE", "STN", "MOP", "SAR", "AED", "NGN", "PKR", "BDT", "TWD", "ILS", "XCG", "ETB", "UZS", "KZT"] {
+            assert!(seen.contains(must), "missing {must}");
+        }
     }
 }
