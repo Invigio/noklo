@@ -95,8 +95,10 @@ pub struct Settings {
     pub keep_history: bool,
     /// Plan-limit notification levels in % (at most 4, rising).
     pub alert_at: Vec<u32>,
-    /// What each plan costs per month, in USD (tool id → price), for "worth N× its price".
+    /// What each plan costs per month (tool id → price in `plan_currencies[id]`, or USD if unset).
     pub plans: HashMap<String, f64>,
+    /// Currency ISO code per plan price (tool id → e.g. "PLN", "EUR", "USD").
+    pub plan_currencies: HashMap<String, String>,
     /// Tray icon with a ring for the tightest plan limit.
     pub tray_ring: bool,
     /// Global shortcut that opens or closes the mini window, e.g. "Ctrl+Alt+KeyT"; empty = off.
@@ -237,6 +239,7 @@ impl Default for Settings {
             keep_history: true,
             alert_at: vec![80, 95],
             plans: HashMap::new(),
+            plan_currencies: HashMap::new(),
             tray_ring: true,
             shortcut: String::new(),
             notes: Vec::new(),
@@ -248,6 +251,21 @@ impl Default for Settings {
             notch_bar: false,
             context_alerts: true,
             profiles: Vec::new(),
+        }
+    }
+}
+
+impl Settings {
+    /// Monthly plan price converted to USD using `plan_currencies` (defaults to USD when unset).
+    /// Returns `None` if no positive price is set or if a non-USD currency has no loaded FX rate yet.
+    pub fn plan_price_usd(&self, tool: &str, fx: Option<&Fx>) -> Option<f64> {
+        let amount = *self.plans.get(tool).filter(|v| v.is_finite() && **v > 0.0)?;
+        let cur = self.plan_currencies.get(tool).map(String::as_str).unwrap_or("USD");
+        if cur == "USD" {
+            Some(amount)
+        } else {
+            let rate = fx.and_then(|f| f.usd_to(cur)).filter(|r| r.is_finite() && *r > 0.0)?;
+            Some(amount / rate)
         }
     }
 }
@@ -833,6 +851,7 @@ impl Engine {
             &lim_map,
             &effective,
             &table,
+            Some(&self.fx),
             now,
             &|r, h, cur| self.cost_of(r, h, cur),
         );
@@ -946,6 +965,14 @@ fn merge_settings(base: &Settings, patch: &Value) -> Settings {
     s.sync_dir = s.sync_dir.trim().to_string();
     // plan prices: known tools, a price above 0
     s.plans.retain(|id, v| crate::tools::get(id).is_some() && v.is_finite() && *v > 0.0);
+    s.plan_currencies = s
+        .plan_currencies
+        .into_iter()
+        .filter_map(|(id, c)| {
+            let code = c.trim().to_ascii_uppercase();
+            (crate::tools::get(&id).is_some() && crate::fx::CURRENCIES.contains(&code.as_str())).then_some((id, code))
+        })
+        .collect();
     // alert levels: 1..=100, each once, rising, at most 4; never none
     s.alert_at.retain(|v| (1..=100).contains(v));
     s.alert_at.sort_unstable();
@@ -1242,6 +1269,17 @@ mod tests {
         assert_eq!(s.plans.get("claude"), Some(&200.0));
         assert_eq!(s.plans.get("copilot"), Some(&10.5));
         assert!(Settings::default().plans.is_empty());
+
+        let s = merge_settings(
+            &Settings::default(),
+            &json!({"plans": {"claude": 400, "codex": 20}, "planCurrencies": {"claude": "pln", "codex": "ZZZ", "ghost": "EUR", "antigravity": "eur"}}),
+        );
+        assert_eq!(s.plan_currencies.get("claude").map(String::as_str), Some("PLN"));
+        assert_eq!(s.plan_currencies.get("antigravity").map(String::as_str), Some("EUR"));
+        assert!(!s.plan_currencies.contains_key("codex"));
+        assert!(!s.plan_currencies.contains_key("ghost"));
+        assert_eq!(s.plan_price_usd("codex", None), Some(20.0));
+        assert_eq!(s.plan_price_usd("claude", None), None, "non-USD needs loaded FX");
     }
 
     #[test]

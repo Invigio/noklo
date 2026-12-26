@@ -739,6 +739,9 @@ fn set_settings(app: AppHandle, shell: State<Shell>, patch: Value) -> Value {
     if s.notch_bar != before.notch_bar {
         set_notch(&app, s.notch_bar);
     }
+    if (&s.plans, &s.plan_currencies) != (&before.plans, &before.plan_currencies) {
+        push(&app);
+    }
     let v = serde_json::to_value(&s).unwrap_or(Value::Null);
     let _ = app.emit("tt:settings", v.clone());
     if (s.language, s.currency.as_str(), s.daily_budget, s.monthly_budget, s.alerts, s.tray_ring, s.tray_text, s.touch_bar)

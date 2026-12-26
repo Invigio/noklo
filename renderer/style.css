@@ -150,7 +150,7 @@ h2 { margin: 0; font-size: 15px; font-weight: 700; }
 .burn .even { stroke: var(--graphite); opacity: .45; stroke-dasharray: 3 3; vector-effect: non-scaling-stroke; }
 .burn .now { stroke: var(--graphite); opacity: .25; vector-effect: non-scaling-stroke; }
 .plans { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; }
-.plans label { display: flex; align-items: center; gap: 8px; font-size: 13px; white-space: nowrap; }
+.plans label, .plans .plan-item { display: flex; align-items: center; gap: 10px; font-size: 13px; white-space: nowrap; }
 .plans .money-input input { width: 80px; }
 .budget { margin-top: 14px; max-width: 520px; }
 
@@ -514,6 +514,9 @@ code#dataDir { word-break: break-all; }
 .money-input:focus-within { border-color: var(--focus); }
 .money-input input { width: 110px; border: 0; background: none; padding: 8px 10px; text-align: right; font-weight: 600; outline: none; }
 .money-input .cur-code { padding: 0 12px; color: var(--graphite); font-weight: 600; border-left: 1px solid var(--hair); align-self: stretch; display: flex; align-items: center; }
+.money-input .cur-pick { border: 0; border-left: 1px solid var(--hair); background: none; cursor: pointer; gap: 4px; padding: 0 9px 0 11px; color: var(--ink); font-size: 12.5px; transition: background .15s; }
+.money-input .cur-pick:hover, .money-input .cur-pick[aria-expanded="true"] { background: color-mix(in srgb, var(--ink) 7%, transparent); }
+.money-input .cur-pick svg { width: 13px; height: 13px; stroke: var(--graphite); flex: none; }
 .switch-row { cursor: pointer; }
 .toggle-sw { appearance: none; -webkit-appearance: none; width: 40px; height: 22px; border-radius: 11px; background: var(--track); position: relative; cursor: pointer; flex: none; transition: background .2s; margin: 0; }
 .toggle-sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%; background: var(--field); box-shadow: 0 1px 2px rgba(0,0,0,.3); transition: transform .22s cubic-bezier(.3,.7,.2,1); }

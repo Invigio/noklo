@@ -42,6 +42,7 @@ pub fn analyze(
     limits: &HashMap<String, ToolLimits>,
     hist: &[PriceSnap],
     current: &HashMap<String, Price>,
+    fx: Option<&crate::fx::Fx>,
     now: i64,
     cost_of: CostFn<'_>,
 ) -> Value {
@@ -81,9 +82,11 @@ pub fn analyze(
             payg_usd += cost;
         }
     }
-    for (tool, price) in &settings.plans {
-        if *price > 0.0 && crate::engine::tool_visible(settings, tool) {
-            monthly_plan_cost_usd += price;
+    for tool in settings.plans.keys() {
+        if crate::engine::tool_visible(settings, tool) {
+            if let Some(price_usd) = settings.plan_price_usd(tool, fx) {
+                monthly_plan_cost_usd += price_usd;
+            }
         }
     }
     let cost_basis = CostBasis {
@@ -170,7 +173,8 @@ pub fn analyze(
     }
 
     // 4. Cheaper-plan advisor: >=$80/mo plan, >=10 active days, API spend <65% of plan price, live long limit <45%
-    for (tool, &price) in &settings.plans {
+    for tool in settings.plans.keys() {
+        let Some(price) = settings.plan_price_usd(tool, fx) else { continue };
         if price < 80.0 || !crate::engine::tool_visible(settings, tool) {
             continue;
         }
@@ -246,7 +250,7 @@ mod tests {
         })];
 
         let cost_of = |r: &Row, _: &[PriceSnap], cur: &HashMap<String, Price>| cur.get(&r.2).map(|p| crate::engine::row_cost(r, p)).unwrap_or(0.0);
-        let out = analyze(&rows, &sessions, &settings, &limits, &[], &current, now, &cost_of);
+        let out = analyze(&rows, &sessions, &settings, &limits, &[], &current, None, now, &cost_of);
         assert!(out["costBasis"]["planCoveredUsd"].as_f64().unwrap() > 20.0);
         assert!(out["costBasis"]["paygUsd"].as_f64().unwrap() > 10.0);
         let kinds: HashSet<&str> = out["findings"].as_array().unwrap().iter().filter_map(|f| f["kind"].as_str()).collect();
@@ -254,5 +258,31 @@ mod tests {
         assert!(kinds.contains("heavyLoop"));
         assert!(kinds.contains("lowCache"));
         assert!(kinds.contains("cheaperPlan"));
+    }
+
+    #[test]
+    fn converts_non_usd_plan_currencies_via_fx() {
+        let now = 1_800_000_000_000i64;
+        let dir = tempfile::tempdir().unwrap();
+        let fx = crate::fx::Fx::new(dir.path());
+        assert!(fx.apply_for_test(&json!({
+            "base": "USD",
+            "date": "2026-12-26",
+            "rates": { "EUR": 0.9, "PLN": 4.0, "GBP": 0.8 }
+        })));
+        let mut settings = Settings::default();
+        settings.plans.insert("claude".into(), 400.0);
+        settings.plan_currencies.insert("claude".into(), "PLN".into());
+        let mut current = HashMap::new();
+        current.insert("claude-opus-5-5".into(), price());
+        let rows: Vec<Row> = (1..=12)
+            .map(|d| Row(now - d * DAY, "claude".into(), "claude-opus-5-5".into(), 100_000, 10_000, 900_000, 0, 0, 0, 1, "p".into()))
+            .collect();
+        let limits = HashMap::new();
+        let cost_of = |r: &Row, _: &[PriceSnap], cur: &HashMap<String, Price>| cur.get(&r.2).map(|p| crate::engine::row_cost(r, p)).unwrap_or(0.0);
+        let out = analyze(&rows, &[], &settings, &limits, &[], &current, Some(&fx), now, &cost_of);
+        let plan_usd = out["costBasis"]["monthlyPlanCostUsd"].as_f64().unwrap();
+        assert!((plan_usd - 100.0).abs() < 1e-6, "400 PLN at 4.0 PLN/USD should be 100 USD, got {plan_usd}");
+        assert!(out["findings"].as_array().unwrap().iter().any(|f| f["kind"] == "cheaperPlan" && f["tool"] == "claude"));
     }
 }

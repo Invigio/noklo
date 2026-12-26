@@ -629,7 +629,7 @@ function heroExtra(s, p, per) {
     else if (done > 0.05) out.push(t('hero.forecast.' + per, { money: fmtMoney(s.total.cost / done) }));
   }
   if (p === 'ov' && per === 'month') {
-    const plans = Object.entries(planPrices()).filter(([k]) => appIds().includes(k));
+    const plans = appIds().map(k => [k, planPriceUsd(k)]).filter(([, v]) => v > 0);
     const price = plans.reduce((a, [, v]) => a + v, 0), cost = plans.reduce((a, [k]) => a + (s.apps[k]?.cost || 0), 0);
     if (price > 0 && cost > 0.005) out.push(t('hero.planValue', { x: nf(1).format(cost / price), money: fmtMoney(price) }));
   }
@@ -1132,10 +1132,25 @@ function renderAdvice(el) {
   el.hidden = !ok;
   if (ok) el.textContent = t('advice.switch', { from: APPS[a.from].name, pct: nf(0).format(a.fromPct), when: a.until ? untilText(a.until) : '', to: APPS[a.to].name, pct2: nf(0).format(a.toPct) });
 }
-// Plan prices (USD a month, Settings → Money) and what this month's usage would cost at API prices.
+// Plan prices (per-tool currency, Settings → Money) converted to USD for "worth N× its price".
 const planPrices = () => state.data?.settings?.plans || {};
+const planCurrencies = () => state.data?.settings?.planCurrencies || {};
+// Existing saved prices without an entry in planCurrencies stay USD; empty rows default to the app's currency.
+const planCurrency = k => {
+  const c = planCurrencies()[k];
+  if (c && CURRENCIES.includes(c)) return c;
+  return planPrices()[k] > 0 ? 'USD' : currency();
+};
+function planPriceUsd(tool) {
+  const raw = planPrices()[tool];
+  if (!(raw > 0)) return null;
+  const c = planCurrency(tool);
+  if (c === 'USD') return raw;
+  const r = state.data?.fx?.perUsd?.[c];
+  return r > 0 ? raw / r : null;
+}
 function planWorth(tool) {
-  const price = planPrices()[tool];
+  const price = planPriceUsd(tool);
   if (!price) return null;
   const rg = range('month', minTs), s = summarize(rg.from, rg.to, null);
   return (s.apps[tool]?.cost || 0) / price;
@@ -2256,19 +2271,40 @@ async function saveShortcut(sc) {
 }
 $('shortcutOff').onclick = () => saveShortcut('');
 $('openData').onclick = () => tt.openDataDir();
-// Settings → Money → Plan prices: one field per tool you use that has plan limits
+// Settings → Money → Plan prices: one field per tool you use that has plan limits, each with its own currency.
 function renderPlans() {
   const el = $('plansList'), plans = planPrices();
-  if (el.contains(document.activeElement)) return;
+  if (el.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return;
+  const openKey = !$('picker').hidden && el.contains($('picker')._btn) ? $('picker')._btn.dataset.planCur : null;
   const ids = appIds().filter(k => APPS[k].hasLimits !== false);
   el.closest('.set-row').hidden = !ids.length;
-  el.innerHTML = ids.map(k => `<label><span>${esc(APPS[k].name)}</span><span class="money-input"><input type="number" min="0" step="1" placeholder="0" data-plan="${k}" value="${plans[k] || ''}" aria-label="${esc(t('set.plans') + ': ' + APPS[k].name)}"><span>USD</span></span></label>`).join('');
+  el.innerHTML = ids.map(k => {
+    const cur = planCurrency(k);
+    return `<div class="plan-item"><label for="plan-${k}">${esc(APPS[k].name)}</label><span class="money-input"><input id="plan-${k}" type="number" min="0" step="any" placeholder="0" data-plan="${k}" data-cur="${cur}" value="${plans[k] || ''}" aria-label="${esc(t('set.plans') + ': ' + APPS[k].name)}"><button type="button" class="cur-code cur-pick" data-plan-cur="${k}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('set.currency') + ': ' + APPS[k].name)}"><span>${esc(cur)}</span>${CHEVRON}</button></span></div>`;
+  }).join('');
+  if (openKey) {
+    const nb = el.querySelector(`[data-plan-cur="${openKey}"]`);
+    if (nb) { nb.setAttribute('aria-expanded', 'true'); $('picker')._btn = nb; }
+  }
 }
 $('plansList').addEventListener('change', e => {
   const k = e.target.dataset.plan; if (!k) return;
-  const v = Math.max(0, Number(e.target.value) || 0), next = { ...planPrices() };
-  if (v > 0) next[k] = v; else delete next[k];
-  saveSettings({ plans: next });
+  const v = Math.max(0, Number(e.target.value) || 0), next = { ...planPrices() }, cur = e.target.dataset.cur || planCurrency(k);
+  if (v > 0) {
+    next[k] = v;
+    const nextCur = { ...planCurrencies(), [k]: cur };
+    saveSettings({ plans: next, planCurrencies: nextCur });
+  } else {
+    delete next[k];
+    saveSettings({ plans: next });
+  }
+});
+$('plansList').addEventListener('click', e => {
+  const btn = e.target.closest('[data-plan-cur]'); if (!btn) return;
+  const k = btn.dataset.planCur;
+  openPicker(btn, currencyRows, planCurrency(k), c => {
+    if (c !== planCurrency(k)) saveSettings({ planCurrencies: { ...planCurrencies(), [k]: c } });
+  }, toggleFavCurrency);
 });
 // Settings → Claude Code status line: install or remove ours (it writes Claude Code's settings, so only on a click)
 let slState = null, slLoading = false;
