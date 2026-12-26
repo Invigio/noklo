@@ -31,6 +31,7 @@ function setToolColors() {
 const PERIODS = ['today', 'yesterday', 'week', 'month', 'year', 'all'];
 const VIEWS = ['overview', 'projects', 'limits', 'sessions', 'prices', 'settings'];
 const MINI = !!window.__TT_MINI__ || new URLSearchParams(location.search).has('mini');
+const NOTCH = !!window.__TT_NOTCH__ || new URLSearchParams(location.search).has('notch');
 
 const state = {
   period: localStorage.period || 'today', metric: 'tokens', sort: 'cost', view: 'overview', project: null, projectQuery: '',
@@ -513,6 +514,7 @@ function renderNow(animate) {
   if (ms !== motionScale) { motionScale = ms; document.documentElement.style.setProperty('--mf', ms); }
   applyPrefs();
   prepare();
+  if (NOTCH) return renderNotch();
   if (MINI) return renderMini();
   renderSwitch();
   renderNav();
@@ -548,7 +550,7 @@ function renderDashboard(p, rg, project) {
   holdHeroHeight(p, project);
   renderHero(p, s);
   renderSplit($(p + '-split'), s);
-  if (p === 'ov') { renderAdvice($('ov-advice')); renderLimits($('ov-limits'), true); }
+  if (p === 'ov') { renderAdvice($('ov-advice')); renderLimits($('ov-limits'), true); renderOptimize($('ov-optimize')); }
   renderChart($(p + '-chart'), $(p + '-chartTitle'), rg, project, periodFor(p), p);
   renderNotes(p, rg, project);
   renderModels($(p + '-models'), $(p + '-modelNote'), s);
@@ -1572,6 +1574,25 @@ function renderToolSummary(list) {
   const top = Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => `${esc(SUBAGENT_TOOLS.has(k) ? t('sessions.subagentWord') : k)} ${nf(0).format(n / total * 100)}%`);
   el.innerHTML = t('sessions.toolsSummary', { n: fmtInt(total), list: top.join(', ') });
 }
+function renderOptimize(el) {
+  if (!el) return;
+  const opt = state.data?.optimize, cb = opt?.costBasis, findings = opt?.findings || [];
+  const total = (cb?.planCoveredUsd || 0) + (cb?.paygUsd || 0);
+  if (!findings.length && total < 0.01) { el.hidden = true; return; }
+  const planPct = total > 0 ? Math.round(cb.planCoveredUsd / total * 100) : 0;
+  const bar = total >= 0.01 ? `<div class="opt-bar" aria-hidden="true"><i class="plan" style="width:${planPct}%"></i><i class="payg" style="width:${100 - planPct}%"></i></div>
+    <div class="note">${esc(t('opt.plan'))}: ${fmtMoney(cb.planCoveredUsd)} (${planPct}%) · ${esc(t('opt.payg'))}: ${fmtMoney(cb.paygUsd)}${cb.estimatedSavedUsd > 0.5 ? ` · <b>${esc(t('opt.saved', { money: fmtMoney(cb.estimatedSavedUsd) }))}</b>` : ''}</div>` : '';
+  const items = findings.map(f => {
+    let msg = '';
+    if (f.kind === 'highContext') msg = t('opt.highContext', { n: f.count, pct: f.pct });
+    else if (f.kind === 'heavyLoop') msg = t('opt.heavyLoop', { n: f.count });
+    else if (f.kind === 'lowCache') msg = t('opt.lowCache', { project: f.project || '', pct: f.pct });
+    else if (f.kind === 'cheaperPlan') msg = t('opt.cheaperPlan', { tool: APPS[f.tool]?.name || f.tool || '', n: f.count, pct: f.pct });
+    return `<li><span>${esc(msg)}</span><span class="save">${esc(t('opt.save', { money: fmtMoney(f.saveUsd) }))}</span></li>`;
+  }).join('');
+  el.innerHTML = `<div class="opt-head"><b>${esc(t('opt.title'))}</b></div>${bar}${items ? `<ul class="opt-list">${items}</ul>` : ''}`;
+  el.hidden = false;
+}
 function renderSessions(el, project, max) {
   if (el.id === 'sessionsAll') renderSessionChips();
   const vis = new Set(appIds());
@@ -1582,15 +1603,26 @@ function renderSessions(el, project, max) {
     (byCost ? sessionCost(s) > 0 : Date.now() - s.lastTs < 7 * DAY && (s.calls >= 8 || Date.now() - s.lastTs < 10 * 60e3)));
   if (byCost) list.sort((a, b) => sessionCost(b) - sessionCost(a));
   list = list.slice(0, max);
-  if (el.id === 'sessionsAll') renderToolSummary(list);
+  if (el.id === 'sessionsAll') {
+    renderToolSummary(list);
+    const br = {};
+    for (const s of list) if (s.branch) br[s.branch] = (br[s.branch] || 0) + sessionCost(s);
+    const bEl = $('sessBranches');
+    if (bEl) {
+      const topBr = Object.entries(br).sort((a, b) => b[1] - a[1]).slice(0, 5);
+      bEl.hidden = !topBr.length;
+      if (topBr.length) bEl.textContent = t('sessions.branches', { list: topBr.map(([n, c]) => c > 0.005 ? `${n} (${fmtMoney(c)})` : n).join(', ') });
+    }
+  }
   if (!list.length) { el.innerHTML = `<p class="note">${t('sessions.none')}</p>`; return; }
   el.innerHTML = list.map(s => {
     const a = APPS[s.app] || { name: s.app, color: 'var(--graphite)' }, live = Date.now() - s.lastTs < 10 * 60e3;
     const pct = s.contextWindow ? Math.min(100, s.context / s.contextWindow * 100) : null;
-    const ctx = pct != null ? meter(pct, pct >= 90 ? 'full' : pct >= 70 ? 'hi' : '', 'ses-' + s.app + s.id) + `<span class="note">${t('sessions.ctx', { a: fmtTok(s.context), b: fmtTok(s.contextWindow) })}</span>`
+    const ctx = pct != null ? meter(pct, pct >= 90 ? 'full' : pct >= 70 ? 'hi' : '', 'ses-' + s.app + s.id) + `<span class="note">${t('sessions.ctx', { a: fmtTok(s.context), b: fmtTok(s.contextWindow) })}${pct >= 82 ? `<span class="ctx-warn">${esc(t('sessions.ctxWarn'))}</span>` : ''}</span>`
       : `<span class="note">${t('sessions.ctxOnly', { a: fmtTok(s.context) })}</span>`;
+    const branchTag = s.branch ? `<span class="branch-pill">⎇ ${esc(s.branch)}</span>` : '';
     return `<div class="sess ${live ? 'live' : ''}" style="--c:${a.color}">
-      <div class="s-main"><b>${esc(s.title || s.project || t('project.none'))}</b><span class="note">${esc(a.name)}, ${modelMark(s.model)}${esc(s.model)}${sessionCost(s) > 0 ? `, <span class="money">${fmtMoney(sessionCost(s))}</span>` : ''}</span>${toolLine(s)}</div>
+      <div class="s-main"><b>${esc(s.title || s.project || t('project.none'))}${branchTag}</b><span class="note">${esc(a.name)}, ${modelMark(s.model)}${esc(s.model)}${sessionCost(s) > 0 ? `, <span class="money">${fmtMoney(sessionCost(s))}</span>` : ''}</span>${toolLine(s)}</div>
       <div class="s-ctx">${ctx}</div>
       <div class="s-when">${live ? `<span class="live-dot">${t('sessions.live')}</span>` : ago(s.lastTs)}<span class="note">${fmtInt(s.calls)} ${plural(s.calls, T.calls)}</span></div></div>`;
   }).join('');
@@ -1849,16 +1881,51 @@ $('curBtn').addEventListener('click', () => openCurrencies($('curBtn')));
 $('curSwitch').addEventListener('click', () => openCurrencies($('curSwitch')));
 
 // ---- a newer version on GitHub: a note in the menu and in Settings → About
+let updBusy = false, updStatusText = '';
 function renderUpdate() {
   const u = state.data?.update, st = state.data?.settings || {};
   const has = !!(u && u.available && st.updateCheck !== false);
+  const canInst = !!(has && u.canInstall);
   $('updBanner').hidden = !has;
-  if (has) $('updBanner').innerHTML = `<b>${t('upd.available', { v: esc(u.latest) })}</b><span>${t('upd.get')}</span>`;
+  if (has) {
+    const sub = updBusy && updStatusText ? updStatusText : canInst ? t('upd.install') : t('upd.get');
+    $('updBanner').innerHTML = `<b>${t('upd.available', { v: esc(u.latest) })}</b><span class="upd-act">${esc(sub)}</span>`;
+  }
+  const instBtn = $('updInstall');
+  if (instBtn) {
+    instBtn.hidden = !canInst;
+    instBtn.disabled = updBusy;
+    instBtn.textContent = updBusy && updStatusText ? updStatusText : t('upd.install');
+  }
   if (!$('updNote')) return;
   $('setUpdates').checked = st.updateCheck !== false;
-  $('updNote').textContent = !u || !u.checkedAt ? '' : u.error ? t('upd.error') : u.available ? t('upd.available', { v: u.latest }) : t('upd.latest', { v: tt.version || '' });
+  $('updNote').textContent = updBusy && updStatusText ? updStatusText : !u || !u.checkedAt ? '' : u.error ? t('upd.error') : u.available ? t('upd.available', { v: u.latest }) : t('upd.latest', { v: tt.version || '' });
 }
-$('updBanner').addEventListener('click', () => { const u = state.data?.update; if (u?.url) tt.openUrl?.(u.url); });
+async function runInstallUpdate() {
+  if (updBusy) return;
+  const u = state.data?.update;
+  if (!u?.available) return;
+  if (!u.canInstall) { if (u.url) tt.openUrl?.(u.url); return; }
+  updBusy = true; updStatusText = t('upd.downloading', { pct: 0 }); renderUpdate();
+  try {
+    await tt.installUpdate();
+  } catch (e) {
+    updBusy = false; updStatusText = '';
+    const msg = t('upd.fail', { err: String(e) });
+    if ($('updNote')) $('updNote').textContent = msg;
+    showToast(msg);
+    renderUpdate();
+  }
+}
+$('updBanner').addEventListener('click', runInstallUpdate);
+$('updInstall')?.addEventListener('click', runInstallUpdate);
+tt.onUpdateProgress?.(p => {
+  if (!updBusy) return;
+  if (p?.stage === 'downloading') updStatusText = t('upd.downloading', { pct: p.pct || 0 });
+  else if (p?.stage === 'verifying') updStatusText = t('upd.verifying');
+  else if (p?.stage === 'installing') updStatusText = t('upd.installing');
+  renderUpdate();
+});
 $('setUpdates').onchange = e => { saveSettings({ updateCheck: e.target.checked }); if (e.target.checked) checkUpdates(); };
 async function checkUpdates() {
   const b = $('updCheck'); b.disabled = true; b.textContent = t('limit.checking');
@@ -1886,6 +1953,11 @@ function renderSettings() {
   $('setStatus').checked = st.statusAlerts === true;
   if (document.activeElement !== $('setShortcut')) $('setShortcut').value = prettyShortcut(st.shortcut || '');
   $('setTrayRing').checked = st.trayRing !== false;
+  if ($('trayTextRow')) { $('trayTextRow').hidden = tt.platform !== 'darwin'; $('setTrayText').checked = st.trayText === true; }
+  if ($('touchBarRow')) { $('touchBarRow').hidden = !(tt.platform === 'darwin' && state.data.touchBarSupported); $('setTouchBar').checked = st.touchBar !== false; }
+  if ($('setNotch')) $('setNotch').checked = st.notchBar === true;
+  if ($('setContext')) $('setContext').checked = st.contextAlerts !== false;
+  renderProfiles();
   const per = fx?.perUsd || {};
   $('fxNote').textContent = fx ? t('fx.note', { date: fx.date, src: fx.source || '', rates: favCurrencies().filter(c => c !== 'USD' && per[c]).map(c => `${nf(per[c] >= 100 ? 2 : 4).format(per[c])} ${c}`).join(', ') }) : t('fx.none');
   renderCurrencyPick();
@@ -1947,6 +2019,39 @@ $('setSpike').onchange = e => saveSettings({ spikeAlerts: e.target.checked });
 $('setWeekly').onchange = e => saveSettings({ weeklySummary: e.target.checked });
 $('setStatus').onchange = e => saveSettings({ statusAlerts: e.target.checked });
 $('setTrayRing').onchange = e => saveSettings({ trayRing: e.target.checked });
+if ($('setTrayText')) $('setTrayText').onchange = e => saveSettings({ trayText: e.target.checked });
+if ($('setTouchBar')) $('setTouchBar').onchange = e => saveSettings({ touchBar: e.target.checked });
+if ($('setNotch')) $('setNotch').onchange = e => saveSettings({ notchBar: e.target.checked });
+if ($('setContext')) $('setContext').onchange = e => saveSettings({ contextAlerts: e.target.checked });
+function renderProfiles() {
+  const el = $('profList'); if (!el) return;
+  const list = state.data?.settings?.profiles || [];
+  el.innerHTML = list.map((p, i) => `<div class="prof-item"><span><b>${esc(p.name)}</b> <span class="note">(${esc(APPS[p.tool]?.name || p.tool)})</span></span><span class="note" title="${esc(p.dir)}">${esc(p.dir)}</span><button class="link" data-prof-del="${i}">${esc(t('set.profRemove'))}</button></div>`).join('');
+}
+$('profList')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-prof-del]'); if (!b) return;
+  const idx = Number(b.dataset.profDel), next = (state.data.settings.profiles || []).filter((_, i) => i !== idx);
+  saveSettings({ profiles: next });
+});
+$('profAdd')?.addEventListener('click', async () => {
+  const tool = $('profTool').value, name = ($('profName').value || '').trim();
+  const b = $('profAdd'); b.disabled = true;
+  try {
+    const dir = await tt.pickProfileDir();
+    if (dir) {
+      const label = name || dir.split(/[\\/]/).filter(Boolean).pop() || 'Account';
+      const next = [...(state.data.settings.profiles || []), { tool, name: label.slice(0, 30), dir }];
+      $('profName').value = '';
+      saveSettings({ profiles: next });
+    }
+  } catch (e) { showToast(String(e)); }
+  b.disabled = false;
+});
+$('mcpCopy')?.addEventListener('click', async () => {
+  const cfg = JSON.stringify({ mcpServers: { tallyo: { command: 'tallyo-cli', args: ['mcp'] } } }, null, 2);
+  try { await tt.copyText(cfg); if ($('mcpNote')) $('mcpNote').textContent = t('set.mcpCopied'); }
+  catch (e) { showToast(String(e)); }
+});
 
 $('expPeriod').addEventListener('click', e => { const p = e.target.dataset.p; if (p) { state.exportPeriod = p; renderSettings(); } });
 // Settings → Layout → Tools: the tools found on this computer (or with usage) first, in your order; the other
@@ -2223,6 +2328,26 @@ const miniPrefs = () => ({
   metric: localStorage.miniMetric === 'tokens' ? 'tokens' : 'cost',
   period: MINI_PERIODS.includes(localStorage.miniPeriod) ? localStorage.miniPeriod : 'today',
 });
+function renderNotch() {
+  const el = $('notch'); if (!el) return;
+  const rg = range('today', minTs), s = summarize(rg.from, rg.to, null), L = state.data.limits || {}, now = Date.now();
+  let short = null, long = null;
+  for (const k of appIds()) {
+    for (const w of (L[k]?.windows || [])) {
+      if (w.paused || (w.resetsAt && w.resetsAt < now)) continue;
+      if (w.kind === 'weekly' || w.kind === 'monthly') long = Math.max(long ?? 0, w.usedPct);
+      else short = Math.max(short ?? 0, w.usedPct);
+    }
+  }
+  const hotCtx = (state.data.sessions || []).some(se => now - se.lastTs < 15 * 60e3 && se.contextWindow >= 32000 && se.context / se.contextWindow >= 0.82);
+  const parts = [];
+  if (short !== null) parts.push(`5h ${Math.round(short)}%`);
+  if (long !== null) parts.push(`7d ${Math.round(long)}%`);
+  parts.push(fmtMoney(s.total.cost));
+  if (hotCtx) parts.push(`<span class="n-warn">⚠ /compact</span>`);
+  el.innerHTML = parts.join(`<span class="n-sep">·</span>`);
+  el.onclick = () => tt.openMini();
+}
 function renderMini() {
   const mp = miniPrefs(), tokens = mp.metric === 'tokens';
   const rg = range(mp.period, minTs), s = summarize(rg.from, rg.to, null), L = state.data.limits || {};
@@ -2298,7 +2423,7 @@ async function loadOnce() {
     if (!first && settingsBusy()) d.settings = state.data.settings; // a save is on its way: keep what the user just picked
     // Same data as on screen (e.g. the echo of a setting we just saved): don't redraw.
     const same = sameJson;
-    if (!first && d.scannedAt === state.data.scannedAt && same(d.settings, state.data.settings) && same(d.limits, state.data.limits) && same(d.fx, state.data.fx) && same(d.prices, state.data.prices) && same(d.update, state.data.update) && same(d.advice, state.data.advice) && same(d.machines, state.data.machines) && same(d.archive, state.data.archive) && same(d.sessions, state.data.sessions) && same(d.priceHistory, state.data.priceHistory) && (!d.tools || same(d.tools, state.data.tools))) return;
+    if (!first && d.scannedAt === state.data.scannedAt && same(d.settings, state.data.settings) && same(d.limits, state.data.limits) && same(d.fx, state.data.fx) && same(d.prices, state.data.prices) && same(d.update, state.data.update) && same(d.advice, state.data.advice) && same(d.optimize, state.data.optimize) && same(d.machines, state.data.machines) && same(d.archive, state.data.archive) && same(d.sessions, state.data.sessions) && same(d.priceHistory, state.data.priceHistory) && (!d.tools || same(d.tools, state.data.tools))) return;
     if (d.tools) syncTools(d.tools); else if (!first) d.tools = state.data.tools;
     state.data = d; state.allRows = d.rows; state.usedApps = new Set(d.rows.map(r => r[1])); if (rules) state.rules = rules;
     document.body.classList.toggle('platform-' + tt.platform, true);
@@ -2314,7 +2439,8 @@ async function loadOnce() {
     console.error(e);
   }
 }
-if (MINI) { document.body.classList.add('is-mini'); $('mini').hidden = false; }
+if (NOTCH) { document.body.classList.add('is-notch'); $('notch').hidden = false; }
+else if (MINI) { document.body.classList.add('is-mini'); $('mini').hidden = false; }
 tt.onUpdate(() => loadSoon());
 // Settings changed in another window (mini window, tray): take them unless this window is saving its own.
 tt.onSettings?.(s => { if (state.data && s && !settingsBusy() && !sameJson(s, state.data.settings)) { state.data.settings = s; render(); } });

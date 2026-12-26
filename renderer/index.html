@@ -54,6 +54,7 @@
         <div class="sec-head"><h2 data-i18n="sec.limits">Plan limits</h2><a class="link" href="#limits" data-i18n="nav.limits">Limits</a></div>
         <p class="advice" id="ov-advice" hidden></p>
         <div class="limit-cols compact" id="ov-limits"></div>
+        <div class="opt-card" id="ov-optimize" hidden></div>
         <section class="card chart-card">
           <div class="sec-head chart-head"><h2 id="ov-chartTitle"></h2><span class="cmp-note" id="ov-cmpNote" hidden></span>
             <div class="chart-tools" id="ov-tools"></div>
@@ -118,6 +119,7 @@
       <section id="view-sessions" class="view" hidden>
         <div class="sess-bar"><div class="chips" id="sessFilter"></div><div class="toggle" id="sessSort"><button data-s="recent" aria-pressed="true" data-i18n="sessions.recent">Recent</button><button data-s="cost" aria-pressed="false" data-i18n="sessions.costly">Most expensive</button></div></div>
         <p class="note" id="sessSummary" hidden></p>
+        <p class="note" id="sessBranches" hidden></p>
         <div class="sessions" id="sessionsAll"></div>
       </section>
 
@@ -156,6 +158,15 @@
           <div class="set-row col">
             <div class="set-label"><b data-i18n="set.menu">Menu</b><span class="note" data-i18n="set.menuNote"></span></div>
             <div class="order-list" id="navOrder"></div>
+          </div>
+          <div class="set-row col">
+            <div class="set-label"><b data-i18n="set.profiles">Extra accounts</b><span class="note" data-i18n="set.profilesNote"></span></div>
+            <div class="prof-list" id="profList"></div>
+            <div class="exp prof-add">
+              <select id="profTool" aria-label="Tool"><option value="claude">Claude Code</option><option value="codex">Codex</option></select>
+              <input type="text" id="profName" maxlength="30" data-i18n-ph="set.profNamePh" placeholder="Label (e.g. Work)">
+              <button class="ghost" id="profAdd" data-i18n="set.profAdd">Add folder</button>
+            </div>
           </div>
         </div>
 
@@ -220,6 +231,22 @@
             <div class="set-label"><b data-i18n="set.trayRing">Limit ring on the tray icon</b><span class="note" data-i18n="set.trayRingNote"></span></div>
             <input type="checkbox" class="toggle-sw" id="setTrayRing">
           </label>
+          <label class="set-row switch-row" id="trayTextRow" hidden>
+            <div class="set-label"><b data-i18n="set.trayText">Show quota next to menu bar icon</b><span class="note" data-i18n="set.trayTextNote"></span></div>
+            <input type="checkbox" class="toggle-sw" id="setTrayText">
+          </label>
+          <label class="set-row switch-row" id="touchBarRow" hidden>
+            <div class="set-label"><b data-i18n="set.touchBar">MacBook Touch Bar</b><span class="note" data-i18n="set.touchBarNote"></span></div>
+            <input type="checkbox" class="toggle-sw" id="setTouchBar">
+          </label>
+          <label class="set-row switch-row">
+            <div class="set-label"><b data-i18n="set.notch">Top-edge pill (Notch HUD)</b><span class="note" data-i18n="set.notchNote"></span></div>
+            <input type="checkbox" class="toggle-sw" id="setNotch">
+          </label>
+          <label class="set-row switch-row">
+            <div class="set-label"><b data-i18n="set.context">Warn before context fills up</b><span class="note" data-i18n="set.contextNote"></span></div>
+            <input type="checkbox" class="toggle-sw" id="setContext">
+          </label>
           <div class="set-row">
             <div class="set-label"><b data-i18n="set.shortcut">Shortcut for the mini window</b><span class="note" data-i18n="set.shortcutNote"></span><span class="note warn-text" id="shortcutNote"></span></div>
             <div class="exp"><input type="text" id="setShortcut" readonly data-i18n-ph="set.shortcutPh" placeholder="Press keys…"><button class="ghost" id="shortcutOff" data-i18n="set.shortcutOff">Off</button></div>
@@ -275,12 +302,20 @@
         </div>
 
         <div class="set-card">
+          <h2 data-i18n="set.guard">Agent guard (CLI &amp; MCP)</h2>
+          <div class="set-row">
+            <div class="set-label"><b data-i18n="set.guardTitle">Let agents see your limits</b><span class="note" data-i18n="set.guardNote"></span><code>tallyo-cli check --max 90</code> · <code>tallyo-cli mcp</code><span class="note ok" id="mcpNote"></span></div>
+            <button class="ghost" id="mcpCopy" data-i18n="set.mcpCopy">Copy MCP config</button>
+          </div>
+        </div>
+
+        <div class="set-card">
           <h2 data-i18n="set.updates">Updates</h2>
           <label class="set-row switch-row">
             <div class="set-label"><b data-i18n="set.updateCheck">Check for new versions</b><span class="note" data-i18n="set.updateNote"></span><span class="note ok" id="updNote"></span></div>
             <input type="checkbox" class="toggle-sw" id="setUpdates">
           </label>
-          <div class="set-row"><div class="set-label"><span class="note" id="verText"></span></div><button class="ghost" id="updCheck" data-i18n="upd.check">Check now</button></div>
+          <div class="set-row"><div class="set-label"><span class="note" id="verText"></span></div><div class="exp"><button class="ghost" id="updInstall" hidden data-i18n="upd.install">Update &amp; restart</button><button class="ghost" id="updCheck" data-i18n="upd.check">Check now</button></div></div>
         </div>
         <p class="note about"><span data-i18n="about.license"></span></p>
       </section>
@@ -289,6 +324,7 @@
 </div>
 
 <div class="mini" id="mini" hidden data-tauri-drag-region></div>
+<button class="notch-pill" id="notch" hidden data-tauri-drag-region></button>
 <div id="tip" class="tip" hidden></div>
 <div id="projMenu" class="pop" role="menu" hidden></div>
 <div id="toast" class="toast" role="status" hidden></div>

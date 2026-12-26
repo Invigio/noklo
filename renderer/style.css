@@ -646,3 +646,28 @@ body.is-mini .shell { display: none; }
 .ord.nf { opacity: .62; }
 .tools-all { align-self: flex-start; font-size: 12.5px; }
 @media (max-width: 760px) { .ord-lim span { display: none; } }
+
+/* ---------- optimize card, branch/context badges, profiles, notch pill ---------- */
+.opt-card { margin-top: 14px; padding: 14px 16px; border: 1px solid var(--hair); border-radius: 12px; background: var(--sheet); display: flex; flex-direction: column; gap: 10px; }
+.opt-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.opt-head b { font-size: 13.5px; }
+.opt-bar { height: 7px; border-radius: 99px; background: var(--track); overflow: hidden; display: flex; }
+.opt-bar > i { height: 100%; display: block; }
+.opt-bar > i.plan { background: var(--cx); }
+.opt-bar > i.payg { background: var(--cl); }
+.opt-list { display: flex; flex-direction: column; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.opt-list li { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; font-size: 12.5px; color: var(--ink); }
+.opt-list li .save { font-weight: 700; color: var(--cx); white-space: nowrap; }
+.branch-pill { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 5px; background: var(--track); color: var(--graphite); font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; margin-left: 6px; }
+.ctx-warn { display: inline-flex; align-items: center; padding: 1px 6px; border-radius: 5px; background: color-mix(in srgb, #e5484d 18%, transparent); color: #e5484d; font-size: 11px; font-weight: 650; margin-left: 6px; }
+.prof-list { display: flex; flex-direction: column; gap: 6px; width: 100%; }
+.prof-item { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 10px; border-radius: 8px; background: var(--alu); font-size: 12.5px; }
+.prof-item .note { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 300px; }
+.prof-add { flex-direction: row; align-items: center; flex-wrap: wrap; }
+.prof-add select, .prof-add input { padding: 6px 8px; border: 1px solid var(--hair); border-radius: 7px; background: var(--field); color: var(--ink); font: inherit; font-size: 12.5px; }
+.notch-pill { position: fixed; inset: 0; width: 100vw; height: 100vh; border: 0; border-radius: 0 0 14px 14px; background: #0e1013; color: #f2f4f7; display: flex; align-items: center; justify-content: center; gap: 10px; font: 650 12px/1 system-ui, -apple-system, sans-serif; cursor: pointer; padding: 0 12px; }
+.notch-pill .n-warn { color: #ff8c42; }
+.notch-pill .n-sep { opacity: .4; }
+body.is-notch { overflow: hidden; background: transparent; }
+body.is-notch .shell { display: none; }
+.upd-banner .upd-act { font-weight: 700; }
