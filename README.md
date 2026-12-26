@@ -3,7 +3,7 @@
 <h1 align="center">Tallyo</h1>
 
 <p align="center">
-  <b>How many tokens you burn in Claude Code, Codex, Antigravity and 16 more AI coding tools, what that would cost at API prices, and how much of each plan limit is left.</b>
+  <b>How many tokens you burn in Claude Code, Codex, Antigravity and 19 more AI coding tools, what that would cost at API prices, and how much of each plan limit is left.</b>
 </p>
 
 <p align="center">
@@ -13,7 +13,7 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-lightgrey"></a>
 </p>
 
-<p align="center">Local and private · about 5 MB · 19 tools · 20 languages · 24 currencies · <b>beta (0.3)</b></p>
+<p align="center">Local and private · about 5 MB · 22 tools · 20 languages · 24 currencies · <b>beta (0.3)</b></p>
 
 <p align="center"><img src="docs/overview.png" alt="Overview: today's tokens and cost, plan limits for each tool, chart" width="900"></p>
 
@@ -44,14 +44,16 @@ The builds are not code-signed yet, so the first launch shows a warning:
 - **Windows SmartScreen:** *More info → Run anyway*.
 - **macOS:** right-click the app → *Open*, or run `xattr -dr com.apple.quarantine "Tallyo.app"`.
 
-Tallyo checks GitHub every few hours for a newer version and tells you in the side menu (you can turn that off).
+Tallyo checks GitHub every few hours for a newer version. On Windows (NSIS & Portable ZIP), macOS (`.app`), and Linux (AppImage), clicking **Update & restart** downloads the release asset, verifies its SHA-256 checksum (and Ed25519 signature when configured), swaps the binary safely (keeping `Tallyo-data` intact on Portable), and relaunches.
 
 ## Features
 
 | | |
 |---|---|
-| **19 tools** | Claude Code, Codex, Antigravity, and in beta Gemini CLI, Qwen Code, OpenCode, Pi, Kimi, Factory Droid, GitHub Copilot CLI, Grok CLI, Amp, Cline, Roo Code, Kilo Code, Goose, Zed Agent, Mux and Kiro CLI. Only the tools you use show up; the rest wait under Settings → Layout → "Show all supported tools". |
-| **Plan limits, live** | Antigravity 5-hour and weekly quota per model group, Claude Code 5-hour, weekly and per-model limits, Codex limits and reset credits, Gemini CLI daily quota per model, Copilot monthly premium requests. Pin the ones you want on Overview, or switch a tool's limits off. |
+| **22 tools** | Claude Code, Codex, Antigravity, and in beta Gemini CLI, Qwen Code, OpenCode, Pi, Kimi, Factory Droid, GitHub Copilot CLI, Grok CLI, Amp, Cline, Roo Code, Kilo Code, Goose, Zed Agent, Mux, Kiro CLI, Cursor, Claude Desktop (Cowork) and Windsurf (cached plan limits). Only the tools you use show up; the rest wait under Settings → Layout → "Show all supported tools". |
+| **Plan limits, live** | Antigravity 5-hour and weekly quota per model group, Claude Code 5-hour, weekly and per-model limits, Codex limits and reset credits, Gemini CLI daily quota per model (with in-memory OAuth refresh), Copilot monthly premium requests, Windsurf cached plan limits. Extra account folders for Claude Code and Codex. |
+| **macOS Touch Bar & HUD** | Live quota pill in the MacBook Pro Touch Bar Control Strip across all apps (`--features mas` disables private API), dual concentric tray rings (`5h` inner, `7d` outer), optional macOS menu bar text, and an optional top-edge Notch HUD pill. |
+| **Optimize & Agent guard** | 30-day "Where tokens leak" insights (high-context sessions, heavy loops, low cache hit, cheaper-plan advisor, plan vs API split), live `/compact` context warnings, `git branch` breakdown on Sessions, `tallyo-cli check` hook exit codes, and `tallyo-cli mcp` stdio server. |
 | **Pace warning** | "At this pace it runs out tomorrow 20:05, 4 h before it renews." Weekly limits are averaged over the whole period. |
 | **Renewal notification** | Optional: a system notification as soon as a limit you have used starts over. |
 | **Any period, any range** | Today to all time, or your own range picked in a calendar. Bars per hour, day, week, month or year. |
@@ -104,6 +106,9 @@ Everything is read from files the tools already write on your computer. Nothing 
 | **Zed Agent** <sup>beta</sup> | `threads.db`: Windows `%LOCALAPPDATA%\Zed\threads`, macOS `~/Library/Application Support/Zed/threads`, Linux `~/.local/share/zed/threads` | | published format |
 | **Mux** <sup>beta</sup> | `~/.mux/sessions/*/session-usage.json` | | published format |
 | **Kiro CLI** <sup>beta</sup> | `~/.kiro/sessions/cli/*.json`, `kiro-cli/data.sqlite3` in `~/.local/share` or `%LOCALAPPDATA%` | | published format |
+| **Cursor** <sup>beta</sup> | `Cursor/User/globalStorage/state.vscdb` (`cursorDiskKV` `composerData:` / `bubbleId:`, never reads `cursorAuth/*`) | | published format |
+| **Claude Desktop** <sup>beta</sup> | `Claude(-3p)/local-agent-mode-sessions/**/.claude/projects/**/*.jsonl` (Cowork; skips `audit.jsonl`) | | published format |
+| **Windsurf** <sup>beta</sup> | encrypted at rest (no guessed tokens) | `Windsurf/User/globalStorage/state.vscdb` (`windsurf.settings.cachedPlanInfo`, no cookies) | published format |
 
 Most of these tools also accept an environment variable for their data folder (`$QWEN_DATA_DIR`, `$OPENCODE_DATA_DIR`, `$COPILOT_HOME`, `$GROK_HOME` and so on); Tallyo honours the same ones.
 
@@ -116,7 +121,7 @@ Most of these tools also accept an environment variable for their data folder (`
 - Kiro CLI turns without real token counts are skipped. The Kiro IDE is not read (its logs have no token counts).
 - Projects come from the working folder when the log has one. Amp and Droid logs don't, nor do older Gemini CLI logs (they name the project by a hash), so that usage goes under "no project".
 
-**Not supported yet:** JetBrains AI Assistant (limits only, planned), Cursor and Windsurf (no local usage logs), Crush (logs cost only, no tokens), the Kiro IDE (no token counts; Kiro CLI is supported).
+**Not supported yet:** JetBrains AI Assistant (limits only, planned), Crush (logs cost only, no tokens), the Kiro IDE (no token counts; Kiro CLI is supported), Windsurf encrypted chat transcripts (limits are read from local `state.vscdb`).
 
 The only other requests:
 

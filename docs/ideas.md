@@ -16,7 +16,7 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 | ✅ | Rejestr narzędzi „jeden plik = jedno narzędzie” (`tools.rs`, `collectors/*.rs`). |
 | ✅ | Gemini CLI, Qwen Code, OpenCode, Pi, Kimi, Droid, Copilot CLI, Grok, Amp, Cline, Roo Code, Kilo Code, Goose, Zed, Mux, Kiro CLI (0.3.0 beta). |
 | ✅ | Limity Gemini CLI i Copilota. |
-| ⬜ | Cursor (brak stabilnego logu, ciasteczka przeglądarki). |
+| ✅ | Cursor (local `state.vscdb`, bez ciasteczek), Claude Desktop Cowork (`.claude/projects/**/*.jsonl`), Windsurf (limity z `cachedPlanInfo`, bez ciasteczek). |
 | ⬜ | Windsurf, Crush (tylko koszt), Kiro IDE (brak liczby tokenów), JetBrains AI (tylko limity). |
 | ⬜ | Etap B: platformy z kluczem API (OpenAI, Anthropic Console, OpenRouter itd.). Odrzucone na zawsze: ciasteczka przeglądarki (etap C). |
 
@@ -25,9 +25,9 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 | Status | Co | Czas |
 |---|---|---|
 | ✅ | **Limity Claude ze statusline.** Claude Code podaje `rate_limits` skryptowi statusline. Mały statusline instalowany jednym przyciskiem zapisuje je do pliku. Bez OAuth, koniec z „Refresh sign-in”, dane co kilka sekund. Bonus: „5h 62 % · tydz. 40 % · dziś 12 zł” w terminalu. Niesprawdzone w kodzie Claude Code (wiem z ccburn i Claude-Code-Usage-Monitor). | ~4 h |
-| ⬜ | Odświeżanie tokenu Gemini (dziś wygasa po ~1 h, trzeba uruchomić `gemini`). | |
+| ✅ | Odświeżanie tokenu Gemini w pamięci (bez zapisu na dysk, bez wkompilowanych sekretów). | |
 | ⬜ | Limity Copilota także przy tokenie w systemowym sejfie (dziś tylko zwykły plik). | |
-| ⬜ | Kilka kont Claude/Codex (praca + prywatne), osobne limity. | |
+| ✅ | Kilka kont Claude/Codex (praca + prywatne), osobne limity (`ToolProfile`, folder picker). | |
 
 ## 3. Otwarcie na inne programy
 
@@ -45,6 +45,7 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 | ✅ | Wykres spalania limitu (burndown). Dane już są: `add_samples` w `limits.rs`. | ~3 h |
 | ✅ | Roczny wykres w stylu GitHub contributions (Przegląd → Ostatnie 12 miesięcy). | ~2 h |
 | ✅ | Karta PNG do udostępnienia (Ustawienia → Twoje dane → „Zapisz obraz”). | |
+| ✅ | MacBook Pro Touch Bar Control Strip (`touchbar.rs`, flaga `--features mas`), podwójny pierścień w trayu (`5h` + `7d`), tekst w Menu Barze macOS, pigułka Notch HUD. | |
 
 ## 5. Powiadomienia
 
@@ -63,7 +64,7 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 | ✅ | **Opłacalność planu:** „$1 840 w cenach API = 9,2× planu Max” + podpowiedź tańszego planu. | ~4 h |
 | ✅ | **Doradca przełączania:** „Claude 94 %, Codex 12 %, przejdź na Codex”. | ~2 h |
 | ✅ | **Planer okna 5-godzinnego** (Limity, Claude Code i Codex): z mediany godziny startu w dni robocze. | ~3 h |
-| ✅ | **Agent w pętli i nietypowy koszt dnia** (3× zwykły dzień, min. 5 $). Sesja blisko pełnego kontekstu: jeszcze nie. | ~4 h |
+| ✅ | **Agent w pętli, alert `/compact` (≥82% kontekstu), `optimize.rs` („Gdzie uciekają tokeny” + podział abonament/API + doradca niższego planu), `git branch` w sesjach, `tallyo-cli check` i `tallyo-cli mcp`.** | ~4 h |
 | ✅ | **Raport dla klienta:** projekt → CSV za wybrany okres, dzień po dniu z godzinami aktywności agenta. PDF: jeszcze nie. | ~5 h |
 | ✅ | Skuteczność cache per projekt z podpowiedzią (gdy projekt ma o 15 pkt mniej niż reszta). | |
 | ✅ | Analiza sesji: wywołania narzędzi (Claude Code, Codex), subagenci, najdroższe sesje (spośród 60 ostatnich). | |
@@ -80,7 +81,7 @@ Czas = szacunek dla jednej osoby z Claude Code. Status: ✅ zrobione, 🔴 do na
 
 | Status | Co | Czas |
 |---|---|---|
-| ⬜ | Automatyczna aktualizacja (Tauri updater). | ~3 h + klucz |
+| ✅ | Automatyczna aktualizacja jednym kliknięciem z GitHub Releases — instalatory i Windows Portable (`updates.rs`, SHA-256 + opcjonalny Ed25519). | ~3 h + klucz |
 | ⬜ | Podpisywanie kodu (SmartScreen, Gatekeeper). | koszt certyfikatu |
 | ⬜ | winget / Scoop / Homebrew cask. | ~1 h każdy |
 | ⬜ | Języki RTL (arabski, hebrajski). | |

@@ -68,15 +68,19 @@ jobs:
             Windows)
               mkdir -p pk/Tallyo-data && cp "$REL/tallyo.exe" "pk/Tallyo.exe" && cp "$REL/tallyo-cli.exe" "pk/tallyo-cli.exe"
               (cd pk && 7z a "$OUT/Tallyo-$V-windows-${{ matrix.arch }}-portable.zip" "Tallyo.exe" "tallyo-cli.exe" Tallyo-data)
-              (cd "$REL" && 7z a "$OUT/tallyo-cli-$V-windows-${{ matrix.arch }}.zip" "tallyo-cli.exe") ;;
+              (cd "$REL" && 7z a "$OUT/tallyo-cli-$V-windows-${{ matrix.arch }}.zip" "tallyo-cli.exe")
+              cp $REL/bundle/nsis/*-setup.exe "$OUT/" 2>/dev/null || true
+              cp $REL/bundle/msi/*.msi "$OUT/" 2>/dev/null || true ;;
             macOS)
               ditto -c -k --keepParent "$REL/bundle/macos/Tallyo.app" "$OUT/Tallyo-$V-macos-${{ matrix.arch }}-portable.zip"
-              tar -czf "$OUT/tallyo-cli-$V-macos-${{ matrix.arch }}.tar.gz" -C "$REL" tallyo-cli ;;
+              tar -czf "$OUT/tallyo-cli-$V-macos-${{ matrix.arch }}.tar.gz" -C "$REL" tallyo-cli
+              cp $REL/bundle/dmg/*.dmg "$OUT/" 2>/dev/null || true ;;
             Linux)
               cp $REL/bundle/appimage/*.AppImage "$OUT/Tallyo-$V-linux-${{ matrix.arch }}-portable.AppImage"
               tar -czf "$OUT/tallyo-cli-$V-linux-${{ matrix.arch }}.tar.gz" -C "$REL" tallyo-cli ;;
           esac
           (cd "$OUT" && sha256sum * > "SHA256SUMS-${{ runner.os }}-${{ matrix.arch }}.txt")
+          rm -f "$OUT"/*-setup.exe "$OUT"/*.msi "$OUT"/*.dmg
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ github.ref_name }}
