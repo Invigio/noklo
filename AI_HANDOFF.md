@@ -43,8 +43,8 @@ Tauri 2.13 (Rust 1.89 MSRV) + zero-build vanilla HTML/CSS/JS frontend (`renderer
 - `check-regions-flags.mjs`: **50 languages, 149 currencies, 160 SVG flags, 0 errors**.
 - `node --check renderer/app.js`: **exit 0**; `oxlint renderer/app.js`: **0 errors, 3 pre-existing warnings**.
 - `npm run build:exe`: **exit 0** (4m 17s; `Tallyo.exe` & `tallyo-cli.exe` copied to repo root).
-- `verify-audit.mjs` (final binary): **exit 0** — 5 screenshots inspected (`audit-1-settings-general.png`, `audit-2-lang-picker-2col.png`, `audit-3-currency-hub.png`, `audit-4-cur-prompt-pt.png`, `audit-5-settings-ar-rtl.png`): horizontal tabs + search, 2-col language picker with 17 dual-flag pairs & ISO badges, globe icon on System, clean Currency hub with 4-col grid, `eu+pt` EUR tile in PT prompt, RTL layout intact.
-- `stress.mjs --exe Tallyo.exe --quick` (final binary): **34/35 scenarios passed**, **0 JS errors**, **0 inconsistencies** (`languages: every one, and back` `ack p95 38 / max 79.2 ms`; `currency spam` `ack p95 54.5 ms`; `settings tabs & currency regions` incl. `#setSearch` `ack p95 37.4 ms`; `budget typing` `ack p95 5.6 ms`; only `chart grouping + compare spam` `ack p95 62.3 ms` vs 60 ms limit).
+- `verify-tour-dock.mjs` (final binary): **exit 0** — 6 real CDP clicks at identical pixel `(1265.33, 804.19)` advanced `0 → 1 → 2 → 3 → 4 → 5 → closed` with **`maxDx: 0, maxDy: 0, maxOv: 0`**; 4 screenshots inspected (`tour-dock-s1.png`, `tour-dock-s3.png`, `tour-dock-s5.png`, `tour-dock-s6.png`): `.hero` spotlight clears `Limity planów`, badge `3` flips below `#periods`, `Wstecz` dimmed on step 1, `[Naciśnij klawisze…] [Wyłącz]` on one line.
+- `stress.mjs --exe Tallyo.exe --quick` (final binary): **34/35 scenarios passed**, **0 JS errors**, **0 inconsistencies** (`chart grouping + compare spam` `54.2 ms`; `currency spam` `51.3 ms`; `settings tabs & currency regions` `35.4 ms`; `languages: every one` `36.4 ms`; only `backend update storm` `61.0 ms` vs 60 ms limit).
 - `gitleaks`: **0 leaks**.
 
 ## 8. Known Blockers & Remaining Items

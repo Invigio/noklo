@@ -2856,12 +2856,12 @@ function syncMaxIcon() {
 // ---------------------------------------------------------------- onboarding tour & what's new
 const RELEASE_KEY = '0.3';
 const TOUR_STEPS = [
-  { view: 'overview', sel: ['#view-overview .hero'], t: 'tour.s1.t', b: 'tour.s1.b' },
-  { view: 'overview', sel: ['#ov-limits', '#view-overview .sec-head'], t: 'tour.s2.t', b: 'tour.s2.b' },
-  { view: 'overview', sel: ['#periods', '#view-overview .chart-card'], t: 'tour.s3.t', b: 'tour.s3.b' },
-  { view: 'projects', sel: ['#view-projects .proj-side', '#view-projects'], t: 'tour.s4.t', b: 'tour.s4.b', side: 'right' },
-  { view: 'overview', sel: ['.side-foot', '.nav'], t: 'tour.s5.t', b: 'tour.s5.b', side: 'right' },
-  { view: 'settings', tab: 'currency', sel: ['#plansList', '#set-pane-currency .set-card'], t: 'tour.s6.t', b: 'tour.s6.b', center: true, side: 'left' },
+  { view: 'overview', sel: ['#view-overview .hero'], t: 'tour.s1.t', b: 'tour.s1.b', top0: true },
+  { view: 'overview', sel: ['#ov-limits', '#view-overview .sec-head'], t: 'tour.s2.t', b: 'tour.s2.b', block: 'start' },
+  { view: 'overview', sel: ['#periods', '#view-overview .chart-card'], t: 'tour.s3.t', b: 'tour.s3.b', top0: true },
+  { view: 'projects', sel: ['#view-projects .proj-side', '#view-projects'], t: 'tour.s4.t', b: 'tour.s4.b', top0: true },
+  { view: 'overview', sel: ['.side-foot', '.nav'], t: 'tour.s5.t', b: 'tour.s5.b', top0: true },
+  { view: 'settings', tab: 'general', sel: ['#view-settings .set-bar', '#set-pane-general .set-card'], t: 'tour.s6.t', b: 'tour.s6.b', top0: true },
 ];
 const WN_ICONS = {
   update: '<path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
@@ -2879,7 +2879,7 @@ const WN_CARDS = [
   { id: 5, icon: 'users', jump: () => { setSettingsTab('tools'); go('#settings'); setTimeout(() => $('profTool')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
   { id: 6, icon: 'shield', jump: () => { setSettingsTab('integrations'); go('#settings'); setTimeout(() => $('mcpCopy')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
 ];
-let tourIdx = -1, tourInvoker = null;
+let tourIdx = -1, tourInvoker = null, tourFadeTimer = 0;
 function renderHelpDot() {
   $('helpBtn')?.classList.toggle('unread', !!(state.data && state.data.settings?.seenVersion !== RELEASE_KEY));
 }
@@ -2890,83 +2890,97 @@ function findTourTarget(step) {
   }
   return null;
 }
+function ensureTourDom() {
+  const card = $('tourCard');
+  if (!card || card._built) return card;
+  const dots = TOUR_STEPS.map((_, i) => `<button type="button" class="tour-dot" data-tour-go="${i}" aria-label="${esc(t('tour.step', { a: i + 1, b: TOUR_STEPS.length }))}"><i></i></button>`).join('');
+  card.innerHTML = `<div class="tour-top"><span class="tour-step" id="tourStepLbl"></span><span class="tour-dots">${dots}</span></div>` +
+    `<div class="tour-copy" id="tourCopy"><h2 id="tourTitle"></h2><p id="tourBody"></p></div>` +
+    `<div class="tour-foot"><button type="button" class="link" data-tour="skip"></button>` +
+    `<button type="button" class="ghost" data-tour="prev"></button>` +
+    `<button type="button" class="primary" data-tour="next"></button></div>`;
+  card._built = true;
+  return card;
+}
 function startTour(idx = 0, invoker = document.activeElement) {
   if (MINI || NOTCH) return;
   const dlg = $('whatsNew'); if (dlg?.open) dlg.close();
   closePicker();
-  if (tourIdx < 0) tourInvoker = invoker;
+  const card = ensureTourDom(), wasClosed = tourIdx < 0;
+  if (wasClosed) tourInvoker = invoker;
+  document.body.classList.add('in-tour');
   tourIdx = Math.max(0, Math.min(TOUR_STEPS.length - 1, idx));
   const step = TOUR_STEPS[tourIdx];
-  if (step.tab) setSettingsTab(step.tab);
+  if (step.tab) setSettingsTab(step.tab, true);
   if (state.view !== step.view) go('#' + step.view);
-  const target = findTourTarget(step);
-  target?.scrollIntoView({ block: step.center ? 'center' : 'nearest' });
-  const dots = TOUR_STEPS.map((_, i) => `<i class="${i === tourIdx ? 'on' : ''}"></i>`).join('');
-  $('tourCard').innerHTML = `<div class="tour-top"><span class="tour-step">${esc(t('tour.step', { a: tourIdx + 1, b: TOUR_STEPS.length }))}</span><span class="tour-dots" aria-hidden="true">${dots}</span></div>` +
-    `<h2 id="tourTitle">${esc(t(step.t))}</h2><p>${esc(t(step.b))}</p>` +
-    `<div class="tour-foot"><button type="button" class="link" data-tour="skip">${esc(t('tour.skip'))}</button>` +
-    (tourIdx > 0 ? `<button type="button" class="ghost" data-tour="prev">${esc(t('tour.back'))}</button>` : '') +
-    `<button type="button" class="primary" data-tour="next">${esc(t(tourIdx === TOUR_STEPS.length - 1 ? 'tour.done' : 'tour.next'))}</button></div>`;
-  $('tourCard').hidden = false;
+  const content = document.querySelector('.content'), target = findTourTarget(step);
+  if (step.top0 && content) content.scrollTop = 0;
+  else target?.scrollIntoView({ block: step.block || 'nearest' });
+  $('tourStepLbl').textContent = t('tour.step', { a: tourIdx + 1, b: TOUR_STEPS.length });
+  $('tourTitle').textContent = t(step.t);
+  $('tourBody').textContent = t(step.b);
+  card.querySelectorAll('.tour-dot').forEach((d, i) => {
+    d.setAttribute('aria-label', t('tour.step', { a: i + 1, b: TOUR_STEPS.length }));
+    if (i === tourIdx) d.setAttribute('aria-current', 'step');
+    else d.removeAttribute('aria-current');
+  });
+  card.querySelector('[data-tour="skip"]').textContent = t('tour.skip');
+  const prevBtn = card.querySelector('[data-tour="prev"]');
+  prevBtn.hidden = false;
+  prevBtn.disabled = tourIdx === 0;
+  prevBtn.textContent = t('tour.back');
+  const nextBtn = card.querySelector('[data-tour="next"]');
+  nextBtn.textContent = t(tourIdx === TOUR_STEPS.length - 1 ? 'tour.done' : 'tour.next');
+  if (!wasClosed && !REDUCED.matches) {
+    const copy = $('tourCopy');
+    copy.classList.add('fade');
+    clearTimeout(tourFadeTimer);
+    tourFadeTimer = setTimeout(() => copy.classList.remove('fade'), 90);
+  }
+  card.hidden = false;
   $('tourSpot').hidden = !target;
   placeTour();
   requestAnimationFrame(placeTour);
-  $('tourCard').querySelector('[data-tour="next"]')?.focus({ preventScroll: true });
+  if (wasClosed) nextBtn.focus({ preventScroll: true });
 }
 function placeTour() {
   if (tourIdx < 0) return;
   const step = TOUR_STEPS[tourIdx], card = $('tourCard'), spot = $('tourSpot');
+  card.style.left = '';
+  card.style.top = '';
   const el = findTourTarget(step);
-  const cw = card.offsetWidth || 340, ch = card.offsetHeight || 170, m = 14, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   if (!el) {
     spot.hidden = true;
-    card.style.left = Math.round((innerWidth - cw) / 2) + 'px';
-    card.style.top = Math.round((innerHeight - ch) / 2) + 'px';
+    card.classList.remove('top-dock');
     return;
   }
   const r = el.getBoundingClientRect(), p = 8;
   const sl = Math.max(4, r.left - p), st = Math.max(4, r.top - p);
   const sw = Math.min(innerWidth - 8, r.width + p * 2), sh = Math.min(innerHeight - 8, r.height + p * 2);
   spot.hidden = false;
+  spot.dataset.step = String(tourIdx + 1);
+  spot.classList.toggle('edge-top', st <= 16);
   spot.style.left = Math.round(sl) + 'px';
   spot.style.top = Math.round(st) + 'px';
   spot.style.width = Math.round(sw) + 'px';
   spot.style.height = Math.round(sh) + 'px';
-  let x = clamp(sl, 12, innerWidth - cw - 12), y = st + sh + m;
-  const tryRight = () => r.right + p + m + cw <= innerWidth - 12;
-  const tryLeft = () => r.left - p - m - cw >= 12;
-  const tryBelow = () => st + sh + m + ch <= innerHeight - 12;
-  const tryAbove = () => st - m - ch >= 12;
-  if (step.side === 'right' && tryRight()) {
-    x = r.right + p + m;
-    y = clamp(st + 12, 12, innerHeight - ch - 12);
-  } else if (step.side === 'left' && tryLeft()) {
-    x = r.left - p - m - cw;
-    y = clamp(st + Math.min(20, sh / 4), 12, innerHeight - ch - 12);
-  } else if (tryBelow()) {
-    y = st + sh + m;
-  } else if (tryAbove()) {
-    y = st - m - ch;
-  } else if (tryRight()) {
-    x = r.right + p + m;
-    y = clamp(st, 12, innerHeight - ch - 12);
-  } else if (tryLeft()) {
-    x = r.left - p - m - cw;
-    y = clamp(st, 12, innerHeight - ch - 12);
-  } else if (r.height > innerHeight * 0.7) {
-    x = innerWidth - cw - 24;
-    y = innerHeight - ch - 24;
+  if (innerHeight < 620) {
+    const cr = card.getBoundingClientRect();
+    const overlap = !(sl + sw < cr.left || sl > cr.right || st + sh < cr.top || st > cr.bottom);
+    card.classList.toggle('top-dock', overlap);
   } else {
-    y = clamp(y, 12, innerHeight - ch - 12);
+    card.classList.remove('top-dock');
   }
-  card.style.left = Math.round(clamp(x, 12, innerWidth - cw - 12)) + 'px';
-  card.style.top = Math.round(clamp(y, 12, innerHeight - ch - 12)) + 'px';
 }
 function endTour() {
   if (tourIdx < 0) return;
   tourIdx = -1;
+  document.body.classList.remove('in-tour');
+  clearTimeout(tourFadeTimer);
+  $('tourCopy')?.classList.remove('fade');
   $('tourSpot').hidden = true;
   $('tourCard').hidden = true;
+  $('tourCard').classList.remove('top-dock');
   if (state.data && (!state.data.settings?.tourDone || state.data.settings?.seenVersion !== RELEASE_KEY)) {
     saveSettings({ tourDone: true, seenVersion: RELEASE_KEY });
   }
@@ -2974,6 +2988,8 @@ function endTour() {
   tourInvoker = null;
 }
 $('tourCard')?.addEventListener('click', e => {
+  const dot = e.target.closest('[data-tour-go]');
+  if (dot) { startTour(Number(dot.dataset.tourGo)); return; }
   const b = e.target.closest('[data-tour]'); if (!b) return;
   const act = b.dataset.tour;
   if (act === 'skip') endTour();
