@@ -13,7 +13,7 @@
   <a href="LICENSE"><img alt="MIT license" src="https://img.shields.io/badge/license-MIT-lightgrey"></a>
 </p>
 
-<p align="center">Local and private · about 5 MB · 22 tools · 50 languages · 149 currencies · <b>beta (0.3)</b></p>
+<p align="center">Local and private · about 6 MB · 22 tools · 50 languages · 149 currencies · <b>beta (0.3)</b></p>
 
 <p align="center"><img src="docs/overview.png" alt="Overview: today's tokens and cost, plan limits for each tool, chart" width="900"></p>
 

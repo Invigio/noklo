@@ -286,6 +286,10 @@
     'wn.c5.t': 'Dodatkowe konta (Praca / Prywatne)', 'wn.c5.b': 'Podpinaj dodatkowe foldery konfiguracji Claude Code lub Codex, aby łączyć zużycie i limity w jednym miejscu.',
     'wn.c6.t': 'Strażnik dla agentów (CLI i MCP)', 'wn.c6.b': 'Używaj kodów wyjścia tallyo-cli check w hookach lub serwera stdio MCP, żeby agenci znali Twoje limity na żywo.',
   };
+  Object.assign(en, {"set.tabGeneral":"General","set.tabAlerts":"Alerts & HUD","set.tabIntegrations":"Integrations","set.autoCur":"Match currency to language","set.autoCurNote":"Automatically switch currency for single-currency languages, or ask when a language spans several countries.","cur.promptTitle":"Choose a currency for {lang}","cur.promptSub":"This language is used across multiple countries. Pick your global currency or keep {cur}.","cur.keep":"Keep {cur}","cur.autoSwitched":"Currency switched to {cur}","cur.manage":"Currency & budget settings →"});
+  Object.assign(pl, {"set.tabGeneral":"Ogólne","set.tabAlerts":"Alerty i HUD","set.tabIntegrations":"Integracje","set.autoCur":"Dopasuj walutę do języka","set.autoCurNote":"Automatycznie zmienia walutę dla języków z jedną walutą lub pyta, gdy język obejmuje kilka krajów.","cur.promptTitle":"Wybierz walutę dla: {lang}","cur.promptSub":"Ten język jest używany w kilku krajach. Wybierz walutę globalną lub zostaw {cur}.","cur.keep":"Zostaw {cur}","cur.autoSwitched":"Waluta zmieniona na {cur}","cur.manage":"Ustawienia waluty i budżetu →"});
+  Object.assign(en, {"reg.150":"Europe","reg.019":"Americas","reg.142":"Asia","reg.145":"Western Asia","reg.002":"Africa","reg.009":"Oceania"});
+  Object.assign(pl, {"reg.150":"Europa","reg.019":"Ameryka","reg.142":"Azja","reg.145":"Azja Zachodnia","reg.002":"Afryka","reg.009":"Oceania"});
   const I18N = { en, pl };
   if (typeof module !== 'undefined' && module.exports) module.exports = I18N; else root.I18N = I18N;
 })(typeof window !== 'undefined' ? window : globalThis);

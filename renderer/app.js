@@ -35,7 +35,7 @@ const NOTCH = !!window.__TT_NOTCH__ || new URLSearchParams(location.search).has(
 
 const state = {
   period: localStorage.period || 'today', metric: 'tokens', sort: 'cost', view: 'overview', project: null, projectQuery: '',
-  sessionApp: 'all', data: null, rules: null,
+  sessionApp: 'all', data: null, rules: null, settingsTab: 'general', curBrowserRegion: 'all', curBrowserQuery: '',
 };
 
 // ---------------------------------------------------------------- i18n + formatting
@@ -136,6 +136,58 @@ const LANG_CURRENCIES = {
   sw: ['KES', 'TZS', 'UGX', 'RWF', 'BIF', 'CDF'], ha: ['NGN', 'XOF', 'GHS'], yo: ['NGN', 'XOF'], am: ['ETB'],
   ro: ['RON', 'MDL'], el: ['EUR'], cs: ['CZK'], hu: ['HUF'], da: ['DKK'],
 };
+// Offline 4x3 SVG flags (bundled MIT flag-icons + 3 union emblems).
+const CUR_FLAG_OVERRIDE = { EUR: 'eu', XCG: 'cw', XPF: 'pf', XOF: 'xof', XAF: 'xaf', XCD: 'xcd' };
+const curFlag = c => CUR_FLAG_OVERRIDE[c] || String(c || '').slice(0, 2).toLowerCase();
+const langFlag = id => ((LANGS.find(l => l[0] === id) || LANGS[0])[2].split('-')[1] || 'xx').toLowerCase();
+const flagHtml = (code, cls = '') => `<i class="flag${cls ? ' ' + cls : ''}" style="--flag:url(flags/${esc(code || 'xx')}.svg)" aria-hidden="true"></i>`;
+// UN M.49 continent codes localized dynamically via Intl.DisplayNames({ type: 'region' }).
+const LANG_REGION = {
+  en: '150', es: '150', pt: '150', ru: '150', de: '150', fr: '150', it: '150', pl: '150', uk: '150', nl: '150', sv: '150', ro: '150', el: '150', cs: '150', hu: '150', da: '150',
+  zh: '142', 'zh-TW': '142', hi: '142', ja: '142', ko: '142', id: '142', vi: '142', th: '142', bn: '142', ur: '142', mr: '142', te: '142', pa: '142', fil: '142', ta: '142', yue: '142', jv: '142', gu: '142', kn: '142', ms: '142', my: '142', ml: '142', uz: '142', ne: '142', kk: '142',
+  tr: '145', ar: '145', fa: '145', az: '145', he: '145',
+  sw: '002', ha: '002', yo: '002', am: '002',
+};
+const CUR_REGION = {
+  // Europe (20)
+  EUR: '150', GBP: '150', PLN: '150', CHF: '150', SEK: '150', NOK: '150', DKK: '150', CZK: '150', HUF: '150', UAH: '150', RON: '150', BGN: '150', RSD: '150', ISK: '150', BYN: '150', MDL: '150', BAM: '150', ALL: '150', MKD: '150', RUB: '150',
+  // Americas (32)
+  USD: '019', BRL: '019', CAD: '019', MXN: '019', CLP: '019', COP: '019', PEN: '019', ARS: '019', VES: '019', GTQ: '019', BOB: '019', CUP: '019', DOP: '019', HNL: '019', PYG: '019', NIO: '019', CRC: '019', PAB: '019', UYU: '019', HTG: '019', JMD: '019', TTD: '019', BBD: '019', BSD: '019', BZD: '019', GYD: '019', XCD: '019', BMD: '019', KYD: '019', SRD: '019', AWG: '019', XCG: '019',
+  // Asia (29)
+  JPY: '142', CNY: '142', KRW: '142', INR: '142', HKD: '142', SGD: '142', TWD: '142', THB: '142', IDR: '142', MYR: '142', PHP: '142', VND: '142', PKR: '142', BDT: '142', MOP: '142', LKR: '142', NPR: '142', BTN: '142', MVR: '142', AFN: '142', TJS: '142', KZT: '142', UZS: '142', KGS: '142', TMT: '142', BND: '142', MMK: '142', KHR: '142', LAK: '142',
+  // Western Asia / Middle East (17)
+  TRY: '145', ILS: '145', AED: '145', SAR: '145', QAR: '145', KWD: '145', BHD: '145', OMR: '145', JOD: '145', IQD: '145', LBP: '145', YER: '145', SYP: '145', IRR: '145', AZN: '145', GEL: '145', AMD: '145',
+  // Africa (42)
+  ZAR: '002', EGP: '002', NGN: '002', MAD: '002', KES: '002', AOA: '002', MZN: '002', CVE: '002', STN: '002', XOF: '002', XAF: '002', CDF: '002', MGA: '002', RWF: '002', BIF: '002', DJF: '002', KMF: '002', GNF: '002', MRU: '002', DZD: '002', TND: '002', MUR: '002', SCR: '002', LYD: '002', SDG: '002', SOS: '002', GHS: '002', UGX: '002', TZS: '002', ZMW: '002', MWK: '002', BWP: '002', NAD: '002', SZL: '002', LSL: '002', LRD: '002', SLE: '002', GMD: '002', SSP: '002', ZWG: '002', ETB: '002', ERN: '002',
+  // Oceania (9)
+  AUD: '009', NZD: '009', XPF: '009', VUV: '009', FJD: '009', PGK: '009', SBD: '009', WST: '009', TOP: '009',
+};
+// Single-entry = unambiguous auto-switch (with Undo toast); multi-entry = prompt dialog with flag tiles.
+const LANG_AUTO_CUR = {
+  en: ['USD', 'GBP', 'CAD', 'AUD', 'NZD', 'EUR', 'SGD', 'HKD', 'INR', 'ZAR', 'PHP', 'NGN'],
+  pt: ['BRL', 'EUR', 'AOA', 'MZN', 'CVE', 'STN', 'MOP'],
+  es: ['EUR', 'MXN', 'ARS', 'COP', 'CLP', 'PEN', 'UYU', 'CRC', 'DOP', 'GTQ', 'BOB', 'PYG'],
+  fr: ['EUR', 'CAD', 'CHF', 'XOF', 'XAF', 'XPF', 'MAD', 'DZD', 'TND'],
+  de: ['EUR', 'CHF'],
+  it: ['EUR', 'CHF'],
+  nl: ['EUR', 'SRD', 'AWG', 'XCG'],
+  ar: ['SAR', 'AED', 'EGP', 'QAR', 'KWD', 'BHD', 'OMR', 'JOD', 'MAD', 'DZD', 'TND', 'IQD'],
+  zh: ['CNY', 'SGD', 'MYR', 'HKD', 'TWD'],
+  'zh-TW': ['TWD', 'HKD', 'MOP', 'CNY', 'SGD'],
+  yue: ['HKD', 'MOP', 'CNY'],
+  ru: ['RUB', 'BYN', 'KZT', 'KGS', 'UZS', 'AMD', 'AZN', 'GEL', 'MDL'],
+  pl: ['PLN'], ja: ['JPY'], ko: ['KRW'], tr: ['TRY'], id: ['IDR'], jv: ['IDR'], vi: ['VND'],
+  uk: ['UAH'], th: ['THB'], sv: ['SEK'], el: ['EUR'], cs: ['CZK'], hu: ['HUF'], da: ['DKK'],
+  hi: ['INR'], mr: ['INR'], te: ['INR'], gu: ['INR'], kn: ['INR'],
+  he: ['ILS'], az: ['AZN'], uz: ['UZS'], kk: ['KZT'], fil: ['PHP'], my: ['MMK'], am: ['ETB'],
+  bn: ['BDT', 'INR'], ur: ['PKR', 'INR'], pa: ['INR', 'PKR'], ta: ['INR', 'LKR', 'SGD', 'MYR'],
+  ml: ['INR', 'AED', 'SAR'], ne: ['NPR', 'INR', 'BTN'], fa: ['IRR', 'AFN', 'TJS'],
+  ms: ['MYR', 'SGD', 'BND', 'IDR'], sw: ['KES', 'TZS', 'UGX', 'RWF', 'BIF', 'CDF'],
+  ha: ['NGN', 'XOF', 'GHS'], yo: ['NGN', 'XOF'], ro: ['RON', 'MDL'],
+};
+const CUR_REGION_ORDER = ['150', '019', '142', '145', '002', '009'];
+const LANG_REGION_ORDER = ['150', '142', '145', '002'];
+const regionName = code => t('reg.' + code);
 const curSymbol = c => SYMBOLS[c] || c;
 const MAX_FAVS = 8;
 // The ones in the switch at the top (Settings → Money), in your order; only those with a rate.
@@ -525,8 +577,8 @@ function renderSwitch() {
   if (on && !sw.hidden && on.offsetWidth) { $('thumb').style.width = on.offsetWidth + 'px'; $('thumb').style.transform = `translateX(${on.offsetLeft}px)`; }
   // Only views that show converted amounts get the currency switch (Prices are always per 1M tokens in USD).
   $('curSwitch').hidden = !['overview', 'projects'].includes(state.view);
-  const html = `<b>${esc(curSymbol(currency()))}</b>${curSymbol(currency()) === currency() ? '' : `<span>${currency()}</span>`}${CHEVRON}`;
-  if ($('curSwitch')._html !== html) { $('curSwitch').innerHTML = html; $('curSwitch')._html = html; $('curSwitch').title = curName(currency()); }
+  const c = currency(), html = `${flagHtml(curFlag(c), 'sm')}<b>${esc(curSymbol(c))}</b>${curSymbol(c) === c ? '' : `<span>${c}</span>`}${CHEVRON}`;
+  if ($('curSwitch')._html !== html) { $('curSwitch').innerHTML = html; $('curSwitch')._html = html; $('curSwitch').title = curName(c); }
 }
 
 // ---------------------------------------------------------------- render
@@ -1863,34 +1915,54 @@ $('fetchPrices').onclick = async () => {
 // It lives at the end of <body>, so nothing in the page (scrolling, animations) can move it off its button.
 // `build()` returns the rows: [id, name, second name] or [null, null, null, heading]; a 5th item true/false adds
 // a star (favourite) that toggles in place through `onStar(id)` without closing the list.
-function openPicker(btn, build, cur, onPick, onStar, searchHint = '') {
+function openPicker(btn, build, cur, onPick, onStar, opts = {}) {
   const m = $('picker');
   if (!m.hidden && m._btn === btn) { closePicker(); return; }
-  Object.assign(m, { _btn: btn, _pick: onPick, _star: onStar, _build: build, _cur: cur, _q: '' });
+  const cfg = typeof opts === 'string' ? { searchHint: opts } : (opts || {});
+  Object.assign(m, { _btn: btn, _pick: onPick, _star: onStar, _build: build, _cur: cur, _q: '', _region: 'all', _cfg: cfg });
   const rows = build(), searchable = rows.filter(x => !x[3]).length > 15;
-  const ph = searchHint ? `${searchHint}…` : '…';
-  m.innerHTML = (searchable ? `<div class="pk-find"><input type="search" class="pk-search" placeholder="${esc(ph)}" aria-label="${esc(searchHint || ph)}" autocomplete="off"></div>` : '') + `<div class="pk-list"></div>`;
+  const ph = cfg.searchHint ? `${cfg.searchHint}…` : '…';
+  const regHtml = cfg.regions?.length ? `<div class="pk-regions">${cfg.regions.map(([id, label]) => `<button type="button" class="pk-reg" data-reg="${esc(id)}" aria-pressed="${id === 'all'}">${esc(label)}</button>`).join('')}</div>` : '';
+  const footHtml = cfg.footer ? `<div class="pk-foot"><button type="button" class="link" data-pk-foot="1">${esc(cfg.footer.label)}</button></div>` : '';
+  m.innerHTML = (searchable ? `<div class="pk-find"><input type="search" class="pk-search" placeholder="${esc(ph)}" aria-label="${esc(cfg.searchHint || ph)}" autocomplete="off">${regHtml}</div>` : '') + `<div class="pk-list"></div>` + footHtml;
   fillPicker();
   m.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
   const r = btn.getBoundingClientRect(), below = innerHeight - r.bottom - 12, above = r.top - 12, down = below >= Math.min(m.scrollHeight, above);
-  m.style.maxHeight = Math.max(180, Math.min(460, down ? below : above)) + 'px';
-  m.style.minWidth = Math.max(260, r.width) + 'px';
+  m.style.maxHeight = Math.max(200, Math.min(500, down ? below : above)) + 'px';
+  m.style.minWidth = Math.max(280, Math.min(400, r.width)) + 'px';
   m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + 'px';
   m.style.top = (down ? r.bottom + 6 : r.top - 6 - m.offsetHeight) + 'px';
   const on = m.querySelector('[aria-checked="true"]');
   on?.focus({ preventScroll: true }); on?.scrollIntoView({ block: 'nearest' });
 }
 function fillPicker() {
-  const m = $('picker'), list = m.querySelector('.pk-list') || m, cur = m._cur, q = (m._q || '').trim().toLowerCase(), top = list.scrollTop;
-  const rows = m._build().filter(([id, a, b, head]) => {
-    if (head) return !q;
-    if (!q) return true;
-    return `${id} ${a || ''} ${b || ''}`.toLowerCase().includes(q);
+  const m = $('picker'), list = m.querySelector('.pk-list') || m, cur = m._cur, q = (m._q || '').trim().toLowerCase(), reg = m._region || 'all', top = list.scrollTop;
+  const langPrefSet = reg === 'lang' ? new Set(LANG_CURRENCIES[lang] || []) : null;
+  m.querySelectorAll('.pk-reg').forEach(b => b.setAttribute('aria-pressed', b.dataset.reg === reg));
+  const raw = m._build();
+  const seen = new Set();
+  const rows = raw.filter(([id, a, b, head, , , region]) => {
+    if (head) return !q && reg === 'all';
+    if (q) {
+      if (!`${id} ${a || ''} ${b || ''}`.toLowerCase().includes(q)) return false;
+      if (seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    }
+    if (reg === 'all') return true;
+    if (reg === 'lang') {
+      if (!langPrefSet.has(id) || seen.has(id)) return false;
+      seen.add(id);
+      return true;
+    }
+    if (region !== reg || seen.has(id)) return false;
+    seen.add(id);
+    return true;
   });
-  list.innerHTML = rows.map(([id, a, b, head, star]) => head
+  list.innerHTML = rows.map(([id, a, b, head, star, flag]) => head
     ? `<div class="pk-head">${esc(head)}</div>`
-    : `<button role="menuitemradio" data-id="${esc(id)}" aria-checked="${id === cur}" class="${star == null ? '' : 'has-star'}"><b>${esc(a)}</b><small>${b && b !== a ? esc(b) : ''}</small>` +
+    : `<button role="menuitemradio" data-id="${esc(id)}" aria-checked="${id === cur}" class="${star == null ? '' : 'has-star'}${flag ? ' has-flag' : ''}">${flag ? flagHtml(flag) : ''}<b>${esc(a)}</b><small>${b && b !== a ? esc(b) : ''}</small>` +
       (star == null ? '' : `<span class="pk-star ${star ? 'on' : ''}" data-star="${esc(id)}" role="checkbox" aria-checked="${star}" title="${t(star ? 'cur.unstar' : 'cur.star')}" aria-label="${t(star ? 'cur.unstar' : 'cur.star')}">${star ? '★' : '☆'}</span>`) +
       `<i>${id === cur ? '✓' : ''}</i></button>`).join('') || `<div class="pk-head">${esc(t('projects.noMatch'))}</div>`;
   list.scrollTop = top;
@@ -1902,7 +1974,11 @@ $('picker').addEventListener('input', e => {
   fillPicker();
 });
 $('picker').addEventListener('click', e => {
-  const m = $('picker'), st = e.target.closest('[data-star]');
+  const m = $('picker');
+  const regBtn = e.target.closest('[data-reg]');
+  if (regBtn) { e.stopPropagation(); m._region = regBtn.dataset.reg; m._q = ''; const inp = m.querySelector('.pk-search'); if (inp) inp.value = ''; fillPicker(); return; }
+  if (e.target.closest('[data-pk-foot]')) { const fn = m._cfg?.footer?.onClick; closePicker(); fn?.(); return; }
+  const st = e.target.closest('[data-star]');
   if (st) { e.stopPropagation(); m._star?.(st.dataset.star); fillPicker(); return; } // a star: keep the list open
   const b = e.target.closest('[data-id]'); if (!b) return;
   const pick = m._pick; closePicker(); pick(b.dataset.id);
@@ -1922,31 +1998,63 @@ addEventListener('pointerdown', e => { if (!$('picker').hidden && !e.target.clos
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('picker').hidden) closePicker(); });
 const CHEVRON = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-// Language: own name, and the name in the current language next to it; "System" first.
+// Language: own name, flag, continent filter chips, and the name in the current language next to it; "System" first.
 function renderLangPick() {
   const st = state.data.settings || {}, cur = st.language && st.language !== 'auto' ? st.language : 'auto';
-  const sys = LANGS.find(l => l[0] === systemLang());
+  const sysId = systemLang(), sys = LANGS.find(l => l[0] === sysId);
+  const fId = cur === 'auto' ? sysId : cur;
   const label = cur === 'auto' ? `${t('set.langAuto')} (${sys[1]})` : (LANGS.find(l => l[0] === cur) || LANGS[0])[1];
-  $('langBtn').innerHTML = `<span>${esc(label)}</span>${CHEVRON}`;
+  $('langBtn').innerHTML = `<span class="btn-flag">${flagHtml(langFlag(fId))}<span>${esc(label)}</span></span>${CHEVRON}`;
+}
+function curRegionTabs() {
+  return [['all', t('sessions.all')], ['lang', t('set.language')], ...CUR_REGION_ORDER.map(r => [r, regionName(r)])];
+}
+function langRegionTabs() {
+  return [['all', t('sessions.all')], ...LANG_REGION_ORDER.map(r => [r, regionName(r)])];
 }
 $('langBtn').addEventListener('click', () => {
   const st = state.data.settings || {}, cur = st.language && st.language !== 'auto' ? st.language : 'auto';
   const names = (() => { try { return new Intl.DisplayNames([locale()], { type: 'language' }); } catch { return null; } })();
-  const sys = LANGS.find(l => l[0] === systemLang());
-  openPicker($('langBtn'), () => [['auto', t('set.langAuto'), sys[1]], ...LANGS.map(([id, own]) => [id, own, id === lang ? '' : names?.of(id) || ''])], cur,
-    id => saveSettings({ language: id }), null, t('set.language'));
+  const sysId = systemLang(), sys = LANGS.find(l => l[0] === sysId);
+  openPicker($('langBtn'),
+    () => [
+      ['auto', t('set.langAuto'), sys[1], null, null, langFlag(sysId), LANG_REGION[sysId]],
+      ...LANGS.map(([id, own]) => [id, own, id === lang ? '' : names?.of(id) || '', null, null, langFlag(id), LANG_REGION[id]]),
+    ],
+    cur,
+    id => { saveSettings({ language: id }); maybeMatchLanguageCurrency(id); },
+    null,
+    { searchHint: t('set.language'), regions: langRegionTabs() });
 });
 
 // Currency: one list, opened from the top bar or from Settings. Your favourites (★) are on top; the star on any
 // row adds it to or takes it off them without closing the list.
-const curName = code => { try { return new Intl.DisplayNames([locale()], { type: 'currency' }).of(code); } catch { return code; } };
+const curNameCache = new Map();
+const curName = code => {
+  const k = locale() + '|' + code;
+  let v = curNameCache.get(k);
+  if (v === undefined) {
+    try { v = cachedFmt(`cn|${locale()}`, () => new Intl.DisplayNames([locale()], { type: 'currency' })).of(code) || code; }
+    catch { v = code; }
+    curNameCache.set(k, v);
+  }
+  return v;
+};
 const curLabel = c => curSymbol(c) === c ? c : `${curSymbol(c)}  ${c}`;
+function availCurrencies() {
+  const per = state.data?.fx?.perUsd || {};
+  return CURRENCIES.filter(c => c === 'USD' || per[c] || !state.data?.fx);
+}
 function currencyRows() {
-  const per = state.data.fx?.perUsd || {}, fav = favCurrencies(), avail = CURRENCIES.filter(c => c === 'USD' || per[c] || !state.data.fx);
+  const fav = favCurrencies(), avail = availCurrencies();
   const favSet = new Set(fav), langPref = (LANG_CURRENCIES[lang] || []).filter(c => avail.includes(c) && !favSet.has(c)), langSet = new Set(langPref);
   const rest = avail.filter(c => !favSet.has(c) && !langSet.has(c));
-  return [[null, null, null, t('cur.favs')], ...fav.filter(c => avail.includes(c)).map(c => [c, curLabel(c), curName(c), null, true]),
-    [null, null, null, t('cur.all')], ...[...langPref, ...rest].map(c => [c, curLabel(c), curName(c), null, false])];
+  return [
+    [null, null, null, t('cur.favs')],
+    ...fav.filter(c => avail.includes(c)).map(c => [c, curLabel(c), curName(c), null, true, curFlag(c), CUR_REGION[c]]),
+    [null, null, null, t('cur.all')],
+    ...[...langPref, ...rest].map(c => [c, curLabel(c), curName(c), null, false, curFlag(c), CUR_REGION[c]]),
+  ];
 }
 function toggleFavCurrency(c) {
   const fav = favCurrencies();
@@ -1955,14 +2063,66 @@ function toggleFavCurrency(c) {
   if (next.length > MAX_FAVS) next = next.slice(next.length - MAX_FAVS);
   saveSettings({ currencies: next });
 }
-function openCurrencies(btn) {
-  openPicker(btn, currencyRows, currency(), c => { if (c !== currency()) { state.nextTween = 1100; saveSettings({ currency: c }); } }, toggleFavCurrency, t('set.currency'));
+function openCurrencies(btn, withFooter = false) {
+  openPicker(btn, currencyRows, currency(),
+    c => { if (c !== currency()) { state.nextTween = 1100; saveSettings({ currency: c }); } },
+    toggleFavCurrency,
+    {
+      searchHint: t('set.currency'),
+      regions: curRegionTabs(),
+      footer: withFooter ? { label: t('cur.manage'), onClick: () => { setSettingsTab('currency'); go('#settings'); } } : null,
+    });
 }
 function renderCurrencyPick() {
-  $('curBtn').innerHTML = `<span><b>${esc(currency())}</b> ${esc(curName(currency()))}</span>${CHEVRON}`;
+  const c = currency();
+  $('curBtn').innerHTML = `<span class="btn-flag">${flagHtml(curFlag(c))}<span><b>${esc(c)}</b> ${esc(curName(c))}</span></span>${CHEVRON}`;
 }
-$('curBtn').addEventListener('click', () => openCurrencies($('curBtn')));
-$('curSwitch').addEventListener('click', () => openCurrencies($('curSwitch')));
+$('curBtn').addEventListener('click', () => openCurrencies($('curBtn'), false));
+$('curSwitch').addEventListener('click', () => openCurrencies($('curSwitch'), true));
+
+// Smart language -> currency matching: silent + Undo for single-currency languages, flag dialog for multi-currency.
+function maybeMatchLanguageCurrency(newLangId) {
+  if (!state.data || state.data.testMode || state.data.settings?.autoCurrency === false) return;
+  const resolved = newLangId === 'auto' ? systemLang() : newLangId;
+  const avail = availCurrencies();
+  const choices = (LANG_AUTO_CUR[resolved] || LANG_CURRENCIES[resolved] || []).filter(c => avail.includes(c));
+  const cur = currency();
+  if (!choices.length || choices.includes(cur)) return;
+  if (choices.length === 1) {
+    const target = choices[0], prev = cur;
+    state.nextTween = 1100;
+    saveSettings({ currency: target });
+    showToast(t('cur.autoSwitched', { cur: `${target} (${curSymbol(target)})` }), () => { state.nextTween = 1100; saveSettings({ currency: prev }); });
+    return;
+  }
+  openCurrencyPrompt(resolved, choices);
+}
+function openCurrencyPrompt(langId, choices) {
+  if (MINI || NOTCH) return;
+  const dlg = $('curPrompt'); if (!dlg) return;
+  const langOwn = (LANGS.find(l => l[0] === langId) || [langId, langId])[1];
+  const cur = currency();
+  const opts = choices.map(c => `<button type="button" class="cur-opt" data-cur-opt="${esc(c)}">${flagHtml(curFlag(c), 'lg')}<span class="cur-opt-txt"><b><span class="cur-iso">${esc(c)}</span> <span class="cur-sym">${esc(curSymbol(c))}</span></b><small>${esc(curName(c))}</small></span></button>`).join('');
+  dlg.innerHTML = `<div class="wn-wrap"><div class="wn-head"><div><h1 id="curPromptTitle">${esc(t('cur.promptTitle', { lang: langOwn }))}</h1><p>${esc(t('cur.promptSub', { cur }))}</p></div><button type="button" class="wn-x" data-cp="close" aria-label="${esc(t('mini.close'))}">×</button></div>` +
+    `<div class="cur-opt-grid">${opts}</div>` +
+    `<div class="wn-foot"><span></span><button type="button" class="ghost" data-cp="close" autofocus>${esc(t('cur.keep', { cur }))}</button></div></div>`;
+  if (!dlg.open) dlg.showModal();
+}
+$('curPrompt')?.addEventListener('click', e => {
+  if (e.target.closest('[data-cp="close"]')) { $('curPrompt').close(); return; }
+  const pick = e.target.closest('[data-cur-opt]')?.dataset.curOpt;
+  if (pick) {
+    $('curPrompt').close();
+    if (pick !== currency()) { state.nextTween = 1100; saveSettings({ currency: pick }); }
+  }
+});
+if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+  const dlg = $('curPrompt');
+  let downOut = false;
+  const out = e => { const r = dlg.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+  dlg?.addEventListener('pointerdown', e => { downOut = dlg.open && out(e); });
+  dlg?.addEventListener('pointerup', e => { if (downOut && dlg.open && out(e)) dlg.close(); downOut = false; });
+}
 
 // ---- a newer version on GitHub: a note in the menu and in Settings → About
 let updBusy = false, updStatusText = '';
@@ -2017,8 +2177,115 @@ async function checkUpdates() {
   b.disabled = false; b.textContent = t('upd.check'); renderUpdate();
 }
 $('updCheck').onclick = checkUpdates;
+const SET_TABS = ['general', 'currency', 'tools', 'alerts', 'data', 'integrations'];
+function setSettingsTab(tab) {
+  if (!SET_TABS.includes(tab)) tab = 'general';
+  state.settingsTab = tab;
+  document.querySelectorAll('#setNav .set-tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  document.querySelectorAll('.set-pane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
+  if (tab === 'currency' && state.data) renderCurrencyBrowser();
+}
+$('setNav')?.addEventListener('click', e => {
+  const b = e.target.closest('.set-tab');
+  if (b) setSettingsTab(b.dataset.tab);
+});
+$('setNav')?.addEventListener('keydown', e => {
+  if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+  const tabs = [...document.querySelectorAll('#setNav .set-tab')], i = tabs.indexOf(document.activeElement);
+  if (i < 0) return;
+  e.preventDefault();
+  const dir = ['ArrowDown', 'ArrowRight'].includes(e.key) ? 1 : -1;
+  const next = tabs[(i + dir + tabs.length) % tabs.length];
+  next.focus();
+  setSettingsTab(next.dataset.tab);
+});
+function renderCurrencyBrowser() {
+  const c = currency(), avail = availCurrencies(), fav = favCurrencies(), favSet = new Set(fav);
+  const langList = (LANG_CURRENCIES[lang] || []).filter(x => avail.includes(x)), langSet = new Set(langList);
+  const heroFlag = $('curHeroFlag');
+  if (heroFlag) heroFlag.style.setProperty('--flag', `url(flags/${esc(curFlag(c))}.svg)`);
+  if ($('curHeroCode')) $('curHeroCode').textContent = c;
+  if ($('curHeroName')) $('curHeroName').textContent = curName(c);
+  if ($('setAutoCur')) $('setAutoCur').checked = state.data?.settings?.autoCurrency !== false;
+  const favStrip = $('curFavStrip');
+  if (favStrip) {
+    favStrip.innerHTML = fav.filter(x => avail.includes(x)).map(x => `<div class="cur-fav-chip${x === c ? ' on' : ''}" data-fav-pick="${esc(x)}" role="button" tabindex="0">${flagHtml(curFlag(x), 'sm')}<b>${esc(x)}</b><small>${esc(curSymbol(x))}</small></div>`).join('');
+  }
+  const searchEl = $('curBrowserSearch');
+  if (searchEl) {
+    const ph = `${t('set.currency')}…`;
+    searchEl.placeholder = ph;
+    searchEl.setAttribute('aria-label', t('set.currency'));
+    if (document.activeElement !== searchEl && searchEl.value !== state.curBrowserQuery) searchEl.value = state.curBrowserQuery;
+  }
+  const counts = { all: avail.length, lang: langList.length };
+  for (const r of CUR_REGION_ORDER) counts[r] = avail.filter(x => CUR_REGION[x] === r).length;
+  const regEl = $('curBrowserRegions');
+  if (regEl) {
+    regEl.innerHTML = curRegionTabs().map(([id, label]) => `<button type="button" class="cur-chip" data-cb-reg="${esc(id)}" aria-pressed="${state.curBrowserRegion === id}"><span>${esc(label)}</span><small>${counts[id] || 0}</small></button>`).join('');
+  }
+  const grid = $('curBrowserGrid');
+  if (!grid) return;
+  const top = grid.scrollTop;
+  const q = (state.curBrowserQuery || '').trim().toLowerCase(), reg = state.curBrowserRegion || 'all';
+  let list = avail;
+  if (q) {
+    list = avail.filter(x => `${x} ${curSymbol(x)} ${curName(x)}`.toLowerCase().includes(q));
+  } else if (reg === 'lang') {
+    list = langList;
+  } else if (reg !== 'all') {
+    list = avail.filter(x => CUR_REGION[x] === reg);
+  } else {
+    const ordered = [...fav.filter(x => avail.includes(x)), ...langList.filter(x => !favSet.has(x)), ...avail.filter(x => !favSet.has(x) && !langSet.has(x))];
+    list = ordered;
+  }
+  grid.innerHTML = list.map(x => {
+    const isOn = x === c, isFav = favSet.has(x);
+    return `<div class="cur-tile${isOn ? ' on' : ''}" data-cb-pick="${esc(x)}" role="button" tabindex="0" aria-pressed="${isOn}">` +
+      `${flagHtml(curFlag(x))}` +
+      `<div class="cur-tile-txt"><b><span class="cur-iso">${esc(x)}</span><small>${esc(curSymbol(x))}</small></b><span class="cur-nm">${esc(curName(x))}</span></div>` +
+      `<button type="button" class="pk-star${isFav ? ' on' : ''}" data-cb-star="${esc(x)}" aria-label="${esc(t(isFav ? 'cur.unstar' : 'cur.star'))}" aria-pressed="${isFav}">${isFav ? '★' : '☆'}</button>` +
+      `</div>`;
+  }).join('') || `<p class="note">${esc(t('projects.noMatch'))}</p>`;
+  grid.scrollTop = top;
+}
+$('setAutoCur')?.addEventListener('change', e => saveSettings({ autoCurrency: e.target.checked }));
+$('curFavStrip')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-fav-pick]');
+  if (b && b.dataset.favPick !== currency()) { state.nextTween = 1100; saveSettings({ currency: b.dataset.favPick }); }
+});
+$('curFavStrip')?.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  const b = e.target.closest('[data-fav-pick]');
+  if (b) { e.preventDefault(); b.click(); }
+});
+$('curBrowserSearch')?.addEventListener('input', e => {
+  state.curBrowserQuery = e.target.value;
+  renderCurrencyBrowser();
+});
+$('curBrowserRegions')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-cb-reg]');
+  if (!b) return;
+  state.curBrowserRegion = b.dataset.cbReg;
+  state.curBrowserQuery = '';
+  if ($('curBrowserSearch')) $('curBrowserSearch').value = '';
+  renderCurrencyBrowser();
+});
+$('curBrowserGrid')?.addEventListener('click', e => {
+  const st = e.target.closest('[data-cb-star]');
+  if (st) { e.stopPropagation(); toggleFavCurrency(st.dataset.cbStar); return; }
+  const card = e.target.closest('[data-cb-pick]');
+  if (card && card.dataset.cbPick !== currency()) { state.nextTween = 1100; saveSettings({ currency: card.dataset.cbPick }); }
+});
+$('curBrowserGrid')?.addEventListener('keydown', e => {
+  if (e.key !== 'Enter' && e.key !== ' ') return;
+  if (e.target.closest('[data-cb-star]')) return;
+  const card = e.target.closest('[data-cb-pick]');
+  if (card) { e.preventDefault(); card.click(); }
+});
 function renderSettings() {
   const st = state.data.settings || {}, fx = state.data.fx;
+  setSettingsTab(state.settingsTab);
   renderLangPick();
   for (const seg of document.querySelectorAll('.seg[data-setting]')) {
     const cur = String(st[seg.dataset.setting] ?? '');
@@ -2046,6 +2313,7 @@ function renderSettings() {
   $('fxNote').textContent = fx ? t('fx.note', { date: fx.date, src: fx.source || '', rates: favCurrencies().filter(c => c !== 'USD' && per[c]).map(c => `${nf(per[c] >= 100 ? 2 : 4).format(per[c])} ${c}`).join(', ') }) : t('fx.none');
   renderCurrencyPick();
   $('curNote').textContent = t('cur.note');
+  renderCurrencyBrowser();
   state.exportPeriod ||= state.period;
   $('expPeriod').innerHTML = PERIODS.map(p => `<button data-p="${p}" aria-pressed="${p === state.exportPeriod}">${t('period.' + p)}</button>`).join('');
   $('csvBtn').textContent = t('export.btn2');
@@ -2344,7 +2612,7 @@ function renderPlans() {
   el.closest('.set-row').hidden = !ids.length;
   el.innerHTML = ids.map(k => {
     const cur = planCurrency(k);
-    return `<div class="plan-item"><label for="plan-${k}">${esc(APPS[k].name)}</label><span class="money-input"><input id="plan-${k}" type="number" min="0" step="any" placeholder="0" data-plan="${k}" data-cur="${cur}" value="${plans[k] || ''}" aria-label="${esc(t('set.plans') + ': ' + APPS[k].name)}"><button type="button" class="cur-code cur-pick" data-plan-cur="${k}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('set.currency') + ': ' + APPS[k].name)}"><span>${esc(cur)}</span>${CHEVRON}</button></span></div>`;
+    return `<div class="plan-item"><label for="plan-${k}">${esc(APPS[k].name)}</label><span class="money-input"><input id="plan-${k}" type="number" min="0" step="any" placeholder="0" data-plan="${k}" data-cur="${cur}" value="${plans[k] || ''}" aria-label="${esc(t('set.plans') + ': ' + APPS[k].name)}"><button type="button" class="cur-code cur-pick" data-plan-cur="${k}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('set.currency') + ': ' + APPS[k].name)}">${flagHtml(curFlag(cur), 'sm')}<span>${esc(cur)}</span>${CHEVRON}</button></span></div>`;
   }).join('');
   if (openKey) {
     const nb = el.querySelector(`[data-plan-cur="${openKey}"]`);
@@ -2368,7 +2636,7 @@ $('plansList').addEventListener('click', e => {
   const k = btn.dataset.planCur;
   openPicker(btn, currencyRows, planCurrency(k), c => {
     if (c !== planCurrency(k)) saveSettings({ planCurrencies: { ...planCurrencies(), [k]: c } });
-  }, toggleFavCurrency, t('set.currency'));
+  }, toggleFavCurrency, { searchHint: t('set.currency'), regions: curRegionTabs() });
 });
 // Settings → Claude Code status line: install or remove ours (it writes Claude Code's settings, so only on a click)
 let slState = null, slLoading = false;
@@ -2519,7 +2787,7 @@ const TOUR_STEPS = [
   { view: 'overview', sel: ['#periods', '#view-overview .chart-card'], t: 'tour.s3.t', b: 'tour.s3.b' },
   { view: 'projects', sel: ['#view-projects .proj-side', '#view-projects'], t: 'tour.s4.t', b: 'tour.s4.b', side: 'right' },
   { view: 'overview', sel: ['.side-foot', '.nav'], t: 'tour.s5.t', b: 'tour.s5.b', side: 'right' },
-  { view: 'settings', sel: ['#plansList', '#view-settings .set-card:nth-child(3)', '#view-settings .set-card'], t: 'tour.s6.t', b: 'tour.s6.b', center: true, side: 'left' },
+  { view: 'settings', tab: 'currency', sel: ['#plansList', '#set-pane-currency .set-card'], t: 'tour.s6.t', b: 'tour.s6.b', center: true, side: 'left' },
 ];
 const WN_ICONS = {
   update: '<path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
@@ -2530,12 +2798,12 @@ const WN_ICONS = {
   shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
 };
 const WN_CARDS = [
-  { id: 1, icon: 'update', jump: () => { go('#settings'); setTimeout(() => $('updCheck')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
-  { id: 2, icon: 'coins', jump: () => { go('#settings'); setTimeout(() => $('plansList')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
+  { id: 1, icon: 'update', jump: () => { setSettingsTab('integrations'); go('#settings'); setTimeout(() => $('updCheck')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
+  { id: 2, icon: 'coins', jump: () => { setSettingsTab('currency'); go('#settings'); setTimeout(() => $('plansList')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
   { id: 3, icon: 'gauge', jump: () => { go('#overview'); setTimeout(() => ($('ov-optimize')?.hidden ? go('#sessions') : $('ov-optimize').scrollIntoView({ block: 'center', behavior: 'smooth' })), 60); } },
-  { id: 4, icon: 'ring', jump: () => { go('#settings'); setTimeout(() => $('setTrayRing')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
-  { id: 5, icon: 'users', jump: () => { go('#settings'); setTimeout(() => $('profTool')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
-  { id: 6, icon: 'shield', jump: () => { go('#settings'); setTimeout(() => $('mcpCopy')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
+  { id: 4, icon: 'ring', jump: () => { setSettingsTab('alerts'); go('#settings'); setTimeout(() => $('setTrayRing')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
+  { id: 5, icon: 'users', jump: () => { setSettingsTab('tools'); go('#settings'); setTimeout(() => $('profTool')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
+  { id: 6, icon: 'shield', jump: () => { setSettingsTab('integrations'); go('#settings'); setTimeout(() => $('mcpCopy')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
 ];
 let tourIdx = -1, tourInvoker = null;
 function renderHelpDot() {
@@ -2555,6 +2823,7 @@ function startTour(idx = 0, invoker = document.activeElement) {
   if (tourIdx < 0) tourInvoker = invoker;
   tourIdx = Math.max(0, Math.min(TOUR_STEPS.length - 1, idx));
   const step = TOUR_STEPS[tourIdx];
+  if (step.tab) setSettingsTab(step.tab);
   if (state.view !== step.view) go('#' + step.view);
   const target = findTourTarget(step);
   target?.scrollIntoView({ block: step.center ? 'center' : 'nearest' });

@@ -135,192 +135,271 @@
 
       <!-- Settings -->
       <section id="view-settings" class="view settings" hidden>
-        <div class="set-card">
-          <h2 data-i18n="set.look">Look</h2>
-          <div class="set-row">
-            <div class="set-label"><b data-i18n="set.language">Language</b></div>
-            <button class="lang-btn" id="langBtn" aria-haspopup="menu" aria-expanded="false"></button>
-          </div>
-          <div class="set-row">
-            <div class="set-label"><b data-i18n="set.theme">Theme</b></div>
-            <div class="seg" data-setting="theme">
-              <button data-v="system" data-i18n="set.themeSystem">System</button><button data-v="light" data-i18n="set.themeLight">Light</button><button data-v="dark" data-i18n="set.themeDark">Dark</button>
+        <div class="settings-shell">
+          <nav class="set-nav" id="setNav" role="tablist" aria-label="Settings sections">
+            <button type="button" class="set-tab" role="tab" data-tab="general" aria-selected="true" aria-controls="set-pane-general">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3" fill="none" stroke-width="1.7"/><path d="M10 2.5v2m0 11v2m7.5-7.5h-2m-11 0h-2m12.3-5.3-1.4 1.4M6.1 13.9l-1.4 1.4m10.6 0-1.4-1.4M6.1 6.1 4.7 4.7" stroke-width="1.7" stroke-linecap="round"/></svg>
+              <span data-i18n="set.tabGeneral">General</span>
+            </button>
+            <button type="button" class="set-tab" role="tab" data-tab="currency" aria-selected="false" aria-controls="set-pane-currency">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7" fill="none" stroke-width="1.7"/><path d="M3.2 10h13.6M10 3a11 11 0 0 1 0 14M10 3a11 11 0 0 0 0 14" fill="none" stroke-width="1.4"/></svg>
+              <span data-i18n="set.currency">Currency</span>
+            </button>
+            <button type="button" class="set-tab" role="tab" data-tab="tools" aria-selected="false" aria-controls="set-pane-tools">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="3" width="6" height="6" rx="1.2" fill="none" stroke-width="1.7"/><rect x="11" y="3" width="6" height="6" rx="1.2" fill="none" stroke-width="1.7"/><rect x="3" y="11" width="6" height="6" rx="1.2" fill="none" stroke-width="1.7"/><rect x="11" y="11" width="6" height="6" rx="1.2" fill="none" stroke-width="1.7"/></svg>
+              <span data-i18n="set.tools">Tools</span>
+            </button>
+            <button type="button" class="set-tab" role="tab" data-tab="alerts" aria-selected="false" aria-controls="set-pane-alerts">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 3a4.5 4.5 0 0 0-4.5 4.5V11L4 13.5h12L14.5 11V7.5A4.5 4.5 0 0 0 10 3Zm-1.8 12.5a1.8 1.8 0 0 0 3.6 0" fill="none" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span data-i18n="set.tabAlerts">Alerts &amp; HUD</span>
+            </button>
+            <button type="button" class="set-tab" role="tab" data-tab="data" aria-selected="false" aria-controls="set-pane-data">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><ellipse cx="10" cy="5.5" rx="6" ry="2.5" fill="none" stroke-width="1.7"/><path d="M4 5.5v9c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5v-9M4 10c0 1.4 2.7 2.5 6 2.5s6-1.1 6-2.5" fill="none" stroke-width="1.7"/></svg>
+              <span data-i18n="set.data">Your data</span>
+            </button>
+            <button type="button" class="set-tab" role="tab" data-tab="integrations" aria-selected="false" aria-controls="set-pane-integrations">
+              <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 12.5 5 15a2.5 2.5 0 0 1-3.5-3.5L4 9m8.5-1.5L15 5a2.5 2.5 0 0 1 3.5 3.5L16 11M7.5 12.5l5-5" fill="none" stroke-width="1.7" stroke-linecap="round"/></svg>
+              <span data-i18n="set.tabIntegrations">Integrations</span>
+            </button>
+          </nav>
+
+          <div class="set-panes">
+            <!-- 1. General & Language -->
+            <div class="set-pane" id="set-pane-general" data-pane="general" role="tabpanel">
+              <div class="set-card">
+                <h2 data-i18n="set.look">Look</h2>
+                <div class="set-row">
+                  <div class="set-label"><b data-i18n="set.language">Language</b></div>
+                  <button class="lang-btn" id="langBtn" aria-haspopup="menu" aria-expanded="false"></button>
+                </div>
+                <div class="set-row">
+                  <div class="set-label"><b data-i18n="set.theme">Theme</b></div>
+                  <div class="seg" data-setting="theme">
+                    <button data-v="system" data-i18n="set.themeSystem">System</button><button data-v="light" data-i18n="set.themeLight">Light</button><button data-v="dark" data-i18n="set.themeDark">Dark</button>
+                  </div>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <h2 data-i18n="set.behaviour">Behaviour</h2>
+                <div class="set-row">
+                  <div class="set-label"><b data-i18n="set.close">Closing the window</b><span class="note" data-i18n="set.closeNote"></span></div>
+                  <div class="seg" data-setting="closeAction">
+                    <button data-v="tray" data-i18n="set.closeTray">Hide to tray</button><button data-v="quit" data-i18n="set.closeQuit">Quit</button>
+                  </div>
+                </div>
+                <div class="set-row">
+                  <div class="set-label"><b data-i18n="set.shortcut">Shortcut for the mini window</b><span class="note" data-i18n="set.shortcutNote"></span><span class="note warn-text" id="shortcutNote"></span></div>
+                  <div class="exp"><input type="text" id="setShortcut" readonly data-i18n-ph="set.shortcutPh" placeholder="Press keys…"><button class="ghost" id="shortcutOff" data-i18n="set.shortcutOff">Off</button></div>
+                </div>
+                <label class="set-row switch-row" id="autoRow" hidden>
+                  <div class="set-label"><b data-i18n="set.autostart">Start with the system</b><span class="note" data-i18n="set.autostartNote"></span></div>
+                  <input type="checkbox" class="toggle-sw" id="setAuto">
+                </label>
+              </div>
+            </div>
+
+            <!-- 2. Global Currency & Budget -->
+            <div class="set-pane" id="set-pane-currency" data-pane="currency" role="tabpanel" hidden>
+              <div class="set-card">
+                <h2 data-i18n="set.currency">Currency</h2>
+                <div class="cur-hero">
+                  <div class="cur-hero-main">
+                    <i class="flag lg" id="curHeroFlag" aria-hidden="true"></i>
+                    <div class="cur-hero-txt">
+                      <div class="cur-hero-top"><b id="curHeroCode">USD</b><span id="curHeroName">US Dollar</span></div>
+                      <span class="note" id="fxNote"></span>
+                    </div>
+                  </div>
+                  <button class="lang-btn" id="curBtn" aria-haspopup="menu" aria-expanded="false"></button>
+                </div>
+                <label class="set-row switch-row">
+                  <div class="set-label"><b data-i18n="set.autoCur">Match currency to language</b><span class="note" data-i18n="set.autoCurNote"></span></div>
+                  <input type="checkbox" class="toggle-sw" id="setAutoCur">
+                </label>
+                <div class="set-row col">
+                  <div class="set-label"><b data-i18n="cur.favs">Favourites</b><span class="note" id="curNote"></span></div>
+                  <div class="cur-favs-bar" id="curFavStrip"></div>
+                </div>
+                <div class="set-row col cur-browser" id="curBrowser">
+                  <input type="search" id="curBrowserSearch" class="cur-search" autocomplete="off">
+                  <div class="cur-regions" id="curBrowserRegions" role="tablist"></div>
+                  <div class="cur-grid" id="curBrowserGrid"></div>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <h2 data-i18n="set.money">Money</h2>
+                <div class="set-row">
+                  <div class="set-label"><b data-i18n="set.daily">Daily budget</b><span class="note" data-i18n="set.budgetNote"></span></div>
+                  <div class="money-input"><input type="number" id="setDaily" min="0" step="1" placeholder="0"><span class="cur-code"></span></div>
+                </div>
+                <div class="set-row">
+                  <div class="set-label"><b data-i18n="set.monthly">Monthly budget</b><span class="note" data-i18n="set.budgetNote"></span></div>
+                  <div class="money-input"><input type="number" id="setMonthly" min="0" step="1" placeholder="0"><span class="cur-code"></span></div>
+                </div>
+                <div class="set-row plans-row">
+                  <div class="set-label"><b data-i18n="set.plans">Plan prices</b><span class="note" data-i18n="set.plansNote"></span></div>
+                  <div class="plans" id="plansList"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 3. Tools & Layout -->
+            <div class="set-pane" id="set-pane-tools" data-pane="tools" role="tabpanel" hidden>
+              <div class="set-card">
+                <h2 data-i18n="set.layout">Layout</h2>
+                <div class="set-row col">
+                  <div class="set-label"><b data-i18n="set.tools">Tools</b><span class="note" data-i18n="set.toolsNote"></span></div>
+                  <div class="order-list" id="toolOrder"></div>
+                  <button class="link tools-all" id="toolsAll" aria-controls="toolOrder" aria-expanded="false" hidden></button>
+                  <span class="note" id="toolsLimNote" hidden></span>
+                  <span class="note" id="toolsBetaNote" hidden><span id="toolsBetaText"></span> <button class="link" id="toolsIssue">github.com/Invigio/tallyo/issues</button></span>
+                </div>
+                <div class="set-row col">
+                  <div class="set-label"><b data-i18n="set.menu">Menu</b><span class="note" data-i18n="set.menuNote"></span></div>
+                  <div class="order-list" id="navOrder"></div>
+                </div>
+                <div class="set-row col">
+                  <div class="set-label"><b data-i18n="set.profiles">Extra accounts</b><span class="note" data-i18n="set.profilesNote"></span></div>
+                  <div class="prof-list" id="profList"></div>
+                  <div class="exp prof-add">
+                    <select id="profTool" aria-label="Tool"><option value="claude">Claude Code</option><option value="codex">Codex</option></select>
+                    <input type="text" id="profName" maxlength="30" data-i18n-ph="set.profNamePh" placeholder="Label (e.g. Work)">
+                    <button class="ghost" id="profAdd" data-i18n="set.profAdd">Add folder</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 4. Alerts & HUD -->
+            <div class="set-pane" id="set-pane-alerts" data-pane="alerts" role="tabpanel" hidden>
+              <div class="set-card">
+                <h2 data-i18n="set.alerts">Notifications</h2>
+                <label class="set-row switch-row">
+                  <div class="set-label"><b data-i18n="set.alerts">Notifications</b><span class="note" data-i18n="set.alertsNote2"></span></div>
+                  <input type="checkbox" class="toggle-sw" id="setAlerts">
+                </label>
+                <div class="set-row">
+                  <div class="set-label"><b data-i18n="set.alertAt">Warn at</b><span class="note" data-i18n="set.alertAtNote"></span></div>
+                  <div class="money-input"><input type="text" id="setAlertAt" inputmode="numeric" placeholder="80, 95" aria-describedby="alertAtUnit"><span id="alertAtUnit">%</span></div>
+                </div>
+                <label class="set-row switch-row">
+                  <div class="set-label"><b data-i18n="set.renew">Notify when a limit renews</b><span class="note" data-i18n="set.renewNote"></span></div>
+                  <input type="checkbox" class="toggle-sw" id="setRenew">
+                </label>
+                <label class="set-row switch-row">
+                  <div class="set-label"><b data-i18n="set.useIt">Remind me to use a limit before it renews</b><span class="note" data-i18n="set.useItNote"></span></div>
+                  <input type="checkbox" class="toggle-sw" id="setUseIt">
+                </label>
+                <label class="set-row switch-row">
+                  <div class="set-label"><b data-i18n="set.spike">Warn about an unusually expensive day</b><span class="note" data-i18n="set.spikeNote"></span></div>
+                  <input type="checkbox" class="toggle-sw" id="setSpike">
+                </label>
+                <label class="set-row switch-row">
+                  <div class="set-label"><b data-i18n="set.weekly">Weekly summary</b><span class="note" data-i18n="set.weeklyNote"></span></div>
+                  <input type="checkbox" class="toggle-sw" id="setWeekly">
+                </label>
+                <label class="set-row switch-row">
+                  <div class="set-label"><b data-i18n="set.status">Warn about provider outages</b><span class="note" data-i18n="set.statusNote"></span></div>
+                  <input type="checkbox" class="toggle-sw" id="setStatus">
+                </label>
+                <label class="set-row switch-row">
+                  <div class="set-label"><b data-i18n="set.context">Warn before context fills up</b><span class="note" data-i18n="set.contextNote"></span></div>
+                  <input type="checkbox" class="toggle-sw" id="setContext">
+                </label>
+              </div>
+
+              <div class="set-card">
+                <h2>HUD</h2>
+                <label class="set-row switch-row">
+                  <div class="set-label"><b data-i18n="set.trayRing">Limit ring on the tray icon</b><span class="note" data-i18n="set.trayRingNote"></span></div>
+                  <input type="checkbox" class="toggle-sw" id="setTrayRing">
+                </label>
+                <label class="set-row switch-row" id="trayTextRow" hidden>
+                  <div class="set-label"><b data-i18n="set.trayText">Show quota next to menu bar icon</b><span class="note" data-i18n="set.trayTextNote"></span></div>
+                  <input type="checkbox" class="toggle-sw" id="setTrayText">
+                </label>
+                <label class="set-row switch-row" id="touchBarRow" hidden>
+                  <div class="set-label"><b data-i18n="set.touchBar">MacBook Touch Bar</b><span class="note" data-i18n="set.touchBarNote"></span></div>
+                  <input type="checkbox" class="toggle-sw" id="setTouchBar">
+                </label>
+                <label class="set-row switch-row">
+                  <div class="set-label"><b data-i18n="set.notch">Top-edge pill (Notch HUD)</b><span class="note" data-i18n="set.notchNote"></span></div>
+                  <input type="checkbox" class="toggle-sw" id="setNotch">
+                </label>
+              </div>
+            </div>
+
+            <!-- 5. Data & Sync -->
+            <div class="set-pane" id="set-pane-data" data-pane="data" role="tabpanel" hidden>
+              <div class="set-card">
+                <h2 data-i18n="set.data">Your data</h2>
+                <div class="set-row">
+                  <div class="set-label"><b data-i18n="set.export">Export</b><span class="note" data-i18n="set.exportNote"></span><span class="note ok" id="csvNote"></span></div>
+                  <div class="exp"><div class="seg small" id="expPeriod"></div><button class="ghost" id="csvBtn"></button><button class="ghost" id="pngBtn" data-i18n="card.btn">Save image</button></div>
+                </div>
+                <div class="set-row">
+                  <div class="set-label"><b data-i18n="set.folder">Folder</b><span class="note" data-i18n="set.dataNote"></span><code id="dataDir"></code></div>
+                  <button class="ghost" id="openData" data-i18n="set.openData">Open folder</button>
+                </div>
+                <label class="set-row switch-row">
+                  <div class="set-label"><b data-i18n="set.keep">Keep usage of deleted logs</b><span class="note" data-i18n="set.keepNote"></span></div>
+                  <input type="checkbox" class="toggle-sw" id="setKeep">
+                </label>
+                <div class="set-row" id="archRow" hidden>
+                  <div class="set-label"><span class="note" id="archNote"></span></div>
+                  <button class="ghost" id="archClear" data-i18n="set.archClear">Clear archive</button>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <h2 data-i18n="sync.title">Other computers</h2>
+                <div class="set-row">
+                  <div class="set-label"><b data-i18n="sync.folder">Shared folder</b><span class="note" data-i18n="sync.note"></span><code id="syncDir"></code><span class="note warn" id="syncWarn" hidden></span></div>
+                  <div class="exp"><button class="ghost" id="syncPick" data-i18n="sync.pick">Choose folder</button><button class="ghost" id="syncOff" data-i18n="sync.off" hidden>Stop sharing</button></div>
+                </div>
+                <div class="set-row">
+                  <div class="set-label"><b data-i18n="sync.name">This computer's name</b></div>
+                  <div class="money-input"><input type="text" id="syncName" maxlength="40" spellcheck="false"></div>
+                </div>
+                <div class="set-row" id="syncRow" hidden>
+                  <div class="set-label"><b data-i18n="sync.list">Computers in the folder</b></div>
+                  <div class="plans" id="syncList"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 6. Integrations & About -->
+            <div class="set-pane" id="set-pane-integrations" data-pane="integrations" role="tabpanel" hidden>
+              <div class="set-card">
+                <h2 data-i18n="set.sl">Claude Code status line</h2>
+                <div class="set-row">
+                  <div class="set-label"><b data-i18n="set.slTitle">Limits from the status line</b><span class="note" data-i18n="set.slNote"></span><span class="note ok" id="slNote"></span></div>
+                  <button class="ghost" id="slBtn"></button>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <h2 data-i18n="set.guard">Agent guard (CLI &amp; MCP)</h2>
+                <div class="set-row">
+                  <div class="set-label"><b data-i18n="set.guardTitle">Let agents see your limits</b><span class="note" data-i18n="set.guardNote"></span><code>tallyo-cli check --max 90</code> · <code>tallyo-cli mcp</code><span class="note ok" id="mcpNote"></span></div>
+                  <button class="ghost" id="mcpCopy" data-i18n="set.mcpCopy">Copy MCP config</button>
+                </div>
+              </div>
+
+              <div class="set-card">
+                <h2 data-i18n="set.updates">Updates</h2>
+                <label class="set-row switch-row">
+                  <div class="set-label"><b data-i18n="set.updateCheck">Check for new versions</b><span class="note" data-i18n="set.updateNote"></span><span class="note ok" id="updNote"></span></div>
+                  <input type="checkbox" class="toggle-sw" id="setUpdates">
+                </label>
+                <div class="set-row"><div class="set-label"><span class="note" id="verText"></span><span class="note ver-links"><button type="button" class="link" id="openWhatsNew" data-i18n="wn.btn">What’s new</button> · <button type="button" class="link" id="openTour" data-i18n="tour.btn">App tour</button></span></div><div class="exp"><button class="ghost" id="updInstall" hidden data-i18n="upd.install">Update &amp; restart</button><button class="ghost" id="updCheck" data-i18n="upd.check">Check now</button></div></div>
+              </div>
+              <p class="note about"><span data-i18n="about.license"></span></p>
             </div>
           </div>
         </div>
-
-        <div class="set-card">
-          <h2 data-i18n="set.layout">Layout</h2>
-          <div class="set-row col">
-            <div class="set-label"><b data-i18n="set.tools">Tools</b><span class="note" data-i18n="set.toolsNote"></span></div>
-            <div class="order-list" id="toolOrder"></div>
-            <button class="link tools-all" id="toolsAll" aria-controls="toolOrder" aria-expanded="false" hidden></button>
-            <span class="note" id="toolsLimNote" hidden></span>
-            <span class="note" id="toolsBetaNote" hidden><span id="toolsBetaText"></span> <button class="link" id="toolsIssue">github.com/Invigio/tallyo/issues</button></span>
-          </div>
-          <div class="set-row col">
-            <div class="set-label"><b data-i18n="set.menu">Menu</b><span class="note" data-i18n="set.menuNote"></span></div>
-            <div class="order-list" id="navOrder"></div>
-          </div>
-          <div class="set-row col">
-            <div class="set-label"><b data-i18n="set.profiles">Extra accounts</b><span class="note" data-i18n="set.profilesNote"></span></div>
-            <div class="prof-list" id="profList"></div>
-            <div class="exp prof-add">
-              <select id="profTool" aria-label="Tool"><option value="claude">Claude Code</option><option value="codex">Codex</option></select>
-              <input type="text" id="profName" maxlength="30" data-i18n-ph="set.profNamePh" placeholder="Label (e.g. Work)">
-              <button class="ghost" id="profAdd" data-i18n="set.profAdd">Add folder</button>
-            </div>
-          </div>
-        </div>
-
-        <div class="set-card">
-          <h2 data-i18n="set.money">Money</h2>
-          <div class="set-row">
-            <div class="set-label"><b data-i18n="set.currency">Currency</b><span class="note" id="curNote"></span><span class="note" id="fxNote"></span></div>
-            <button class="lang-btn" id="curBtn" aria-haspopup="menu" aria-expanded="false"></button>
-          </div>
-
-          <div class="set-row">
-            <div class="set-label"><b data-i18n="set.daily">Daily budget</b><span class="note" data-i18n="set.budgetNote"></span></div>
-            <div class="money-input"><input type="number" id="setDaily" min="0" step="1" placeholder="0"><span class="cur-code"></span></div>
-          </div>
-          <div class="set-row">
-            <div class="set-label"><b data-i18n="set.monthly">Monthly budget</b><span class="note" data-i18n="set.budgetNote"></span></div>
-            <div class="money-input"><input type="number" id="setMonthly" min="0" step="1" placeholder="0"><span class="cur-code"></span></div>
-          </div>
-          <div class="set-row plans-row">
-            <div class="set-label"><b data-i18n="set.plans">Plan prices</b><span class="note" data-i18n="set.plansNote"></span></div>
-            <div class="plans" id="plansList"></div>
-          </div>
-        </div>
-
-        <div class="set-card">
-          <h2 data-i18n="set.behaviour">Behaviour</h2>
-          <div class="set-row">
-            <div class="set-label"><b data-i18n="set.close">Closing the window</b><span class="note" data-i18n="set.closeNote"></span></div>
-            <div class="seg" data-setting="closeAction">
-              <button data-v="tray" data-i18n="set.closeTray">Hide to tray</button><button data-v="quit" data-i18n="set.closeQuit">Quit</button>
-            </div>
-          </div>
-          <label class="set-row switch-row">
-            <div class="set-label"><b data-i18n="set.alerts">Notifications</b><span class="note" data-i18n="set.alertsNote2"></span></div>
-            <input type="checkbox" class="toggle-sw" id="setAlerts">
-          </label>
-          <div class="set-row">
-            <div class="set-label"><b data-i18n="set.alertAt">Warn at</b><span class="note" data-i18n="set.alertAtNote"></span></div>
-            <div class="money-input"><input type="text" id="setAlertAt" inputmode="numeric" placeholder="80, 95" aria-describedby="alertAtUnit"><span id="alertAtUnit">%</span></div>
-          </div>
-          <label class="set-row switch-row">
-            <div class="set-label"><b data-i18n="set.renew">Notify when a limit renews</b><span class="note" data-i18n="set.renewNote"></span></div>
-            <input type="checkbox" class="toggle-sw" id="setRenew">
-          </label>
-          <label class="set-row switch-row">
-            <div class="set-label"><b data-i18n="set.useIt">Remind me to use a limit before it renews</b><span class="note" data-i18n="set.useItNote"></span></div>
-            <input type="checkbox" class="toggle-sw" id="setUseIt">
-          </label>
-          <label class="set-row switch-row">
-            <div class="set-label"><b data-i18n="set.spike">Warn about an unusually expensive day</b><span class="note" data-i18n="set.spikeNote"></span></div>
-            <input type="checkbox" class="toggle-sw" id="setSpike">
-          </label>
-          <label class="set-row switch-row">
-            <div class="set-label"><b data-i18n="set.weekly">Weekly summary</b><span class="note" data-i18n="set.weeklyNote"></span></div>
-            <input type="checkbox" class="toggle-sw" id="setWeekly">
-          </label>
-          <label class="set-row switch-row">
-            <div class="set-label"><b data-i18n="set.status">Warn about provider outages</b><span class="note" data-i18n="set.statusNote"></span></div>
-            <input type="checkbox" class="toggle-sw" id="setStatus">
-          </label>
-          <label class="set-row switch-row">
-            <div class="set-label"><b data-i18n="set.trayRing">Limit ring on the tray icon</b><span class="note" data-i18n="set.trayRingNote"></span></div>
-            <input type="checkbox" class="toggle-sw" id="setTrayRing">
-          </label>
-          <label class="set-row switch-row" id="trayTextRow" hidden>
-            <div class="set-label"><b data-i18n="set.trayText">Show quota next to menu bar icon</b><span class="note" data-i18n="set.trayTextNote"></span></div>
-            <input type="checkbox" class="toggle-sw" id="setTrayText">
-          </label>
-          <label class="set-row switch-row" id="touchBarRow" hidden>
-            <div class="set-label"><b data-i18n="set.touchBar">MacBook Touch Bar</b><span class="note" data-i18n="set.touchBarNote"></span></div>
-            <input type="checkbox" class="toggle-sw" id="setTouchBar">
-          </label>
-          <label class="set-row switch-row">
-            <div class="set-label"><b data-i18n="set.notch">Top-edge pill (Notch HUD)</b><span class="note" data-i18n="set.notchNote"></span></div>
-            <input type="checkbox" class="toggle-sw" id="setNotch">
-          </label>
-          <label class="set-row switch-row">
-            <div class="set-label"><b data-i18n="set.context">Warn before context fills up</b><span class="note" data-i18n="set.contextNote"></span></div>
-            <input type="checkbox" class="toggle-sw" id="setContext">
-          </label>
-          <div class="set-row">
-            <div class="set-label"><b data-i18n="set.shortcut">Shortcut for the mini window</b><span class="note" data-i18n="set.shortcutNote"></span><span class="note warn-text" id="shortcutNote"></span></div>
-            <div class="exp"><input type="text" id="setShortcut" readonly data-i18n-ph="set.shortcutPh" placeholder="Press keys…"><button class="ghost" id="shortcutOff" data-i18n="set.shortcutOff">Off</button></div>
-          </div>
-          <label class="set-row switch-row" id="autoRow" hidden>
-            <div class="set-label"><b data-i18n="set.autostart">Start with the system</b><span class="note" data-i18n="set.autostartNote"></span></div>
-            <input type="checkbox" class="toggle-sw" id="setAuto">
-          </label>
-        </div>
-
-        <div class="set-card">
-          <h2 data-i18n="set.data">Your data</h2>
-          <div class="set-row">
-            <div class="set-label"><b data-i18n="set.export">Export</b><span class="note" data-i18n="set.exportNote"></span><span class="note ok" id="csvNote"></span></div>
-            <div class="exp"><div class="seg small" id="expPeriod"></div><button class="ghost" id="csvBtn"></button><button class="ghost" id="pngBtn" data-i18n="card.btn">Save image</button></div>
-          </div>
-          <div class="set-row">
-            <div class="set-label"><b data-i18n="set.folder">Folder</b><span class="note" data-i18n="set.dataNote"></span><code id="dataDir"></code></div>
-            <button class="ghost" id="openData" data-i18n="set.openData">Open folder</button>
-          </div>
-          <label class="set-row switch-row">
-            <div class="set-label"><b data-i18n="set.keep">Keep usage of deleted logs</b><span class="note" data-i18n="set.keepNote"></span></div>
-            <input type="checkbox" class="toggle-sw" id="setKeep">
-          </label>
-          <div class="set-row" id="archRow" hidden>
-            <div class="set-label"><span class="note" id="archNote"></span></div>
-            <button class="ghost" id="archClear" data-i18n="set.archClear">Clear archive</button>
-          </div>
-        </div>
-
-        <div class="set-card">
-          <h2 data-i18n="sync.title">Other computers</h2>
-          <div class="set-row">
-            <div class="set-label"><b data-i18n="sync.folder">Shared folder</b><span class="note" data-i18n="sync.note"></span><code id="syncDir"></code><span class="note warn" id="syncWarn" hidden></span></div>
-            <div class="exp"><button class="ghost" id="syncPick" data-i18n="sync.pick">Choose folder</button><button class="ghost" id="syncOff" data-i18n="sync.off" hidden>Stop sharing</button></div>
-          </div>
-          <div class="set-row">
-            <div class="set-label"><b data-i18n="sync.name">This computer's name</b></div>
-            <div class="money-input"><input type="text" id="syncName" maxlength="40" spellcheck="false"></div>
-          </div>
-          <div class="set-row" id="syncRow" hidden>
-            <div class="set-label"><b data-i18n="sync.list">Computers in the folder</b></div>
-            <div class="plans" id="syncList"></div>
-          </div>
-        </div>
-
-        <div class="set-card">
-          <h2 data-i18n="set.sl">Claude Code status line</h2>
-          <div class="set-row">
-            <div class="set-label"><b data-i18n="set.slTitle">Limits from the status line</b><span class="note" data-i18n="set.slNote"></span><span class="note ok" id="slNote"></span></div>
-            <button class="ghost" id="slBtn"></button>
-          </div>
-        </div>
-
-        <div class="set-card">
-          <h2 data-i18n="set.guard">Agent guard (CLI &amp; MCP)</h2>
-          <div class="set-row">
-            <div class="set-label"><b data-i18n="set.guardTitle">Let agents see your limits</b><span class="note" data-i18n="set.guardNote"></span><code>tallyo-cli check --max 90</code> · <code>tallyo-cli mcp</code><span class="note ok" id="mcpNote"></span></div>
-            <button class="ghost" id="mcpCopy" data-i18n="set.mcpCopy">Copy MCP config</button>
-          </div>
-        </div>
-
-        <div class="set-card">
-          <h2 data-i18n="set.updates">Updates</h2>
-          <label class="set-row switch-row">
-            <div class="set-label"><b data-i18n="set.updateCheck">Check for new versions</b><span class="note" data-i18n="set.updateNote"></span><span class="note ok" id="updNote"></span></div>
-            <input type="checkbox" class="toggle-sw" id="setUpdates">
-          </label>
-          <div class="set-row"><div class="set-label"><span class="note" id="verText"></span><span class="note ver-links"><button type="button" class="link" id="openWhatsNew" data-i18n="wn.btn">What’s new</button> · <button type="button" class="link" id="openTour" data-i18n="tour.btn">App tour</button></span></div><div class="exp"><button class="ghost" id="updInstall" hidden data-i18n="upd.install">Update &amp; restart</button><button class="ghost" id="updCheck" data-i18n="upd.check">Check now</button></div></div>
-        </div>
-        <p class="note about"><span data-i18n="about.license"></span></p>
       </section>
     </div>
   </div>
@@ -336,6 +415,7 @@
 <div id="tourSpot" class="tour-spot" aria-hidden="true" hidden></div>
 <div id="tourCard" class="tour-card" role="dialog" aria-modal="false" aria-labelledby="tourTitle" hidden></div>
 <dialog id="whatsNew" class="wn-dlg" closedby="any" aria-labelledby="wnTitle"></dialog>
+<dialog id="curPrompt" class="wn-dlg cur-prompt" closedby="any" aria-labelledby="curPromptTitle"></dialog>
 <script src="bridge.js"></script>
 <script src="i18n.js"></script>
 <script src="i18n-more.js"></script>

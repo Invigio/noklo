@@ -121,6 +121,8 @@ pub struct Settings {
     pub context_alerts: bool,
     /// Extra account config folders for Claude Code and Codex (e.g. Work vs Personal).
     pub profiles: Vec<ToolProfile>,
+    /// Automatically match currency to language (silent + undo for single-currency languages, prompt for multi-currency).
+    pub auto_currency: bool,
     /// Whether the interactive onboarding tour has been shown/completed.
     pub tour_done: bool,
     /// Last `major.minor` release highlights shown to the user (e.g. "0.3").
@@ -255,6 +257,7 @@ impl Default for Settings {
             notch_bar: false,
             context_alerts: true,
             profiles: Vec::new(),
+            auto_currency: true,
             tour_done: false,
             seen_version: String::new(),
         }
@@ -1321,6 +1324,11 @@ mod tests {
         let s = merge_settings(&Settings::default(), &json!({"tourDone": true, "seenVersion": " 0.3<script>! "}));
         assert!(s.tour_done);
         assert_eq!(s.seen_version, "0.3script");
+        assert!(s.auto_currency);
+        let empty: Settings = serde_json::from_str("{}").unwrap();
+        assert!(empty.auto_currency);
+        let off = merge_settings(&Settings::default(), &json!({"autoCurrency": false}));
+        assert!(!off.auto_currency);
     }
 
     #[test]

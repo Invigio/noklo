@@ -179,7 +179,7 @@ const CONSISTENCY = `(async () => {
     if (on && Math.abs(parseFloat(th.style.width) - on.offsetWidth) > 1) bad.push('period thumb width out of sync');
   }
   const back = (await tt.getState()).settings, front = state.data.settings;
-  for (const k of ['language', 'theme', 'currency', 'closeAction', 'alerts', 'renewAlerts', 'dailyBudget', 'projectGroups', 'keepHistory', 'useItAlerts', 'spikeAlerts', 'weeklySummary', 'statusAlerts', 'trayRing', 'alertAt', 'plans', 'planCurrencies', 'limitsOff', 'notes', 'touchBar', 'trayText', 'notchBar', 'contextAlerts', 'profiles', 'tourDone', 'seenVersion'])
+  for (const k of ['language', 'theme', 'currency', 'autoCurrency', 'closeAction', 'alerts', 'renewAlerts', 'dailyBudget', 'projectGroups', 'keepHistory', 'useItAlerts', 'spikeAlerts', 'weeklySummary', 'statusAlerts', 'trayRing', 'alertAt', 'plans', 'planCurrencies', 'limitsOff', 'notes', 'touchBar', 'trayText', 'notchBar', 'contextAlerts', 'profiles', 'tourDone', 'seenVersion'])
     if (JSON.stringify(back[k]) !== JSON.stringify(front[k])) bad.push('setting ' + k + ': screen ' + JSON.stringify(front[k]) + ' / saved ' + JSON.stringify(back[k]));
   for (const seg of document.querySelectorAll('.seg[data-setting]')) {
     const on = [...seg.querySelectorAll('button[aria-pressed="true"]')].map(b => b.dataset.v);
@@ -349,7 +349,10 @@ async function main() {
   // or Korean also makes the browser load the system fonts for those scripts (~80 ms, measured), once per run
   await scenario('currencies: list with favourites', async () => {
     for (let i = 0; i < N(30); i++) {
-      if (i % 10 === 0) await goto(i % 20 ? 'settings' : 'overview'); // the top-bar list lives on Overview, the other in Settings
+      if (i % 10 === 0) {
+        await goto(i % 20 ? 'settings' : 'overview'); // the top-bar list lives on Overview, the other in Settings
+        if (i % 20) await click('.set-tab[data-tab="currency"]');
+      }
       const btn = (await js('state.view')) === 'settings' ? '#curBtn' : '#curSwitch';
       await click(btn);
       if (await js(`$('picker').hidden`)) await click(btn);
@@ -369,9 +372,24 @@ async function main() {
     if (!r.btn.includes(r.cur) && !r.btn.includes(await js('curSymbol(currency())'))) throw new Error('top bar shows ' + r.btn);
   });
   await goto('settings');
+  await scenario('settings tabs & currency regions', async () => {
+    for (const tab of ['currency', 'tools', 'alerts', 'data', 'integrations', 'general']) {
+      await click(`.set-tab[data-tab="${tab}"]`);
+      const shown = await js(`!$('set-pane-${tab}').hidden`);
+      if (!shown) throw new Error('settings tab did not open: ' + tab);
+    }
+    await click('.set-tab[data-tab="currency"]');
+    for (const reg of ['lang', '150', '019', '142', '145', '002', '009', 'all']) {
+      await click(`#curBrowserRegions [data-cb-reg="${reg}"]`);
+      const cnt = await js(`document.querySelectorAll('#curBrowserGrid .cur-tile').length`);
+      if (!cnt) throw new Error('empty currency region: ' + reg);
+    }
+  }, { once: true, ackOnce: 200 });
+  await click('.set-tab[data-tab="alerts"]');
   await scenario('settings spam (switches)', async () => {
     for (let i = 0; i < N(120); i++) await click(i % 2 ? '#setAlerts' : '#setRenew');
   });
+  await click('.set-tab[data-tab="currency"]');
   await scenario('budget typing', async () => {
     for (let i = 0; i < N(40); i++) {
       await click('#setDaily');
