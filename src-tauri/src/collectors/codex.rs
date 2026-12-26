@@ -6,15 +6,26 @@ fn codex_home() -> PathBuf {
     std::env::var("CODEX_HOME").map(PathBuf::from).unwrap_or_else(|_| home().join(".codex"))
 }
 
+fn codex_roots() -> Vec<PathBuf> {
+    let mut roots = vec![codex_home()];
+    for (_, dir) in extra_profiles("codex") {
+        if !roots.contains(&dir) {
+            roots.push(dir);
+        }
+    }
+    roots
+}
+
 pub fn watch_codex() -> Vec<(PathBuf, bool)> {
-    let h = codex_home();
-    vec![(h.join("sessions"), true), (h.join("archived_sessions"), true)]
+    codex_roots().into_iter().flat_map(|h| [(h.join("sessions"), true), (h.join("archived_sessions"), true)]).collect()
 }
 
 pub fn codex_files() -> Vec<FileRef> {
     let mut acc = Vec::new();
-    for d in ["sessions", "archived_sessions"] {
-        walk(&codex_home().join(d), &|n| n.ends_with(".jsonl") || n.ends_with(".jsonl.zst"), &mut acc);
+    for h in codex_roots() {
+        for d in ["sessions", "archived_sessions"] {
+            walk(&h.join(d), &|n| n.ends_with(".jsonl") || n.ends_with(".jsonl.zst"), &mut acc);
+        }
     }
     acc.into_iter().map(|f| FileRef { app: "codex", sig: sig(std::slice::from_ref(&f)), file: f, min_interval_ms: 0 }).collect()
 }
@@ -40,6 +51,7 @@ pub fn parse_codex(file: &Path) -> Result<Parsed, String> {
     let text = String::from_utf8_lossy(&buf);
     let mut model = "gpt-unknown".to_string();
     let (mut limits, mut cwd, mut ctx_win, mut last_ctx): (Option<Value>, Option<String>, Option<u64>, u64) = (None, None, None, 0);
+    let mut branch: Option<String> = None;
     let mut records: Vec<(i64, String, Value, Option<String>)> = Vec::new();
     let mut counts: Vec<(i64, String, Value, Option<u64>)> = Vec::new();
     let mut tools: std::collections::BTreeMap<String, u32> = Default::default();
@@ -52,13 +64,25 @@ pub fn parse_codex(file: &Path) -> Result<Parsed, String> {
         let ty = o.get("type").and_then(Value::as_str).unwrap_or("");
         let pm = p.get("model").and_then(Value::as_str);
         match ty {
-            "turn_context" if pm.is_some() => {
-                model = pm.unwrap().to_string();
+            "turn_context" => {
+                if let Some(m) = pm {
+                    model = m.to_string();
+                }
                 if let Some(c) = p.get("cwd").and_then(Value::as_str) {
                     cwd = Some(c.to_string());
                 }
+                if let Some(b) = p.pointer("/git/branch").or_else(|| p.get("git_branch")).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty() && *s != "HEAD") {
+                    branch = Some(b.to_string());
+                }
             }
-            "session_meta" if pm.is_some() => model = pm.unwrap().to_string(),
+            "session_meta" => {
+                if let Some(m) = pm {
+                    model = m.to_string();
+                }
+                if let Some(b) = p.pointer("/git/branch").or_else(|| p.get("git_branch")).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty() && *s != "HEAD") {
+                    branch = Some(b.to_string());
+                }
+            }
             "response_item" => {
                 // tool calls: function_call (shell, MCP tools...), custom_tool_call (apply_patch), local_shell_call
                 let name = match p.get("type").and_then(Value::as_str) {
@@ -119,7 +143,7 @@ pub fn parse_codex(file: &Path) -> Result<Parsed, String> {
         }
     }
     let project = cwd.as_deref().and_then(basename);
-    let session = events.last().map(|l| Session { id: None, project: project.clone(), title: None, last_ts: l.0, model: l.1.clone(), context: last_ctx, context_window: ctx_win, calls: events.len(), tools: tools.clone(), usage: Default::default() });
+    let session = events.last().map(|l| Session { id: None, project: project.clone(), title: None, last_ts: l.0, model: l.1.clone(), context: last_ctx, context_window: ctx_win, calls: events.len(), tools: tools.clone(), usage: Default::default(), branch });
     Ok(Parsed { events, meta: Meta { project, session, codex_limits: limits, sessions: Vec::new() } })
 }
 

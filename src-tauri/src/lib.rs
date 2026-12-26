@@ -7,12 +7,14 @@ mod engine;
 mod fx;
 mod i18n;
 mod limits;
+mod optimize;
 mod prices;
 mod protobuf;
 mod status;
 mod statusline;
 mod sync;
 mod tools;
+mod touchbar;
 mod trayicon;
 mod updates;
 
@@ -41,6 +43,8 @@ struct Shell {
     update: Mutex<Value>,
     /// Sync folder approved by the user via the native picker (or loaded from settings on startup).
     approved_sync_dir: Mutex<Option<String>>,
+    /// Profile folders approved via the native picker (or loaded from settings on startup).
+    approved_profile_dirs: Mutex<std::collections::HashSet<String>>,
 }
 
 impl Shell {
@@ -174,25 +178,61 @@ fn update_tray(app: &AppHandle) {
     let text: String = lines.join("\n").chars().take(127).collect(); // Windows caps tray tooltips at 127 chars
     if let Some(tray) = app.tray_by_id("main") {
         let _ = tray.set_tooltip(Some(&text));
-        // the ring: only redrawn when the rounded % (or on/off) changes
-        static LAST: Mutex<Option<Option<i64>>> = Mutex::new(None);
-        let lims: Vec<(String, limits::ToolLimits)> = lim_map.into_iter().collect();
-        let pct = if s.tray_ring { trayicon::tightest_pct(&lims, &s.limits_off, now) } else { None };
-        let key = pct.map(|p| p.round() as i64);
+        // Compact title beside the icon (macOS menu bar; harmless no-op elsewhere).
+        let (short_p, long_p) = trayicon::tightest_pair(&lim_map.iter().map(|(k, v)| (k.clone(), v.clone())).collect::<Vec<_>>(), &s.limits_off, now);
+        #[cfg(target_os = "macos")]
+        {
+            let title = if s.tray_text {
+                match (short_p, long_p) {
+                    (Some(p), _) => format!("{}% · {}", p.round() as i64, money(e, cost)),
+                    (None, Some(p)) => format!("{}% · {}", p.round() as i64, money(e, cost)),
+                    (None, None) => money(e, cost),
+                }
+            } else {
+                String::new()
+            };
+            let _ = tray.set_title(Some(title.as_str()));
+        }
+        // Dual concentric rings: inner = 5h/daily, outer = weekly/monthly. Only redrawn when rounded pair changes.
+        type TrayRingKey = (bool, Option<i64>, Option<i64>);
+        static LAST: Mutex<Option<TrayRingKey>> = Mutex::new(None);
+        let key = (s.tray_ring, short_p.map(|p| p.round() as i64), long_p.map(|p| p.round() as i64));
         let mut last = LAST.lock().unwrap();
         if *last != Some(key) {
             *last = Some(key);
             if let Some(base) = app.default_window_icon() {
-                let img = match pct {
-                    Some(p) => tauri::image::Image::new_owned(trayicon::ring(base.rgba(), base.width(), base.height(), 32, p), 32, 32),
-                    None => base.clone().to_owned(),
+                let img = if s.tray_ring && (short_p.is_some() || long_p.is_some()) {
+                    tauri::image::Image::new_owned(trayicon::dual_ring(base.rgba(), base.width(), base.height(), 32, short_p, long_p), 32, 32)
+                } else {
+                    base.clone().to_owned()
                 };
                 let _ = tray.set_icon(Some(img));
             }
         }
+        // MacBook Pro Touch Bar Control Strip update (no-op on Windows/Linux/--features mas).
+        let ctx_warn = !e.high_context_sessions(now).is_empty();
+        let tight = short_p.into_iter().chain(long_p).max_by(f64::total_cmp);
+        let pill = match tight {
+            Some(p) => format!("{}{}% · {}", if ctx_warn { "⚠ " } else { "" }, p.round() as i64, money(e, cost)),
+            None => format!("{}{}", if ctx_warn { "⚠ " } else { "" }, money(e, cost)),
+        };
+        let mut tb_items: Vec<String> = Vec::new();
+        for t in tools::all() {
+            if s.limits_off.iter().any(|x| x == t.id) || !engine::tool_visible(&s, t.id) {
+                continue;
+            }
+            if let Some(l2) = lim_map.get(t.id) {
+                if let Some(w) = l2.windows.iter().flatten().filter(|w| !w.paused && w.resets_at.is_none_or(|r| r > now)).max_by(|a, b| a.used_pct.total_cmp(&b.used_pct)) {
+                    tb_items.push(format!("{} {}%", t.name, w.used_pct.round() as i64));
+                }
+            }
+        }
+        tb_items.push(format!("{}: {}", i18n::t(&l, "tray.today"), money(e, cost)));
+        touchbar::update(app, s.touch_bar, pill, tb_items);
     }
     check_budgets(app, cost, from);
     check_spike(app, cost, from);
+    check_context(app);
     // status.json for other programs and tallyo-cli
     let mon = {
         use chrono::Datelike;
@@ -271,6 +311,62 @@ fn check_spike(app: &AppHandle, today_usd: f64, day_start: i64) {
     notify(app, &i18n::t(&l, "notify.spike").replace("{x}", &x), &i18n::t(&l, "notify.spikeBody").replace("{today}", &money(e, today_usd)).replace("{usual}", &money(e, usual)));
 }
 
+/// Buckets `resets_at` to the nearest 5 minutes so 1–5s jitter from provider APIs never re-fires alerts.
+pub(crate) fn alert_period_bucket(resets_at: Option<i64>) -> String {
+    resets_at.map(|r| ((r.saturating_add(150_000)) / 300_000).to_string()).unwrap_or_default()
+}
+
+fn check_context(app: &AppHandle) {
+    let shell = app.state::<Shell>();
+    let e = &shell.engine;
+    if !e.settings().context_alerts {
+        return;
+    }
+    let hot = e.high_context_sessions(prices::now_ms());
+    if hot.is_empty() {
+        return;
+    }
+    let l = shell.lang(app);
+    let mut prefs = shell.prefs.lock().unwrap();
+    if !prefs["contextSeen"].is_object() {
+        prefs["contextSeen"] = json!({});
+    }
+    let now = prices::now_ms();
+    let mut to_notify = Vec::new();
+    for (tool, id, title, _ctx, _win, pct) in hot {
+        let key = format!("{tool}|{id}");
+        let last_seen = prefs["contextSeen"][&key].as_i64().unwrap_or(0);
+        if now - last_seen < 30 * 60_000 {
+            continue;
+        }
+        prefs["contextSeen"][&key] = json!(now);
+        to_notify.push((tool, title, pct));
+    }
+    if let Some(m) = prefs["contextSeen"].as_object_mut() {
+        if m.len() > 100 {
+            let mut entries: Vec<(String, i64)> = m.iter().map(|(k, v)| (k.clone(), v.as_i64().unwrap_or(0))).collect();
+            entries.sort_by_key(|(_, ts)| *ts);
+            let drop_n = entries.len() - 100;
+            for (k, _) in entries.into_iter().take(drop_n) {
+                m.remove(&k);
+            }
+        }
+    }
+    drop(prefs);
+    if !to_notify.is_empty() {
+        shell.save_prefs();
+        for (tool, title, pct) in to_notify {
+            let t_name = tools::name(&tool);
+            let name = if title.is_empty() { t_name.to_string() } else { title };
+            notify(
+                app,
+                &i18n::t(&l, "notify.context").replace("{tool}", t_name).replace("{pct}", &pct.to_string()),
+                &i18n::t(&l, "notify.contextBody").replace("{name}", &name),
+            );
+        }
+    }
+}
+
 fn on_limits(app: &AppHandle) {
     let shell = app.state::<Shell>();
     let e = &shell.engine;
@@ -292,7 +388,7 @@ fn on_limits(app: &AppHandle) {
             let key = format!("{tool}|{}|{}", w.kind, w.scope.clone().unwrap_or_default());
             let prev = prefs["alertSeen"][&key].clone();
             let level = engine::alert_level(w.used_pct, &levels) as i64;
-            let period = w.resets_at.map(|r| r.to_string()).unwrap_or_default();
+            let period = alert_period_bucket(w.resets_at);
             let tool_name = tools::name(&tool);
             if alerts {
                 let prev_level = prev["level"].as_i64().unwrap_or(0);
@@ -519,6 +615,38 @@ fn set_mini(app: &AppHandle, open: bool) {
     refresh_tray_menu(app);
 }
 
+fn set_notch(app: &AppHandle, open: bool) {
+    if !open {
+        if let Some(n) = app.get_webview_window("notch") {
+            let _ = n.destroy();
+        }
+        return;
+    }
+    if app.get_webview_window("notch").is_some() {
+        return;
+    }
+    let (w, h) = (272.0, 32.0);
+    let mut b = tauri::WebviewWindowBuilder::new(app, "notch", WebviewUrl::App("index.html".into()))
+        .initialization_script("window.__TT_NOTCH__ = true;")
+        .additional_browser_args(BROWSER_ARGS)
+        .title("Tallyo Notch")
+        .inner_size(w, h)
+        .resizable(false)
+        .decorations(false)
+        .always_on_top(true)
+        .skip_taskbar(true)
+        .visible_on_all_workspaces(true);
+    if let Some(m) = app.primary_monitor().ok().flatten() {
+        let sf = m.scale_factor();
+        let size = m.size().to_logical::<f64>(sf);
+        let pos = m.position().to_logical::<f64>(sf);
+        b = b.position(pos.x + (size.width - w) / 2.0, pos.y);
+    }
+    if let Ok(win) = b.build() {
+        let _ = win.show();
+    }
+}
+
 fn theme_of(app: &AppHandle) -> Option<tauri::Theme> {
     match app.state::<Shell>().engine.settings().theme.as_str() {
         "dark" => Some(tauri::Theme::Dark),
@@ -554,6 +682,17 @@ fn check_update(app: AppHandle, shell: State<Shell>) -> Value {
     *shell.update.lock().unwrap() = v.clone();
     v
 }
+/// Downloads, verifies (SHA-256 + optional Ed25519), installs the update (installer or portable), and restarts.
+#[tauri::command(async)]
+fn install_update(app: AppHandle, shell: State<Shell>) -> Result<(), String> {
+    let upd = shell.update.lock().unwrap().clone();
+    let app_ev = app.clone();
+    updates::download_and_install(&upd, move |stage, pct| {
+        let _ = app_ev.emit("tt:update-progress", json!({ "stage": stage, "pct": pct }));
+    })?;
+    app.exit(0);
+    Ok(())
+}
 #[tauri::command]
 fn get_rules(shell: State<Shell>) -> Value {
     shell.engine.prices.rules()
@@ -579,6 +718,13 @@ fn set_settings(app: AppHandle, shell: State<Shell>, patch: Value) -> Value {
                 obj.remove("syncDir");
             }
         }
+        if let Some(arr) = obj.get_mut("profiles").and_then(Value::as_array_mut) {
+            let approved = shell.approved_profile_dirs.lock().unwrap();
+            arr.retain(|p| {
+                let Some(dir) = p.get("dir").and_then(Value::as_str).map(str::trim) else { return false };
+                !dir.is_empty() && (approved.contains(dir) || before.profiles.iter().any(|bp| bp.dir == dir))
+            });
+        }
     }
     let s = shell.engine.set_settings(&sanitized);
     if s == before {
@@ -590,13 +736,18 @@ fn set_settings(app: AppHandle, shell: State<Shell>, patch: Value) -> Value {
     if s.theme != before.theme {
         apply_theme(&app);
     }
+    if s.notch_bar != before.notch_bar {
+        set_notch(&app, s.notch_bar);
+    }
     let v = serde_json::to_value(&s).unwrap_or(Value::Null);
     let _ = app.emit("tt:settings", v.clone());
-    if (s.language, s.currency.as_str(), s.daily_budget, s.monthly_budget, s.alerts) != (before.language.clone(), before.currency.as_str(), before.daily_budget, before.monthly_budget, before.alerts) {
+    if (s.language, s.currency.as_str(), s.daily_budget, s.monthly_budget, s.alerts, s.tray_ring, s.tray_text, s.touch_bar)
+        != (before.language.clone(), before.currency.as_str(), before.daily_budget, before.monthly_budget, before.alerts, before.tray_ring, before.tray_text, before.touch_bar)
+    {
         let a = app.clone();
         std::thread::spawn(move || update_tray(&a)); // totals over all rows: not on the caller's time
     }
-    if (&s.sync_dir, &s.machine_name) != (&before.sync_dir, &before.machine_name) {
+    if (&s.sync_dir, &s.machine_name, &s.profiles) != (&before.sync_dir, &before.machine_name, &before.profiles) {
         let a = app.clone();
         std::thread::spawn(move || {
             a.state::<Shell>().engine.scan(); // reads the other computers and writes ours
@@ -701,6 +852,15 @@ fn pick_sync_dir(app: AppHandle, shell: State<Shell>) -> Option<String> {
     let path = d.blocking_pick_folder()?.into_path().ok()?;
     let s: String = path.to_string_lossy().into();
     *shell.approved_sync_dir.lock().unwrap() = Some(s.clone());
+    Some(s)
+}
+/// Picks an extra account config folder for Claude Code or Codex (Settings → Layout → Tools).
+#[tauri::command(async)]
+fn pick_profile_dir(app: AppHandle, shell: State<Shell>) -> Option<String> {
+    let l = shell.lang(&app);
+    let path = app.dialog().file().set_title(i18n::t(&l, "dialog.syncDir")).blocking_pick_folder()?.into_path().ok()?;
+    let s: String = path.to_string_lossy().into();
+    shell.approved_profile_dirs.lock().unwrap().insert(s.clone());
     Some(s)
 }
 /// Drops the usage kept from deleted logs (Settings → Your data). Returns how many logs it was.
@@ -938,6 +1098,7 @@ fn dump_state(path: &str) {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    updates::cleanup_old_binaries();
     let args: Vec<String> = std::env::args().collect();
     // Claude Code's status line (installed from Settings): read stdin, save the limits, print a line, exit.
     if args.iter().any(|a| a == "--statusline") {
@@ -975,7 +1136,7 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, tool_login, check_update, clear_archive, pick_sync_dir, statusline_status, statusline_set, export_csv, save_png, save_csv, open_data_dir, get_autostart, set_autostart, mini, app_info, win_action])
+        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, tool_login, check_update, install_update, clear_archive, pick_sync_dir, pick_profile_dir, statusline_status, statusline_set, export_csv, save_png, save_csv, open_data_dir, get_autostart, set_autostart, mini, app_info, win_action])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() != "main" {
@@ -996,7 +1157,15 @@ pub fn run() {
             let prefs_file = dir.join("window.json");
             let prefs = std::fs::read_to_string(&prefs_file).ok().and_then(|s| serde_json::from_str(&s).ok()).filter(Value::is_object).unwrap_or_else(|| json!({}));
             let init_sync = engine.settings().sync_dir;
-            app.manage(Shell { engine, prefs: Mutex::new(prefs), prefs_file, update: Mutex::new(Value::Null), approved_sync_dir: Mutex::new((!init_sync.is_empty()).then_some(init_sync)) });
+            let init_profiles: std::collections::HashSet<String> = engine.settings().profiles.into_iter().map(|p| p.dir).collect();
+            app.manage(Shell {
+                engine,
+                prefs: Mutex::new(prefs),
+                prefs_file,
+                update: Mutex::new(Value::Null),
+                approved_sync_dir: Mutex::new((!init_sync.is_empty()).then_some(init_sync)),
+                approved_profile_dirs: Mutex::new(init_profiles),
+            });
 
             let _ = apply_shortcut(&handle);
             let shell = app.state::<Shell>();
@@ -1031,6 +1200,9 @@ pub fn run() {
                 .build(app)?;
 
             apply_theme(&handle);
+            if shell.engine.settings().notch_bar {
+                set_notch(&handle, true);
+            }
             let mini_open = shell.prefs.lock().unwrap()["miniOpen"].as_bool() == Some(true);
             if !start_hidden {
                 if mini_open { set_mini(&handle, true) } else { show_main(&handle) }
@@ -1060,5 +1232,14 @@ mod shortcut_tests {
             assert!(Shortcut::from_str(s).is_ok(), "{s}");
         }
         assert!(Shortcut::from_str("Ctrl+Alt+NotAKey").is_err());
+    }
+
+    #[test]
+    fn alert_period_buckets_jitter() {
+        let base = 1_800_000_000_000i64;
+        assert_eq!(super::alert_period_bucket(Some(base)), super::alert_period_bucket(Some(base + 2_000)));
+        assert_eq!(super::alert_period_bucket(Some(base)), super::alert_period_bucket(Some(base - 2_000)));
+        assert_ne!(super::alert_period_bucket(Some(base)), super::alert_period_bucket(Some(base + 6 * 60_000)));
+        assert_eq!(super::alert_period_bucket(None), "");
     }
 }

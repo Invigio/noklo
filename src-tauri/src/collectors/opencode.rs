@@ -240,7 +240,7 @@ fn parse_json(file: &Path) -> Result<Parsed, String> {
     let stem = file.file_stem().and_then(|s| s.to_str()).unwrap_or("unknown");
     let key = format!("opencode:{}", m.id.clone().unwrap_or_else(|| format!("json:{sid}/{stem}")));
     let project = project_name(m.root.as_deref());
-    let session = Session { tools: Default::default(), id: Some(sid), project: project.clone(), title: None, last_ts: m.ts, model: m.model.clone(), context: m.t.0 + m.t.2, context_window: None, calls: 1, usage: Default::default() };
+    let session = Session { tools: Default::default(), id: Some(sid), project: project.clone(), title: None, last_ts: m.ts, model: m.model.clone(), context: m.t.0 + m.t.2, context_window: None, calls: 1, usage: Default::default(), branch: None };
     Ok(Parsed { events: vec![event(&m, key, None)], meta: Meta { project, session: Some(session), codex_limits: None, sessions: Vec::new() } })
 }
 

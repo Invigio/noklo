@@ -8,7 +8,7 @@ use crate::prices::now_ms;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use std::time::Duration;
 
@@ -203,6 +203,33 @@ fn http_status(e: &ureq::Error) -> Option<u16> {
 
 pub fn codex() -> ToolLimits {
     let base = std::env::var("CODEX_HOME").map(PathBuf::from).unwrap_or_else(|_| home().join(".codex"));
+    let mut main = codex_from_dir(&base);
+    for (name, dir) in crate::collectors::extra_profiles("codex") {
+        let extra = codex_from_dir(&dir);
+        if extra.status == "ok" {
+            let extra_ws: Vec<Window> = extra
+                .windows
+                .unwrap_or_default()
+                .into_iter()
+                .map(|mut w| {
+                    w.scope = Some(match w.scope {
+                        Some(s) => format!("{name} · {s}"),
+                        None => name.clone(),
+                    });
+                    w
+                })
+                .collect();
+            if main.status == "ok" {
+                main.windows.get_or_insert_with(Vec::new).extend(extra_ws);
+            } else {
+                main = ToolLimits { windows: Some(extra_ws), ..extra };
+            }
+        }
+    }
+    main
+}
+
+fn codex_from_dir(base: &Path) -> ToolLimits {
     let Some(auth) = read_json(&base.join("auth.json")) else { return status("login") };
     let (Some(token), account) = (auth.pointer("/tokens/access_token").and_then(Value::as_str), auth.pointer("/tokens/account_id").and_then(Value::as_str).unwrap_or("")) else { return status("login") };
     let res = agent(15).get("https://chatgpt.com/backend-api/wham/usage").set("Authorization", &format!("Bearer {token}")).set("ChatGPT-Account-Id", account).set("User-Agent", "codex_cli_rs").call();
@@ -342,16 +369,40 @@ fn claude_credentials() -> Option<Value> {
 }
 
 /// Claude limits: the OAuth usage endpoint, with the latest status-line reading laid over it (see statusline.rs).
+/// Extra account folders configured in Settings → Layout → Tools are polled too, with scopes prefixed by profile name.
 pub fn claude() -> ToolLimits {
-    let r = claude_oauth();
-    match crate::statusline::read() {
+    let r = claude_oauth_from_cred(claude_credentials());
+    let mut main = match crate::statusline::read() {
         Some(sl) => crate::statusline::overlay(r, &sl, now_ms()),
         None => r,
+    };
+    for (name, dir) in crate::collectors::extra_profiles("claude") {
+        let extra = claude_oauth_from_cred(read_json(&dir.join(".credentials.json")));
+        if extra.status == "ok" {
+            let extra_ws: Vec<Window> = extra
+                .windows
+                .unwrap_or_default()
+                .into_iter()
+                .map(|mut w| {
+                    w.scope = Some(match w.scope {
+                        Some(s) => format!("{name} · {s}"),
+                        None => name.clone(),
+                    });
+                    w
+                })
+                .collect();
+            if main.status == "ok" {
+                main.windows.get_or_insert_with(Vec::new).extend(extra_ws);
+            } else {
+                main = ToolLimits { windows: Some(extra_ws), ..extra };
+            }
+        }
     }
+    main
 }
 
-fn claude_oauth() -> ToolLimits {
-    let Some(cred) = claude_credentials() else { return status("login") };
+fn claude_oauth_from_cred(cred: Option<Value>) -> ToolLimits {
+    let Some(cred) = cred else { return status("login") };
     let o = cred.get("claudeAiOauth").cloned().unwrap_or(Value::Null);
     let Some(token) = o.get("accessToken").and_then(Value::as_str) else { return status("login") };
     let plan = o.get("subscriptionType").and_then(Value::as_str).map(str::to_string);
@@ -564,8 +615,156 @@ fn post_json(url: &str, token: &str, body: &Value) -> Result<Value, HttpErr> {
     agent(15).post(url).set("Authorization", &format!("Bearer {token}")).set("Content-Type", "application/json").send_json(body.clone()).map_err(to_http_err)?.into_json::<Value>().map_err(|e| HttpErr::Net(e.to_string()))
 }
 
+static GEMINI_MEM: Mutex<Option<(u64, String, i64)>> = Mutex::new(None);
+
+fn hash_str(s: &str) -> u64 {
+    use std::hash::{Hash, Hasher};
+    let mut h = std::collections::hash_map::DefaultHasher::new();
+    s.hash(&mut h);
+    h.finish()
+}
+
+/// Discovers Gemini CLI's OAuth client_id / client_secret from environment overrides or the local Gemini CLI
+/// package's `oauth2.js`. Zero hardcoded credentials in source code.
+fn discover_gemini_oauth_client() -> Option<(String, String)> {
+    if let (Ok(id), Ok(sec)) = (std::env::var("GEMINI_OAUTH_CLIENT_ID"), std::env::var("GEMINI_OAUTH_CLIENT_SECRET")) {
+        let (id, sec) = (id.trim(), sec.trim());
+        if !id.is_empty() && !sec.is_empty() {
+            return Some((id.to_string(), sec.to_string()));
+        }
+    }
+    let mut candidates = Vec::new();
+    if let Ok(p) = std::env::var("GEMINI_OAUTH2_JS_PATH") {
+        let p = p.trim();
+        if !p.is_empty() {
+            candidates.push(PathBuf::from(p));
+        }
+    }
+    let rel = Path::new("node_modules/@google/gemini-cli/node_modules/@google/gemini-cli-core/dist/src/code_assist/oauth2.js");
+    if let Some(d) = dirs::data_dir() {
+        candidates.push(d.join("npm").join(rel));
+    }
+    for root in ["/opt/homebrew/opt/gemini-cli/libexec/lib", "/usr/local/opt/gemini-cli/libexec/lib", "/usr/lib", "/usr/local/lib"] {
+        candidates.push(Path::new(root).join(rel));
+    }
+    static RE_ID: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    static RE_SEC: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+    let re_id = RE_ID.get_or_init(|| regex::Regex::new(r#"OAUTH_CLIENT_ID\s*=\s*['"]([^'"]+)['"]"#).unwrap());
+    let re_sec = RE_SEC.get_or_init(|| regex::Regex::new(r#"OAUTH_CLIENT_SECRET\s*=\s*['"]([^'"]+)['"]"#).unwrap());
+    for p in candidates {
+        let Ok(txt) = std::fs::read_to_string(&p) else { continue };
+        if let (Some(id), Some(sec)) = (re_id.captures(&txt).and_then(|c| c.get(1)), re_sec.captures(&txt).and_then(|c| c.get(1))) {
+            return Some((id.as_str().to_string(), sec.as_str().to_string()));
+        }
+    }
+    None
+}
+
+fn refresh_gemini_token_http(refresh_token: &str) -> Option<(String, i64)> {
+    let (client_id, client_secret) = discover_gemini_oauth_client()?;
+    let resp = agent(15)
+        .post("https://oauth2.googleapis.com/token")
+        .send_form(&[
+            ("client_id", client_id.as_str()),
+            ("client_secret", client_secret.as_str()),
+            ("refresh_token", refresh_token),
+            ("grant_type", "refresh_token"),
+        ])
+        .ok()?
+        .into_json::<Value>()
+        .ok()?;
+    let access = resp.get("access_token").and_then(Value::as_str).filter(|s| !s.is_empty())?.to_string();
+    let expires_in = resp.get("expires_in").and_then(Value::as_i64).unwrap_or(3600).clamp(60, 86_400);
+    Some((access, now_ms() + expires_in * 1000))
+}
+
+/// Refreshes expired Gemini OAuth tokens strictly in memory (never writes to `oauth_creds.json`).
+fn gemini_from_with_refresh(
+    mut creds: Option<Value>,
+    now: i64,
+    post: &dyn Fn(&str, &str, &Value) -> Result<Value, HttpErr>,
+    refresh: &dyn Fn(&str) -> Option<(String, i64)>,
+) -> ToolLimits {
+    if let Some(c) = creds.as_mut() {
+        let rt = c.get("refresh_token").and_then(Value::as_str).filter(|s| !s.is_empty()).map(str::to_string);
+        let exp = c.get("expiry_date").and_then(Value::as_f64).map(|t| t as i64).unwrap_or(i64::MAX);
+        if let Some(ref rt_val) = rt {
+            let h = hash_str(rt_val);
+            if exp < now + 60_000 {
+                let cached = GEMINI_MEM.lock().unwrap().clone().filter(|(kh, _, ce)| *kh == h && *ce > now + 60_000);
+                let fresh = cached.map(|(_, tok, ce)| (tok, ce)).or_else(|| {
+                    let next = refresh(rt_val)?;
+                    *GEMINI_MEM.lock().unwrap() = Some((h, next.0.clone(), next.1));
+                    Some(next)
+                });
+                if let Some((tok, ce)) = fresh {
+                    c["access_token"] = json!(tok);
+                    c["expiry_date"] = json!(ce);
+                }
+            }
+        }
+    }
+    let out = gemini_from(creds.clone(), now, post);
+    if out.status == "expired" {
+        if let Some(rt_val) = creds.as_ref().and_then(|c| c.get("refresh_token")).and_then(Value::as_str).filter(|s| !s.is_empty()) {
+            if let Some((tok, ce)) = refresh(rt_val) {
+                *GEMINI_MEM.lock().unwrap() = Some((hash_str(rt_val), tok.clone(), ce));
+                let mut c = creds.unwrap_or_else(|| json!({}));
+                c["access_token"] = json!(tok);
+                c["expiry_date"] = json!(ce);
+                return gemini_from(Some(c), now, post);
+            }
+        }
+    }
+    out
+}
+
 pub fn gemini() -> ToolLimits {
-    gemini_from(read_json(&gemini_creds_file()), now_ms(), &post_json)
+    gemini_from_with_refresh(read_json(&gemini_creds_file()), now_ms(), &post_json, &refresh_gemini_token_http)
+}
+
+// ---------------------------------------------------------------- Windsurf (local SQLite cache, no cookies)
+pub fn windsurf_from_db(db_path: &Path) -> ToolLimits {
+    let Ok(copy) = crate::collectors::common::sqlite_copy(db_path) else {
+        return status("offline");
+    };
+    let raw: Result<String, _> = copy.query_row("SELECT CAST(value AS TEXT) FROM ItemTable WHERE key = 'windsurf.settings.cachedPlanInfo'", [], |r| r.get(0));
+    let Ok(text) = raw else { return status("login") };
+    let Ok(j) = serde_json::from_str::<Value>(&text) else { return status("error") };
+    let plan = j
+        .get("planName")
+        .or_else(|| j.pointer("/planStatus/planInfo/planName"))
+        .and_then(Value::as_str)
+        .filter(|s| !s.trim().is_empty())
+        .map(str::to_string);
+    let ps = j.get("planStatus").unwrap_or(&j);
+    let resets_at = parse_iso(ps.get("planEnd").or_else(|| ps.get("billingCycleEnd")).or_else(|| j.get("planEnd")));
+    let mut windows = Vec::new();
+    let push_pair = |ws: &mut Vec<Window>, scope: &str, used_keys: &[&str], max_keys: &[&str]| {
+        let used = used_keys.iter().find_map(|k| ps.get(*k).or_else(|| j.get(*k)).and_then(Value::as_f64));
+        let max = max_keys.iter().find_map(|k| ps.get(*k).or_else(|| j.get(*k)).or_else(|| ps.pointer(&format!("/planInfo/{k}"))).and_then(Value::as_f64));
+        if let (Some(u), Some(m)) = (used, max) {
+            if m > 0.0 {
+                let pct = ((u / m) * 1000.0).round() / 10.0;
+                ws.push(Window { kind: "monthly".into(), hours: Some(720.0), scope: Some(scope.into()), used_pct: pct.clamp(0.0, 100.0), resets_at, ..Default::default() });
+            }
+        }
+    };
+    push_pair(&mut windows, "Prompts", &["usedPromptCredits", "usedMessages"], &["promptCredits", "availablePromptCredits", "monthlyPromptCredits", "messages"]);
+    push_pair(&mut windows, "Flow", &["usedFlowCredits", "usedFlowActions"], &["flowCredits", "availableFlowCredits", "monthlyFlowCredits", "flowActions"]);
+    if windows.is_empty() {
+        return ToolLimits { plan, ..status("login") };
+    }
+    ToolLimits { status: "ok".into(), plan, windows: Some(windows), ..Default::default() }
+}
+
+pub fn windsurf() -> ToolLimits {
+    for db in crate::collectors::windsurf::state_dbs() {
+        if db.is_file() {
+            return windsurf_from_db(&db);
+        }
+    }
+    status("offline")
 }
 
 // ---------------------------------------------------------------- GitHub Copilot CLI
@@ -1372,5 +1571,59 @@ mod tests {
         assert!(login_file("claude").is_some());
         assert!(login_file("gemini").is_some_and(|p| p.ends_with("oauth_creds.json")));
         assert!(login_file("codex").is_none());
+    }
+
+    #[test]
+    fn gemini_refreshes_expired_token_in_memory_only() {
+        let now = 1_800_000_000_000i64;
+        let expired = json!({ "access_token": "old", "refresh_token": "rt-test-mem-1", "expiry_date": now - 10_000 });
+        let calls = std::cell::Cell::new(0usize);
+        let r = gemini_from_with_refresh(
+            Some(expired),
+            now,
+            &|url, tok, _| {
+                assert_eq!(tok, "fresh-tok");
+                if url.contains("loadCodeAssist") {
+                    Ok(json!({ "currentTier": { "id": "standard-tier" } }))
+                } else {
+                    Ok(json!({ "buckets": [{ "modelId": "gemini-2.5-pro", "remainingFraction": 0.75, "resetTime": "2030-01-01T00:00:00Z" }] }))
+                }
+            },
+            &|rt| {
+                assert_eq!(rt, "rt-test-mem-1");
+                calls.set(calls.get() + 1);
+                Some(("fresh-tok".into(), now + 3_600_000))
+            },
+        );
+        assert_eq!(r.status, "ok");
+        assert_eq!(calls.get(), 1);
+        assert_eq!(r.windows.unwrap()[0].used_pct, 25.0);
+    }
+
+    #[test]
+    fn windsurf_reads_cached_plan_info() {
+        let dir = tempfile::tempdir().unwrap();
+        let db = dir.path().join("state.vscdb");
+        let c = rusqlite::Connection::open(&db).unwrap();
+        let info = json!({
+            "planName": "Pro",
+            "planStatus": {
+                "planEnd": "2030-02-01T00:00:00Z",
+                "usedMessages": 250,
+                "messages": 500,
+                "usedFlowActions": 100,
+                "flowActions": 1000
+            }
+        });
+        c.execute_batch("CREATE TABLE ItemTable (key TEXT UNIQUE, value TEXT);").unwrap();
+        c.execute("INSERT INTO ItemTable VALUES ('windsurf.settings.cachedPlanInfo', ?1)", [info.to_string()]).unwrap();
+        drop(c);
+        let l = windsurf_from_db(&db);
+        assert_eq!(l.status, "ok");
+        assert_eq!(l.plan.as_deref(), Some("Pro"));
+        let ws = l.windows.unwrap();
+        assert_eq!(ws.len(), 2);
+        assert_eq!((ws[0].scope.as_deref(), ws[0].used_pct), (Some("Prompts"), 50.0));
+        assert_eq!((ws[1].scope.as_deref(), ws[1].used_pct), (Some("Flow"), 10.0));
     }
 }

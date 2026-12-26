@@ -39,6 +39,9 @@ fn models(tool: &str) -> &'static [&'static str] {
         "zed" => &["claude-sonnet-5-5"],
         "mux" => &["claude-opus-5-5"],
         "kiro" => &["claude-sonnet-4-5"],
+        "cursor" => &["claude-4.5-sonnet", "gpt-5.2"],
+        "cowork" => &["claude-sonnet-5-5", "claude-opus-5-5"],
+        "windsurf" => &["claude-sonnet-4-5"],
         _ => &["demo-model"],
     }
 }
@@ -147,6 +150,7 @@ fn session(tool: &str, i: usize, n: usize, now: i64) -> Parsed {
         calls: events.len(),
         tools,
         usage: Default::default(),
+        branch: matches!(tool, "claude" | "codex").then(|| ["main", "feat/updater", "fix/touchbar"][n % 3].to_string()),
     };
     Parsed { events, meta: Meta { project: Some(project.into()), session: Some(s), ..Default::default() } }
 }
@@ -201,6 +205,9 @@ fn l_gemini() -> ToolLimits {
 fn l_copilot() -> ToolLimits {
     ok("pro", vec![win("monthly", 720.0, 27.0, 400.0, None)])
 }
+fn l_windsurf() -> ToolLimits {
+    ok("pro", vec![win("monthly", 720.0, 31.0, 320.0, Some("Prompts")), win("monthly", 720.0, 18.0, 320.0, Some("Flow"))])
+}
 
 /// Made-up limits for the tools that have them; each source is read on the usual schedule but asks nobody.
 pub fn limit_sources() -> Vec<(&'static str, crate::limits::SourceFn, i64)> {
@@ -211,6 +218,7 @@ pub fn limit_sources() -> Vec<(&'static str, crate::limits::SourceFn, i64)> {
             "codex" => l_codex,
             "gemini" => l_gemini,
             "copilot" => l_copilot,
+            "windsurf" => l_windsurf,
             _ => return None,
         })
     };

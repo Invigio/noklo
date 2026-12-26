@@ -109,6 +109,47 @@ pub struct Settings {
     pub machine_name: String,
     /// This install's id (made once, never changed by the UI).
     pub machine_id: String,
+    /// Show live quota pill on MacBook Pro Touch Bar Control Strip (macOS only).
+    pub touch_bar: bool,
+    /// Show compact quota + spend text beside the tray icon (macOS menu bar).
+    pub tray_text: bool,
+    /// Show always-on-top compact pill at the top center of the screen (near the MacBook notch).
+    pub notch_bar: bool,
+    /// Notify when an active session crosses 82% of its context window.
+    pub context_alerts: bool,
+    /// Extra account config folders for Claude Code and Codex (e.g. Work vs Personal).
+    pub profiles: Vec<ToolProfile>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
+#[serde(rename_all = "camelCase", default)]
+pub struct ToolProfile {
+    pub tool: String,
+    pub name: String,
+    pub dir: String,
+}
+
+fn clean_profiles(profiles: &[ToolProfile]) -> Vec<ToolProfile> {
+    let mut seen = HashSet::new();
+    let mut out = Vec::new();
+    for p in profiles {
+        let tool = p.tool.trim().to_ascii_lowercase();
+        if tool != "claude" && tool != "codex" {
+            continue;
+        }
+        let name: String = p.name.trim().chars().take(30).collect();
+        let dir = p.dir.trim().to_string();
+        if name.is_empty() || dir.is_empty() {
+            continue;
+        }
+        if seen.insert((tool.clone(), dir.clone())) {
+            out.push(ToolProfile { tool, name, dir });
+        }
+        if out.len() >= 12 {
+            break;
+        }
+    }
+    out
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
@@ -202,6 +243,11 @@ impl Default for Settings {
             sync_dir: String::new(),
             machine_name: String::new(),
             machine_id: String::new(),
+            touch_bar: true,
+            tray_text: false,
+            notch_bar: false,
+            context_alerts: true,
+            profiles: Vec::new(),
         }
     }
 }
@@ -294,7 +340,7 @@ impl Engine {
         let history_file = data_dir.join("price-history.json");
         let history = std::fs::read(&history_file).ok().and_then(|b| serde_json::from_slice::<Vec<PriceSnap>>(&b).ok()).unwrap_or_default();
         let settings = std::fs::read_to_string(&settings_file).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()).map(|v| merge_settings(&Settings::default(), &v)).unwrap_or_default();
-        Engine {
+        let eng = Engine {
             prices: Prices::new(&data_dir, rules_file),
             fx: Fx::new(&data_dir),
             limits: Limits::new(&data_dir, limit_sources),
@@ -311,7 +357,19 @@ impl Engine {
             remotes: Mutex::new(crate::sync::Remotes::default()),
             export: Mutex::new((0, true)),
         }
-        .with_machine_id()
+        .with_machine_id();
+        eng.sync_profiles();
+        eng
+    }
+
+    pub fn sync_profiles(&self) {
+        let list = self
+            .settings()
+            .profiles
+            .into_iter()
+            .map(|p| (p.tool, p.name, PathBuf::from(p.dir)))
+            .collect();
+        crate::collectors::set_extra_profiles(list);
     }
 
     /// Gives a new install its id (once; saved with the settings).
@@ -342,8 +400,14 @@ impl Engine {
             if (&next.machine_name, &next.sync_dir) != (&cur.machine_name, &cur.sync_dir) {
                 *self.export.lock().unwrap() = (0, true); // the shared file shows the change on the next scan
             }
+            let profiles_changed = next.profiles != cur.profiles;
             let _ = crate::collectors::common::write_private_atomic(&self.settings_file, serde_json::to_string_pretty(&next).unwrap_or_default().as_bytes());
             *cur = next.clone();
+            drop(cur);
+            if profiles_changed {
+                self.sync_profiles();
+            }
+            return next;
         }
         next
     }
@@ -656,6 +720,34 @@ impl Engine {
     }
 
     /// Tokens and USD cost in [from, to).
+    /// Sessions active in the last 15 minutes whose context window is >= 82% full.
+    /// Returns `(app, id, title, context, context_window, pct)`.
+    pub fn high_context_sessions(&self, now: i64) -> Vec<(String, String, String, u64, u64, u32)> {
+        let snap = self.snapshot.read().unwrap();
+        snap.sessions
+            .iter()
+            .filter_map(|s| {
+                let last_ts = s.get("lastTs").and_then(Value::as_i64).unwrap_or(0);
+                if now - last_ts > 15 * 60_000 {
+                    return None;
+                }
+                let ctx = s.get("context").and_then(Value::as_u64).unwrap_or(0);
+                let win = s.get("contextWindow").and_then(Value::as_u64).unwrap_or(0);
+                if win < 32_000 {
+                    return None;
+                }
+                let pct = ((ctx as f64 / win as f64) * 100.0).round() as u32;
+                if pct < 82 {
+                    return None;
+                }
+                let app = s.get("app").and_then(Value::as_str).unwrap_or("").to_string();
+                let id = s.get("id").and_then(Value::as_str).unwrap_or("").to_string();
+                let title = s.get("title").or_else(|| s.get("project")).and_then(Value::as_str).unwrap_or("").to_string();
+                Some((app, id, title, ctx, win, pct.min(100)))
+            })
+            .collect()
+    }
+
     /// What `status.json` holds (for other programs and `tallyo-cli`): totals per period, the currency and every
     /// live limit window.
     pub fn status_json(&self, periods: &[(&str, i64, i64)], now: i64) -> Value {
@@ -670,12 +762,13 @@ impl Engine {
         let mut limits: Vec<Value> = Vec::new();
         let mut all: Vec<(String, crate::limits::ToolLimits)> = self.limits.get().into_iter().filter(|(k, _)| !off.contains(k)).collect();
         all.sort_by(|a, b| a.0.cmp(&b.0));
+        let advice = crate::advisor::switch_advice(&all, now);
         for (tool, l) in all {
             for w in l.windows.iter().flatten().filter(|w| !w.paused && w.resets_at.is_none_or(|r| r > now)) {
                 limits.push(json!({ "tool": tool, "name": crate::tools::name(&tool), "status": l.status, "kind": w.kind, "scope": w.scope, "usedPct": w.used_pct, "resetsAt": w.resets_at, "runsOutAt": w.runs_out_at }));
             }
         }
-        json!({ "updatedAt": now, "currency": currency, "periods": ps, "limits": limits })
+        json!({ "updatedAt": now, "currency": currency, "periods": ps, "limits": limits, "advice": advice })
     }
 
     /// Writes `status.json` in the data folder (whole, then renamed: readers never see half a file).
@@ -724,12 +817,25 @@ impl Engine {
             Some(v) if v < log.version && log.changes.front().is_some_and(|c| c.0 <= v + 1) => log.changes.iter().filter(|c| c.0 > v).map(|c| c.1).min(),
             _ => None,
         };
+        let now = now_ms();
+        let cur_settings = self.settings();
+        let lim_map = self.limits.get();
         let advice = {
-            let off = self.settings().limits_off;
-            let mut l: Vec<(String, crate::limits::ToolLimits)> = self.limits.get().into_iter().filter(|(k, _)| !off.contains(k)).collect();
+            let off = &cur_settings.limits_off;
+            let mut l: Vec<(String, crate::limits::ToolLimits)> = lim_map.iter().filter(|(k, _)| !off.contains(*k)).map(|(k, v)| (k.clone(), v.clone())).collect();
             l.sort_by(|a, b| a.0.cmp(&b.0));
-            crate::advisor::switch_advice(&l, now_ms())
+            crate::advisor::switch_advice(&l, now)
         };
+        let optimize = crate::optimize::analyze(
+            &snap.rows,
+            &snap.sessions,
+            &cur_settings,
+            &lim_map,
+            &effective,
+            &table,
+            now,
+            &|r, h, cur| self.cost_of(r, h, cur),
+        );
         let rows: Vec<&Row> = match from {
             Some(h) => snap.rows.iter().filter(|r| r.0 >= h).collect(),
             None => snap.rows.iter().collect(),
@@ -751,8 +857,10 @@ impl Engine {
             "priceHistoryAt": self.prices.hist_fetched_at(),
             "limits": self.limits.json(),
             "advice": advice,
+            "optimize": optimize,
+            "touchBarSupported": crate::touchbar::supported(),
             "fx": self.fx.json(),
-            "settings": self.settings(),
+            "settings": cur_settings,
             "tools": crate::tools::json(),
             "dataDir": self.data_dir.to_string_lossy(),
         })
@@ -809,6 +917,7 @@ fn merge_settings(base: &Settings, patch: &Value) -> Settings {
     s.shortcut = s.shortcut.trim().chars().take(60).collect();
     s.project_groups = clean_groups(&s.project_groups);
     s.notes = clean_notes(&s.notes);
+    s.profiles = clean_profiles(&s.profiles);
     // tools: drop unknown ids and repeats, append registry tools the saved list lacks (visible)
     let mut seen = HashSet::new();
     s.tools.retain(|t| crate::tools::get(&t.id).is_some() && seen.insert(t.id.clone()));
@@ -920,6 +1029,7 @@ fn merge_sessions(found: Vec<FoundSession>) -> Vec<Value> {
         let mut merged = parts[0].session.clone();
         merged.calls = parts.iter().map(|p| p.session.calls).sum();
         merged.title = parts.iter().find_map(|p| p.session.title.clone().filter(|t| !t.is_empty()));
+        merged.branch = parts.iter().find_map(|p| p.session.branch.clone().filter(|b| !b.is_empty()));
         merged.tools = Default::default();
         let mut usage = Usage::new();
         for p in &parts {

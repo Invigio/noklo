@@ -276,7 +276,7 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
             .collect()
     };
     let calls = if turns.is_empty() { 1 } else { turns.iter().map(|t| t.replies).sum() };
-    let session = events.iter().max_by_key(|e| e.0).map(|l| Session { tools: Default::default(), id: Some(sid), project: None, title: None, last_ts: l.0, model: l.1.clone(), context: 0, context_window: None, calls, usage: Default::default() });
+    let session = events.iter().max_by_key(|e| e.0).map(|l| Session { tools: Default::default(), id: Some(sid), project: None, title: None, last_ts: l.0, model: l.1.clone(), context: 0, context_window: None, calls, usage: Default::default(), branch: None });
     Ok(Parsed { events, meta: Meta { project: None, session, codex_limits: None, sessions: Vec::new() } })
 }
 

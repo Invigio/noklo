@@ -1,12 +1,14 @@
-//! `tallyo-cli`: Tallyo's numbers in a terminal, for scripts, tmux, status bars and the like.
+//! `tallyo-cli`: Tallyo's numbers in a terminal, for scripts, tmux, status bars, agent hooks and MCP servers.
 //! It reads `status.json`, which the running app rewrites whenever usage or limits change.
 //!
-//!   tallyo-cli            today, this week and this month, and the limits
-//!   tallyo-cli today      one period (today | week | month)
-//!   tallyo-cli limits     the plan limits
-//!   add --json            the same as JSON (the whole file without an argument)
+//!   tallyo-cli                         today, this week and this month, and the limits
+//!   tallyo-cli today|week|month|limits one period or the plan limits (add --json)
+//!   tallyo-cli check [--tool <id>] [--warn <pct>] [--max <pct>] [--json]
+//!                                      exit 0 ok, 10 warn, 11 limit hit, 20 no/stale data
+//!   tallyo-cli mcp                     stdio JSON-RPC 2.0 MCP server (get_quota_status, get_usage_summary)
 
-use serde_json::Value;
+use serde_json::{json, Value};
+use std::io::{BufRead, Write};
 use std::path::PathBuf;
 
 /// Where the app keeps its data: TT_DATA_DIR, demo-data (TT_DEMO=1), the portable folder next to this program, else the app-data folder.
@@ -29,6 +31,18 @@ fn data_dir(app_data: PathBuf) -> PathBuf {
         }
     }
     app_data.join("io.github.tokentracker").join("data")
+}
+
+fn status_path() -> PathBuf {
+    data_dir(dirs::data_dir().unwrap_or_else(|| PathBuf::from("."))).join("status.json")
+}
+
+fn read_status() -> Option<Value> {
+    std::fs::read(status_path()).ok().and_then(|b| serde_json::from_slice(&b).ok())
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
 
 fn tokens(n: f64) -> String {
@@ -83,7 +97,7 @@ fn render(v: &Value, what: Option<&str>, now: i64) -> Result<String, String> {
             }
         }
         Some(p) if periods.contains(&p) => out.push(period_line(p, &v["periods"][p], cur)),
-        Some(x) => return Err(format!("unknown: {x} (use today, week, month or limits)")),
+        Some(x) => return Err(format!("unknown: {x} (use today, week, month, limits, check or mcp)")),
     }
     if let Some(at) = v["updatedAt"].as_i64().filter(|at| now - at > 15 * 60_000) {
         out.push(format!("(from {} min ago: is Tallyo running?)", (now - at) / 60_000));
@@ -91,29 +105,191 @@ fn render(v: &Value, what: Option<&str>, now: i64) -> Result<String, String> {
     Ok(out.join("\n"))
 }
 
+/// Evaluates quota guard thresholds against a status snapshot.
+/// Returns `(exit_code, json_payload)`. Codes: 0 = ok, 10 = warn, 11 = max/hit, 20 = missing/stale.
+pub fn evaluate_check(status: Option<&Value>, tool: Option<&str>, warn: f64, max: f64, now: i64) -> (i32, Value) {
+    let Some(v) = status else {
+        return (20, json!({ "ok": false, "exitCode": 20, "reason": "no_status", "shouldThrottle": false }));
+    };
+    let updated_at = v["updatedAt"].as_i64().unwrap_or(0);
+    if now - updated_at > 30 * 60_000 {
+        return (20, json!({ "ok": false, "exitCode": 20, "reason": "stale", "updatedAt": updated_at, "shouldThrottle": false }));
+    }
+    let live: Vec<&Value> = v["limits"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter(|l| tool.is_none_or(|t| l["tool"].as_str() == Some(t)))
+        .filter(|l| l["resetsAt"].as_i64().is_none_or(|r| r > now))
+        .collect();
+    let tightest = live.into_iter().max_by(|a, b| a["usedPct"].as_f64().unwrap_or(0.0).total_cmp(&b["usedPct"].as_f64().unwrap_or(0.0)));
+    let pct = tightest.and_then(|l| l["usedPct"].as_f64()).unwrap_or(0.0);
+    let code = if pct >= max { 11 } else if pct >= warn { 10 } else { 0 };
+    let payload = json!({
+        "ok": code == 0,
+        "exitCode": code,
+        "shouldThrottle": pct >= warn,
+        "tightestPct": pct,
+        "tool": tightest.and_then(|l| l["tool"].as_str()),
+        "kind": tightest.and_then(|l| l["kind"].as_str()),
+        "scope": tightest.and_then(|l| l["scope"].as_str()),
+        "resetsAt": tightest.and_then(|l| l["resetsAt"].as_i64()),
+        "advice": v.get("advice").cloned().unwrap_or(Value::Null),
+    });
+    (code, payload)
+}
+
+/// Handles one JSON-RPC 2.0 MCP request line. Returns `None` for notifications (requests without `id`).
+pub fn handle_mcp_request(req: &Value, status: Option<&Value>, now: i64) -> Option<Value> {
+    let id = req.get("id")?.clone();
+    let method = req.get("method").and_then(Value::as_str).unwrap_or("");
+    let result = match method {
+        "initialize" => json!({
+            "protocolVersion": "2024-11-05",
+            "capabilities": { "tools": {} },
+            "serverInfo": { "name": "tallyo", "version": env!("CARGO_PKG_VERSION") }
+        }),
+        "ping" => json!({}),
+        "tools/list" => json!({
+            "tools": [
+                {
+                    "name": "get_quota_status",
+                    "description": "Return current AI coding plan limits, throttle status (warn >= 80%, hit >= 95%), and switch advice from Tallyo.",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "tool": { "type": "string", "description": "Optional tool id filter (e.g. claude, codex, antigravity, gemini, copilot, windsurf)." }
+                        }
+                    }
+                },
+                {
+                    "name": "get_usage_summary",
+                    "description": "Return token usage and API-equivalent cost summary from Tallyo.",
+                    "inputSchema": {
+                        "type": "object",
+                        "properties": {
+                            "period": { "type": "string", "enum": ["today", "week", "month", "all"] }
+                        }
+                    }
+                }
+            ]
+        }),
+        "tools/call" => {
+            let name = req.pointer("/params/name").and_then(Value::as_str).unwrap_or("");
+            let args = req.pointer("/params/arguments").cloned().unwrap_or_else(|| json!({}));
+            match name {
+                "get_quota_status" => {
+                    let tool = args.get("tool").and_then(Value::as_str).filter(|s| !s.trim().is_empty());
+                    let (_, check) = evaluate_check(status, tool, 80.0, 95.0, now);
+                    let limits = status
+                        .and_then(|v| v["limits"].as_array())
+                        .map(|arr| arr.iter().filter(|l| tool.is_none_or(|t| l["tool"].as_str() == Some(t))).cloned().collect::<Vec<_>>())
+                        .unwrap_or_default();
+                    let body = json!({ "check": check, "limits": limits, "advice": status.and_then(|v| v.get("advice")) });
+                    json!({ "content": [{ "type": "text", "text": body.to_string() }] })
+                }
+                "get_usage_summary" => {
+                    let period = args.get("period").and_then(Value::as_str).unwrap_or("today");
+                    let body = match status {
+                        Some(v) if period == "all" => json!({ "currency": v["currency"], "periods": v["periods"], "updatedAt": v["updatedAt"] }),
+                        Some(v) => json!({ "currency": v["currency"], "period": period, "data": v["periods"][period], "updatedAt": v["updatedAt"] }),
+                        None => json!({ "error": "status.json not found; start Tallyo once" }),
+                    };
+                    json!({ "content": [{ "type": "text", "text": body.to_string() }] })
+                }
+                _ => {
+                    return Some(json!({
+                        "jsonrpc": "2.0",
+                        "id": id,
+                        "error": { "code": -32602, "message": format!("Unknown tool: {name}") }
+                    }));
+                }
+            }
+        }
+        _ => {
+            return Some(json!({
+                "jsonrpc": "2.0",
+                "id": id,
+                "error": { "code": -32601, "message": format!("Method not found: {method}") }
+            }));
+        }
+    };
+    Some(json!({ "jsonrpc": "2.0", "id": id, "result": result }))
+}
+
+fn flag_value<'a>(args: &'a [String], name: &str) -> Option<&'a str> {
+    args.iter().position(|a| a == name).and_then(|i| args.get(i + 1)).map(String::as_str)
+}
+
+fn run_mcp() {
+    let stdin = std::io::stdin();
+    let stdout = std::io::stdout();
+    let mut out = stdout.lock();
+    for line in stdin.lock().lines().map_while(Result::ok) {
+        let trimmed = line.trim();
+        if trimmed.is_empty() {
+            continue;
+        }
+        let Ok(req) = serde_json::from_str::<Value>(trimmed) else { continue };
+        let status = read_status();
+        if let Some(resp) = handle_mcp_request(&req, status.as_ref(), now_ms()) {
+            let _ = writeln!(out, "{resp}");
+            let _ = out.flush();
+        }
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let json = args.iter().any(|a| a == "--json");
-    let what = args.iter().find(|a| !a.starts_with("--")).map(String::as_str);
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        println!("tallyo-cli [today|week|month|limits] [--json]\nReads {}", data_dir(dirs::data_dir().unwrap_or_else(|| PathBuf::from("."))).join("status.json").display());
+        println!(
+            "tallyo-cli [today|week|month|limits] [--json]\ntallyo-cli check [--tool <id>] [--warn <pct>] [--max <pct>] [--json]\ntallyo-cli mcp\nReads {}",
+            status_path().display()
+        );
         return;
     }
+    let json_flag = args.iter().any(|a| a == "--json");
+    let what = args.first().filter(|a| !a.starts_with("--")).map(String::as_str);
+
+    if what == Some("mcp") {
+        run_mcp();
+        return;
+    }
+    if what == Some("check") {
+        let tool = flag_value(&args, "--tool");
+        let warn = flag_value(&args, "--warn").and_then(|s| s.parse::<f64>().ok()).unwrap_or(80.0);
+        let max = flag_value(&args, "--max").and_then(|s| s.parse::<f64>().ok()).unwrap_or(95.0);
+        let status = read_status();
+        let (code, payload) = evaluate_check(status.as_ref(), tool, warn, max, now_ms());
+        if json_flag {
+            println!("{payload}");
+        } else if code == 20 {
+            println!("no fresh Tallyo status (exit 20)");
+        } else {
+            let lbl = match code {
+                11 => "LIMIT HIT",
+                10 => "WARN",
+                _ => "OK",
+            };
+            println!("{lbl}: {:.0}% used (warn {warn:.0}%, max {max:.0}%)", payload["tightestPct"].as_f64().unwrap_or(0.0));
+        }
+        std::process::exit(code);
+    }
+
     let periods = ["today", "week", "month"];
     if let Some(x) = what.filter(|w| *w != "limits" && !periods.contains(w)) {
-        eprintln!("unknown: {x} (use today, week, month or limits)");
+        eprintln!("unknown: {x} (use today, week, month, limits, check or mcp)");
         std::process::exit(2);
     }
-    let file = data_dir(dirs::data_dir().unwrap_or_else(|| PathBuf::from("."))).join("status.json");
-    let v: Value = match std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()) {
+    let v: Value = match read_status() {
         Some(v) => v,
         None => {
-            eprintln!("No {} yet: start Tallyo once.", file.display());
+            eprintln!("No {} yet: start Tallyo once.", status_path().display());
             std::process::exit(1);
         }
     };
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0);
-    if json {
+    let now = now_ms();
+    if json_flag {
         let part = match what {
             None => v.clone(),
             Some("limits") => v["limits"].clone(),
@@ -134,7 +310,6 @@ fn main() {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use serde_json::json;
     const NOW: i64 = 1_800_000_000_000;
 
     fn status() -> Value {
@@ -143,7 +318,7 @@ mod tests {
             "week": {"tokens": 98_765_432, "cost": 410.0},
             "month": {"tokens": 1_200_000_000u64, "cost": 1840.25}},
           "limits": [{"tool": "claude", "name": "Claude Code", "kind": "5h", "scope": null, "usedPct": 62.4, "resetsAt": NOW + 80 * 60_000},
-                     {"tool": "codex", "name": "Codex", "kind": "weekly", "scope": "GPT", "usedPct": 7.0, "resetsAt": NOW + 50 * 3_600_000}]})
+                     {"tool": "codex", "name": "Codex", "kind": "weekly", "scope": "GPT", "usedPct": 88.0, "resetsAt": NOW + 50 * 3_600_000}]})
     }
 
     #[test]
@@ -155,7 +330,7 @@ mod tests {
         let v = status();
         assert_eq!(period_line("today", &v["periods"]["today"], "PLN"), "today   1.2M tokens   34.50 PLN");
         assert_eq!(limit_line(&v["limits"][0], NOW), "Claude Code  5h  62%  renews in 1 h 20 min");
-        assert_eq!(limit_line(&v["limits"][1], NOW), "Codex  GPT weekly  7%  renews in 2 d 2 h");
+        assert_eq!(limit_line(&v["limits"][1], NOW), "Codex  GPT weekly  88%  renews in 2 d 2 h");
         assert_eq!(limit_line(&v["limits"][0], NOW + 90 * 60_000), "Claude Code  5h  62%  renewed");
     }
 
@@ -168,5 +343,35 @@ mod tests {
         assert_eq!(render(&v, Some("limits"), NOW).unwrap().lines().count(), 2);
         assert!(render(&v, Some("year"), NOW).is_err());
         assert!(render(&v, Some("today"), NOW + 20 * 60_000).unwrap().ends_with("is Tallyo running?)"), "an old file says so");
+    }
+
+    #[test]
+    fn check_exit_codes_and_filtering() {
+        let v = status();
+        assert_eq!(evaluate_check(None, None, 80.0, 95.0, NOW).0, 20);
+        assert_eq!(evaluate_check(Some(&v), None, 80.0, 95.0, NOW + 40 * 60_000).0, 20);
+        assert_eq!(evaluate_check(Some(&v), None, 80.0, 95.0, NOW).0, 10);
+        assert_eq!(evaluate_check(Some(&v), Some("claude"), 80.0, 95.0, NOW).0, 0);
+        assert_eq!(evaluate_check(Some(&v), Some("codex"), 80.0, 85.0, NOW).0, 11);
+    }
+
+    #[test]
+    fn mcp_initialize_list_and_call() {
+        let v = status();
+        let init = handle_mcp_request(&json!({"jsonrpc":"2.0","id":1,"method":"initialize"}), Some(&v), NOW).unwrap();
+        assert_eq!(init["result"]["serverInfo"]["name"], "tallyo");
+        let list = handle_mcp_request(&json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}), Some(&v), NOW).unwrap();
+        assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 2);
+        let call = handle_mcp_request(
+            &json!({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"get_quota_status","arguments":{"tool":"claude"}}}),
+            Some(&v),
+            NOW,
+        )
+        .unwrap();
+        let text = call["result"]["content"][0]["text"].as_str().unwrap();
+        let body: Value = serde_json::from_str(text).unwrap();
+        assert_eq!(body["check"]["tightestPct"], 62.4);
+        assert_eq!(body["check"]["shouldThrottle"], false);
+        assert!(handle_mcp_request(&json!({"jsonrpc":"2.0","method":"notifications/initialized"}), Some(&v), NOW).is_none());
     }
 }

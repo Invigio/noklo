@@ -10,6 +10,12 @@ fn claude_roots() -> Vec<PathBuf> {
             roots.push(PathBuf::from(d).join("projects"));
         }
     }
+    for (_, dir) in extra_profiles("claude") {
+        let p = dir.join("projects");
+        if !roots.contains(&p) {
+            roots.push(p);
+        }
+    }
     roots
 }
 
@@ -28,19 +34,25 @@ pub fn claude_files() -> Vec<FileRef> {
 pub fn parse_claude(file: &Path) -> Result<Parsed, String> {
     let text = fs::read_to_string(file).map_err(|e| e.to_string())?;
     let mut events = Vec::new();
-    let (mut cwd, mut title): (Option<String>, Option<String>) = (None, None);
+    let (mut cwd, mut title, mut branch): (Option<String>, Option<String>, Option<String>) = (None, None, None);
     let mut tools: std::collections::BTreeMap<String, u32> = Default::default();
     let mut tool_ids: std::collections::HashSet<String> = Default::default();
     for line in text.lines() {
         let want_cwd = cwd.is_none() && line.contains("\"cwd\"");
+        let want_branch = line.contains("\"gitBranch\"");
         let is_title = line.starts_with("{\"type\":\"ai-title\"") || line.starts_with("{\"type\":\"summary\"");
         let has_usage = line.contains("\"usage\"");
-        if !(want_cwd || is_title || has_usage) {
+        if !(want_cwd || want_branch || is_title || has_usage) {
             continue;
         }
         let Ok(o) = serde_json::from_str::<Value>(line) else { continue };
         if want_cwd {
             cwd = o.get("cwd").and_then(Value::as_str).map(str::to_string);
+        }
+        if want_branch {
+            if let Some(b) = o.get("gitBranch").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty() && *s != "HEAD") {
+                branch = Some(b.to_string());
+            }
         }
         if is_title {
             for k in ["aiTitle", "title", "summary"] {
@@ -107,6 +119,7 @@ pub fn parse_claude(file: &Path) -> Result<Parsed, String> {
             calls: events.len(),
             tools: tools.clone(),
             usage: Default::default(),
+            branch: branch.clone(),
         }
     });
     Ok(Parsed { events, meta: Meta { project, session, codex_limits: None, sessions: Vec::new() } })

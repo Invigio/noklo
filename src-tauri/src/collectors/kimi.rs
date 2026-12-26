@@ -213,6 +213,7 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
         context_window: None,
         calls: events.len(),
         usage: Default::default(),
+        branch: None,
     });
     Ok(Parsed { events, meta: Meta { project, session: meta_session, codex_limits: None, sessions: Vec::new() } })
 }

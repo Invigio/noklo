@@ -29,6 +29,9 @@ mod kilo;
 mod kilocode;
 mod roocode;
 mod vscode_task;
+mod cursor;
+mod cowork;
+pub mod windsurf;
 
 pub use amp::{files as amp_files, parse as parse_amp, watch as watch_amp};
 pub use antigravity::{antigravity_files, parse_antigravity, AG_DIRS};
@@ -36,6 +39,8 @@ pub use claude::{claude_files, parse_claude, watch_claude};
 pub use cline::{files as cline_files, parse as parse_cline, watch as watch_cline};
 pub use codex::{codex_files, parse_codex, watch_codex};
 pub use copilot::{files as copilot_files, parse as parse_copilot, watch as watch_copilot};
+pub use cowork::{files as cowork_files, parse as parse_cowork, watch as watch_cowork};
+pub use cursor::{files as cursor_files, parse as parse_cursor, watch as watch_cursor};
 pub use droid::{files as droid_files, parse as parse_droid, watch as watch_droid};
 pub use gemini::{files as gemini_files, parse as parse_gemini, watch as watch_gemini};
 pub use goose::{files as goose_files, parse as parse_goose, watch as watch_goose};
@@ -47,8 +52,25 @@ pub use mux::{files as mux_files, parse as parse_mux, watch as watch_mux};
 pub use opencode::{files as opencode_files, parse as parse_opencode, watch as watch_opencode};
 pub use pi::{files as pi_files, parse as parse_pi, watch as watch_pi};
 pub use roocode::{files as roo_files, parse as parse_roo, watch as watch_roo};
+pub use windsurf::{files as windsurf_files, parse as parse_windsurf, watch as watch_windsurf};
 pub use zed::{files as zed_files, parse as parse_zed, watch as watch_zed};
 pub use qwen::{files as qwen_files, parse as parse_qwen, watch as watch_qwen};
+
+static EXTRA_PROFILES: std::sync::RwLock<Vec<(String, String, PathBuf)>> = std::sync::RwLock::new(Vec::new());
+
+pub fn set_extra_profiles(list: Vec<(String, String, PathBuf)>) {
+    *EXTRA_PROFILES.write().unwrap_or_else(|e| e.into_inner()) = list;
+}
+
+pub fn extra_profiles(tool: &str) -> Vec<(String, PathBuf)> {
+    EXTRA_PROFILES
+        .read()
+        .unwrap_or_else(|e| e.into_inner())
+        .iter()
+        .filter(|(t, _, _)| t == tool)
+        .map(|(_, name, path)| (name.clone(), path.clone()))
+        .collect()
+}
 
 /// [tsMs, model, input, output, cacheRead, cacheWrite5m, cacheWrite1h, reasoning, dedupeKey, project]
 /// `project` ("" = the file's `Meta.project`) lets one file hold several projects. Caches written before it
@@ -92,6 +114,9 @@ pub struct Session {
     /// Per-model token totals (multi-session readers populate this so "Sessions → Most expensive" can price them).
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub usage: SessionUsage,
+    /// Git branch reported by the session log (Claude Code / Codex), if available.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub branch: Option<String>,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

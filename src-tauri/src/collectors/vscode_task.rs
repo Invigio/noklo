@@ -138,6 +138,6 @@ pub fn parse(file: &Path, flavor: Flavor) -> Result<Parsed, String> {
         seen.insert(key.clone(), counts);
         events.push(Event::new(ts, model, input, out, cr, cw, 0, 0, key));
     }
-    let session = events.iter().max_by_key(|e| e.0).map(|l| Session { tools: Default::default(), id: Some(task), project: None, title: None, last_ts: l.0, model: l.1.clone(), context: l.2 + l.4, context_window: None, calls: events.len(), usage: Default::default() });
+    let session = events.iter().max_by_key(|e| e.0).map(|l| Session { tools: Default::default(), id: Some(task), project: None, title: None, last_ts: l.0, model: l.1.clone(), context: l.2 + l.4, context_window: None, calls: events.len(), usage: Default::default(), branch: None });
     Ok(Parsed { events, meta: Meta { project: None, session, codex_limits: None, sessions: Vec::new() } })
 }

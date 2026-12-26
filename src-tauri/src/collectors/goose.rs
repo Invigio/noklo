@@ -231,7 +231,7 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
         .iter()
         .filter_map(|s| {
             let (calls, last_ts, model, usage) = agg.get(&s.id)?;
-            Some(Session { tools: Default::default(), id: Some(s.id.clone()), project: s.project.clone(), title: s.title.clone(), last_ts: *last_ts, model: model.clone(), context: 0, context_window: None, calls: *calls, usage: usage.clone() })
+            Some(Session { tools: Default::default(), id: Some(s.id.clone()), project: s.project.clone(), title: s.title.clone(), last_ts: *last_ts, model: model.clone(), context: 0, context_window: None, calls: *calls, usage: usage.clone(), branch: None })
         })
         .collect();
     out.sort_by(|a, b| a.id.cmp(&b.id));

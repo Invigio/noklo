@@ -193,6 +193,7 @@ fn finish(file: &Path, sid: String, events: Vec<Event>) -> Parsed {
         context_window: None,
         calls: events.len(),
         usage: Default::default(),
+        branch: None,
     });
     Parsed { events, meta: Meta { project, session, codex_limits: None, sessions: Vec::new() } }
 }

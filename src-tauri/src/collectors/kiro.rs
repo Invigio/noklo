@@ -104,7 +104,7 @@ fn session_of(id: String, project: Option<String>, events: &[Event]) -> Option<S
         u[3] = u[3].saturating_add(e.5);
         u[4] = u[4].saturating_add(e.6);
     }
-    Some(Session { tools: Default::default(), id: Some(id), project, title: None, last_ts: last.0, model: last.1.clone(), context: 0, context_window: None, calls: events.len(), usage })
+    Some(Session { tools: Default::default(), id: Some(id), project, title: None, last_ts: last.0, model: last.1.clone(), context: 0, context_window: None, calls: events.len(), usage, branch: None })
 }
 
 fn parse_cli(file: &Path) -> Result<Parsed, String> {

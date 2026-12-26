@@ -170,7 +170,7 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
         let title = t.get("title").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(str::to_string).or(summary.map(|s| s.trim().to_string()).filter(|s| !s.is_empty()));
         let mut usage = SessionUsage::new();
         usage.insert(model.to_string(), [u.0, u.1, u.2, u.3, 0]);
-        sessions.push(Session { tools: Default::default(), id: Some(id), project, title, last_ts: ts, model: model.to_string(), context: 0, context_window: None, calls, usage });
+        sessions.push(Session { tools: Default::default(), id: Some(id), project, title, last_ts: ts, model: model.to_string(), context: 0, context_window: None, calls, usage, branch: None });
     }
     Ok(Parsed { events, meta: Meta { project: None, session: None, codex_limits: None, sessions } })
 }
