@@ -671,11 +671,11 @@ function splitItems(s) {
   return [...used.slice(0, 5), ['other', { name: t('split.other', { n: rest.length }), color: 'var(--graphite)' }, sum]];
 }
 function renderSplit(el, s) {
-  const T0 = s.total.tokens || 1;
+  const T0 = s.total.tokens || 1, items = splitItems(s);
   el.innerHTML = `<div class="rail" role="img" aria-label="${t('split.aria')}">` +
     appList().map(([k, a]) => `<span data-wk="rail-${el.id}-${k}" style="width:${((s.apps[k]?.tokens || 0) / T0 * 100).toFixed(2)}%;background:${a.color}"></span>`).join('') +
-    `</div><div class="tools">` + splitItems(s).map(([k, a, v]) =>
-      `<div class="tool ${v.calls ? '' : 'none'}" style="--c:${a.color}"><div class="who">${k === 'other' ? '' : toolMark(k)}${esc(a.name)}</div>
+    `</div><div class="tools" data-count="${items.length}">` + items.map(([k, a, v]) =>
+      `<div class="tool ${v.calls ? '' : 'none'}" style="--c:${a.color}"><div class="who">${k === 'other' ? '' : toolMark(k)}<span>${esc(a.name)}</span></div>
         <div class="fig">${money('split-' + el.id + k, v.cost)}</div><div class="sub">${t('split.sub', { tok: fmtTok(v.tokens), pct: Math.round(v.tokens / T0 * 100) })}</div></div>`).join('') + '</div>';
 }
 
@@ -931,7 +931,7 @@ function niceMax(v) { const p = 10 ** Math.floor(Math.log10(v)); for (const m of
 
 // ---------------------------------------------------------------- tables
 // Model makers' logos (renderer/logos, from Lobe Icons, MIT; the marks belong to their owners). Mono ones take the text colour.
-const MONO_LOGOS = new Set(['openai', 'grok', 'xiaomimimo', 'kimi', 'zed', 'githubcopilot', 'opencode', 'pi', 'cline', 'roocode', 'kilocode', 'goose']);
+const MONO_LOGOS = new Set(['openai', 'grok', 'xiaomimimo', 'kimi', 'zed', 'githubcopilot', 'opencode', 'pi', 'cline', 'roocode', 'kilocode', 'goose', 'cursor', 'windsurf']);
 const MODEL_LOGOS = [
   [/claude|opus|sonnet|haiku|fable/, 'claude-color'], [/gemma/, 'gemma-color'], [/gemini/, 'gemini-color'],
   [/gpt|codex|openai|chatgpt|^o\d/, 'openai'], [/grok/, 'grok'], [/qwen|qwq/, 'qwen-color'], [/kimi|moonshot/, 'kimi'],
@@ -939,6 +939,7 @@ const MODEL_LOGOS = [
   [/llama/, 'meta-color'], [/minimax/, 'minimax-color'], [/nova/, 'nova-color'], [/command|cohere/, 'cohere-color'],
   [/mimo/, 'xiaomimimo'], [/longcat/, 'longcat-color'], [/hunyuan/, 'hunyuan-color'], [/step-/, 'stepfun-color'],
   [/ernie|wenxin/, 'wenxin-color'], [/doubao|seed/, 'doubao-color'],
+  [/cursor/, 'cursor'], [/windsurf|cascade|codeium|swe-1/, 'windsurf'],
 ];
 const logoTag = f => f ? `<i class="logo${MONO_LOGOS.has(f) ? ' mono' : ''}" style="--logo:url(logos/${f}.svg)" aria-hidden="true"></i>` : '<i></i>';
 // Tools show their maker's logo (the tool's own when it isn't tied to one maker); no logo → the colour square.
@@ -947,6 +948,7 @@ const TOOL_LOGOS = {
   antigravity: 'gemini-color', claude: 'claude-color', codex: 'openai', gemini: 'gemini-color', qwen: 'qwen-color', kimi: 'kimi',
   grok: 'grok', copilot: 'githubcopilot', opencode: 'opencode', pi: 'pi', amp: 'amp-color', cline: 'cline', roo: 'roocode',
   kilo: 'kilocode', goose: 'goose', kiro: 'kiro-color', zed: 'zed',
+  cursor: 'cursor', cowork: 'claude-color', windsurf: 'windsurf',
 };
 const toolMark = id => logoTag(TOOL_LOGOS[id]);
 const modelMark = model => { const m = String(model).toLowerCase(); return logoTag(MODEL_LOGOS.find(([re]) => re.test(m))?.[1]); };
@@ -1140,7 +1142,7 @@ function planWorth(tool) {
 }
 function renderLimits(el, compact) {
   const L = state.data.limits || {};
-  el.innerHTML = appList().filter(([k]) => showsLimits(k)).map(([k, a]) => {
+  const cards = appList().filter(([k]) => showsLimits(k)).map(([k, a]) => {
     const l = L[k] || { status: 'loading' };
     let wins = sortWindows(l.windows || []);
     if (compact) {
@@ -1170,7 +1172,9 @@ function renderLimits(el, compact) {
     const checked = !compact && l.checkedAt ? `<span class="note">${t('limit.checkedAt', { when: new Date(l.checkedAt).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) })}</span>` : '';
     const sub = checked + worthNote;
     return `<div class="lim-col" style="--c:${a.color}"><div class="lim-head"><span class="who">${toolMark(k)}${esc(a.name)}</span>${plan}</div>${sub ? `<div class="lim-sub">${sub}</div>` : ''}${body}</div>`;
-  }).join('') || `<p class="note">${t(limitsAllOff() ? 'limit.allOff' : 'limit.nonePinned')}</p>`;
+  }).filter(Boolean);
+  el.dataset.count = String(cards.length);
+  el.innerHTML = cards.join('') || `<p class="note">${t(limitsAllOff() ? 'limit.allOff' : 'limit.nonePinned')}</p>`;
 }
 // Limits are switched off (Settings → Tools) for every listed tool that has them, or for every tool when none is listed.
 function limitsAllOff() {
@@ -1574,23 +1578,24 @@ function renderToolSummary(list) {
   const top = Object.entries(sum).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([k, n]) => `${esc(SUBAGENT_TOOLS.has(k) ? t('sessions.subagentWord') : k)} ${nf(0).format(n / total * 100)}%`);
   el.innerHTML = t('sessions.toolsSummary', { n: fmtInt(total), list: top.join(', ') });
 }
+const fmtApproxMoney = usd => { const v = toCur(usd); return moneyFmt(v, Math.abs(v) >= 10 ? 0 : 2).format(v); };
 function renderOptimize(el) {
   if (!el) return;
   const opt = state.data?.optimize, cb = opt?.costBasis, findings = opt?.findings || [];
   const total = (cb?.planCoveredUsd || 0) + (cb?.paygUsd || 0);
   if (!findings.length && total < 0.01) { el.hidden = true; return; }
   const planPct = total > 0 ? Math.round(cb.planCoveredUsd / total * 100) : 0;
-  const bar = total >= 0.01 ? `<div class="opt-bar" aria-hidden="true"><i class="plan" style="width:${planPct}%"></i><i class="payg" style="width:${100 - planPct}%"></i></div>
-    <div class="note">${esc(t('opt.plan'))}: ${fmtMoney(cb.planCoveredUsd)} (${planPct}%) · ${esc(t('opt.payg'))}: ${fmtMoney(cb.paygUsd)}${cb.estimatedSavedUsd > 0.5 ? ` · <b>${esc(t('opt.saved', { money: fmtMoney(cb.estimatedSavedUsd) }))}</b>` : ''}</div>` : '';
+  const meta = total >= 0.01 ? `<div class="opt-meta"><span>${esc(t('opt.plan'))}: <b>${fmtMoney(cb.planCoveredUsd)}</b> (${planPct}%)</span><span>${esc(t('opt.payg'))}: <b>${fmtMoney(cb.paygUsd)}</b></span>${cb.estimatedSavedUsd > 0.5 ? `<span class="opt-saved">${esc(t('opt.saved', { money: fmtMoney(cb.estimatedSavedUsd) }))}</span>` : ''}</div>` : '';
+  const bar = total >= 0.01 ? `<div class="opt-bar" aria-hidden="true"><i class="plan" style="width:${planPct}%"></i><i class="payg" style="width:${100 - planPct}%"></i></div>` : '';
   const items = findings.map(f => {
     let msg = '';
     if (f.kind === 'highContext') msg = t('opt.highContext', { n: f.count, pct: f.pct });
     else if (f.kind === 'heavyLoop') msg = t('opt.heavyLoop', { n: f.count });
     else if (f.kind === 'lowCache') msg = t('opt.lowCache', { project: f.project || '', pct: f.pct });
     else if (f.kind === 'cheaperPlan') msg = t('opt.cheaperPlan', { tool: APPS[f.tool]?.name || f.tool || '', n: f.count, pct: f.pct });
-    return `<li><span>${esc(msg)}</span><span class="save">${esc(t('opt.save', { money: fmtMoney(f.saveUsd) }))}</span></li>`;
+    return `<li><span>${esc(msg)}</span><span class="save">${esc(t('opt.save', { money: fmtApproxMoney(f.saveUsd) }))}</span></li>`;
   }).join('');
-  el.innerHTML = `<div class="opt-head"><b>${esc(t('opt.title'))}</b></div>${bar}${items ? `<ul class="opt-list">${items}</ul>` : ''}`;
+  el.innerHTML = `<div class="opt-head"><h2>${esc(t('opt.title'))}</h2>${meta}</div>${bar}${items ? `<ul class="opt-list">${items}</ul>` : ''}`;
   el.hidden = false;
 }
 function renderSessions(el, project, max) {
@@ -2357,18 +2362,18 @@ function renderMini() {
   const seg = (name, opts, cur) => `<div class="mini-seg" data-mini="${name}">` + opts.map(([v, label]) => `<button data-v="${v}" aria-pressed="${v === cur}">${label}</button>`).join('') + '</div>';
   const big = tokens ? num('mini-big-tok', s.total.tokens, 'tokbig', 'b') : num('mini-big-cost', toCur(s.total.cost), 'curbig', 'b');
   const small = tokens ? fmtMoney(s.total.cost) : fmtTok(s.total.tokens);
-  $('mini').innerHTML = `<div class="mini-head" data-tauri-drag-region>
+  $('mini').innerHTML = `<div class="mini-top"><div class="mini-head" data-tauri-drag-region>
       ${seg('period', MINI_PERIODS.map(p => [p, t('period.' + p)]), mp.period)}
       ${seg('metric', [['cost', t('metric.cost')], ['tokens', t('metric.tokens')]], mp.metric)}
       <button class="ghost" id="miniClose" aria-label="${t('mini.close')}">×</button></div>
-    <div class="mini-fig">${big}<span>${small}</span></div>` +
+    <div class="mini-fig">${big}<span>${small}</span></div></div><div class="mini-list">` +
     appList().map(([k, a]) => {
       const w = worst(k), rawPct = w ? (w.resetsAt && w.resetsAt < Date.now() ? 0 : w.usedPct) : null, pct = rawPct === null ? null : Math.max(0, Math.min(100, rawPct));
       const lim = w ? meter(pct, pct >= 95 ? 'full' : pct >= 75 ? 'hi' : '', 'mini-' + k) + `<span class="note">${esc(windowName(w))}: ${t('limit.left', { pct: nf(0).format(100 - pct) })}${w.resetsAt ? ', ' + untilText(w.resetsAt) : ''}</span>`
         : !showsLimits(k) || L[k]?.status === 'ok' || (!OLD_VAR[k] && L[k]) ? '' : `<span class="note">${esc(L[k] ? limitMsg(k, { ...L[k], detail: '' }) : t('limit.loading'))}</span>`;
       const fig = tokens ? num('mini-tok-' + k, s.apps[k]?.tokens || 0, 'tok') : money('mini-' + k, s.apps[k]?.cost || 0);
       return `<div class="mini-row" style="--c:${a.color}"><span class="who">${toolMark(k)}${esc(a.name)}</span><b>${fig}</b>${lim}</div>`;
-    }).join('');
+    }).join('') + `</div>`;
   $('miniClose').onclick = () => tt.closeMini();
   $('mini').querySelectorAll('.mini-seg').forEach(g => { g.onclick = e => {
     const v = e.target.closest('button')?.dataset.v; if (!v) return;
@@ -2376,6 +2381,11 @@ function renderMini() {
   }; });
   runNumbers();
   animateWidths(document.body, false);
+  const topEl = $('mini').querySelector('.mini-top'), listEl = $('mini').querySelector('.mini-list');
+  if (topEl && listEl) {
+    const want = Math.ceil(topEl.offsetHeight + listEl.scrollHeight + 24);
+    if (Math.abs(want - (renderMini._h || 0)) > 1) { renderMini._h = want; tt.resizeMini?.(want); }
+  }
 }
 
 // ---------------------------------------------------------------- events + loading
@@ -2392,8 +2402,20 @@ addEventListener('keydown', e => {
   if (e.altKey && n >= 1 && n <= VIEWS.length) go('#' + VIEWS[n - 1]);
   else if (!e.ctrlKey && !e.metaKey && !e.altKey && n >= 1 && n <= PERIODS.length) setPeriod(PERIODS[n - 1]);
 });
+const SVG_MAX = '<svg viewBox="0 0 10 10"><rect x="1.5" y="1.5" width="7" height="7"/></svg>';
+const SVG_RESTORE = '<svg viewBox="0 0 10 10"><rect x="1.5" y="3" width="5.5" height="5.5"/><path d="M3 3V1.5h5.5V7H7"/></svg>';
+function syncMaxIcon() {
+  if (MINI || NOTCH || !tt.isMaximized) return;
+  tt.isMaximized().then(max => {
+    const b = document.querySelector('#winctl [data-act="maximize"]');
+    if (b) { b.innerHTML = max ? SVG_RESTORE : SVG_MAX; b.setAttribute('aria-label', max ? 'Restore' : 'Maximize'); }
+  }).catch(() => {});
+}
 let rz, lastW = 0;
-new ResizeObserver(() => { const w = innerWidth; if (w === lastW) return; lastW = w; clearTimeout(rz); rz = setTimeout(render, 60); }).observe(document.body);
+new ResizeObserver(() => {
+  syncMaxIcon();
+  const w = innerWidth; if (w === lastW) return; lastW = w; clearTimeout(rz); rz = setTimeout(render, 60);
+}).observe(document.body);
 setInterval(() => { if (state.data) render(); }, 60e3); // countdowns and "x min ago"
 
 // One load at a time; asks that come in meanwhile are merged into one more load after it. Two loads in
@@ -2429,7 +2451,8 @@ async function loadOnce() {
     document.body.classList.toggle('platform-' + tt.platform, true);
     if (first && tt.win && tt.platform !== 'darwin' && tt.platform !== 'browser') {
       $('winctl').hidden = false;
-      $('winctl').onclick = e => { const b = e.target.closest('button'); if (b) tt.win(b.dataset.act); };
+      $('winctl').onclick = e => { const b = e.target.closest('button'); if (b) { tt.win(b.dataset.act); if (b.dataset.act === 'maximize') setTimeout(syncMaxIcon, 80); } };
+      syncMaxIcon();
     }
     $('live').className = 'live on';
     if (first) route(); else render();

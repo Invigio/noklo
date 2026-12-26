@@ -41,8 +41,8 @@
       "appimage"
     ],
     "category": "DeveloperTool",
-    "shortDescription": "Token usage, cost and plan limits for 19 AI coding tools",
-    "longDescription": "See how many tokens you use in Antigravity, Claude Code, Codex and 16 more AI coding tools, what it would cost at API prices, and how much of each plan limit is left. Everything is read locally.",
+    "shortDescription": "Token usage, cost and plan limits for 22 AI coding tools",
+    "longDescription": "See how many tokens you use in Antigravity, Claude Code, Codex and 19 more AI coding tools, what it would cost at API prices, and how much of each plan limit is left. Everything is read locally.",
     "copyright": "Tallyo contributors, MIT license",
     "license": "MIT",
     "icon": [

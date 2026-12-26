@@ -572,7 +572,7 @@ fn set_mini(app: &AppHandle, open: bool) {
         return;
     }
     if app.get_webview_window("mini").is_none() {
-        let (w, h) = (300.0, 292.0);
+        let (w, h) = (316.0, 292.0);
         let saved = shell.prefs.lock().unwrap()["miniBounds"].clone();
         let mut b = tauri::WebviewWindowBuilder::new(app, "mini", WebviewUrl::App("index.html".into()))
             .initialization_script("window.__TT_MINI__ = true;")
@@ -934,6 +934,34 @@ fn app_info(app: AppHandle) -> Value {
     json!({ "version": app.package_info().version.to_string(), "platform": std::env::consts::OS, "demo": demo::on() })
 }
 #[tauri::command]
+fn resize_mini(app: AppHandle, height: f64) {
+    let Some(m) = app.get_webview_window("mini") else { return };
+    if !height.is_finite() {
+        return;
+    }
+    let mon = m.current_monitor().ok().flatten().or_else(|| m.primary_monitor().ok().flatten());
+    let max_h = mon
+        .as_ref()
+        .map(|mo| (mo.size().to_logical::<f64>(mo.scale_factor()).height - 96.0).clamp(240.0, 520.0))
+        .unwrap_or(480.0);
+    let h = height.ceil().clamp(148.0, max_h);
+    let _ = m.set_size(tauri::LogicalSize::new(316.0, h));
+    if let (Some(mo), Ok(pos)) = (mon, m.outer_position()) {
+        let sf = mo.scale_factor();
+        let lpos = pos.to_logical::<f64>(sf);
+        let mpos = mo.position().to_logical::<f64>(sf);
+        let msize = mo.size().to_logical::<f64>(sf);
+        if lpos.y + h > mpos.y + msize.height - 16.0 {
+            let ny = (mpos.y + msize.height - h - 16.0).max(mpos.y + 8.0);
+            let _ = m.set_position(tauri::LogicalPosition::new(lpos.x, ny));
+        }
+    }
+}
+#[tauri::command]
+fn win_maximized(window: tauri::WebviewWindow) -> bool {
+    window.is_maximized().unwrap_or(false)
+}
+#[tauri::command]
 fn win_action(window: tauri::WebviewWindow, action: String) {
     let _ = match action.as_str() {
         "minimize" => window.minimize(),
@@ -1136,7 +1164,7 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, tool_login, check_update, install_update, clear_archive, pick_sync_dir, pick_profile_dir, statusline_status, statusline_set, export_csv, save_png, save_csv, open_data_dir, get_autostart, set_autostart, mini, app_info, win_action])
+        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, tool_login, check_update, install_update, clear_archive, pick_sync_dir, pick_profile_dir, statusline_status, statusline_set, export_csv, save_png, save_csv, open_data_dir, get_autostart, set_autostart, mini, resize_mini, app_info, win_action, win_maximized])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() != "main" {

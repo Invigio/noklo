@@ -37,8 +37,10 @@
       setAutostart: on => call('set_autostart', { on }),
       openMini: () => call('mini', { open: true }),
       closeMini: () => call('mini', { open: false }),
+      resizeMini: height => call('resize_mini', { height }),
       setChrome: () => { }, // window colours follow the CSS theme
       win: action => call('win_action', { action }),
+      isMaximized: () => call('win_maximized'),
       onUpdate: fn => { const un = T.event.listen('tt:update', () => fn()); return () => un.then(f => f()); },
       onSettings: fn => { const un = T.event.listen('tt:settings', e => fn(e.payload)); return () => un.then(f => f()); },
     };
@@ -57,7 +59,7 @@
     setSettings: p => load().then(s => (Object.assign(s.settings, p), s.settings)),
     refreshLimits: () => load().then(s => s.limits), refreshPrices: () => load().then(s => s.prices),
     getPriceHistory: () => Promise.resolve({ prices: [], used: {} }), openUrl: url => window.open(url), toolLogin: () => Promise.resolve(false), claudeLogin: () => Promise.resolve(false), checkUpdate: () => Promise.resolve({ available: false }), installUpdate: () => Promise.resolve(), onUpdateProgress: () => () => { }, pickProfileDir: () => Promise.resolve(null), copyText: () => Promise.resolve(),
-    exportCsv: () => Promise.resolve(null), savePng: () => Promise.resolve(null), saveCsv: () => Promise.resolve(null), openDataDir: () => { }, clearArchive: () => Promise.resolve(0), pickSyncDir: () => Promise.resolve(null), statusline: () => Promise.resolve({ installed: false }), setStatusline: () => Promise.resolve({ installed: false }), openMini: () => { }, closeMini: () => { }, setChrome: () => { },
-    win: () => { }, onUpdate: () => () => { }, onSettings: () => () => { },
+    exportCsv: () => Promise.resolve(null), savePng: () => Promise.resolve(null), saveCsv: () => Promise.resolve(null), openDataDir: () => { }, clearArchive: () => Promise.resolve(0), pickSyncDir: () => Promise.resolve(null), statusline: () => Promise.resolve({ installed: false }), setStatusline: () => Promise.resolve({ installed: false }), openMini: () => { }, closeMini: () => { }, resizeMini: () => { }, setChrome: () => { },
+    win: () => { }, isMaximized: () => Promise.resolve(false), onUpdate: () => () => { }, onSettings: () => () => { },
   };
 })();
