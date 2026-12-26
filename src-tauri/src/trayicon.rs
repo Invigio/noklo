@@ -8,7 +8,7 @@ pub fn tightest_pct(limits: &[(String, ToolLimits)], off: &[String], now: i64) -
         .iter()
         .filter(|(id, _)| !off.contains(id))
         .flat_map(|(_, l)| l.windows.iter().flatten())
-        .filter(|w| !w.paused && w.resets_at.map_or(true, |r| r > now))
+        .filter(|w| !w.paused && w.resets_at.is_none_or(|r| r > now))
         .map(|w| w.used_pct)
         .max_by(f64::total_cmp)
 }

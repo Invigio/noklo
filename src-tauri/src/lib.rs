@@ -30,7 +30,7 @@ use tauri_plugin_notification::NotificationExt as _;
 use tauri_plugin_opener::OpenerExt as _;
 
 /// No GPU process: a dashboard doesn't need it and it costs ~250 MB on Windows.
-const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu --disable-gpu-compositing";
+const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI --disable-gpu --disable-gpu-compositing";
 const DEFAULT_RULES: &str = include_str!("../pricing-defaults.json");
 
 struct Shell {
@@ -39,11 +39,13 @@ struct Shell {
     prefs_file: PathBuf,
     /// Last answer about a newer version (see updates.rs).
     update: Mutex<Value>,
+    /// Sync folder approved by the user via the native picker (or loaded from settings on startup).
+    approved_sync_dir: Mutex<Option<String>>,
 }
 
 impl Shell {
     fn save_prefs(&self) {
-        let _ = std::fs::write(&self.prefs_file, self.prefs.lock().unwrap().to_string());
+        let _ = crate::collectors::common::write_private_atomic(&self.prefs_file, self.prefs.lock().unwrap().to_string().as_bytes());
     }
     fn lang(&self, app: &AppHandle) -> String {
         let s = self.engine.settings().language;
@@ -72,7 +74,10 @@ fn system_lang() -> &'static str {
 /// the rename still works), else the OS app-data folder (named after the unchanged identifier, so it carries over).
 fn data_dir(app: &AppHandle) -> PathBuf {
     if let Ok(d) = std::env::var("TT_DATA_DIR") {
-        return PathBuf::from(d);
+        let d = d.trim();
+        if !d.is_empty() {
+            return PathBuf::from(d);
+        }
     }
     if demo::on() {
         // its own folder: the demo never touches the real settings, cache or history
@@ -107,18 +112,21 @@ fn money(engine: &Engine, usd: f64) -> String {
     }
 }
 
-fn day_start_ms() -> i64 {
+fn local_day_ms(d: chrono::NaiveDate) -> i64 {
     use chrono::{Local, TimeZone};
-    let now = Local::now().date_naive();
-    Local.from_local_datetime(&now.and_hms_opt(0, 0, 0).unwrap()).earliest().map(|d| d.timestamp_millis()).unwrap_or(0)
+    let naive = d.and_hms_opt(0, 0, 0).unwrap();
+    Local.from_local_datetime(&naive).earliest().or_else(|| Local.from_local_datetime(&naive).latest()).unwrap_or_else(|| Local.from_utc_datetime(&naive)).timestamp_millis()
+}
+fn day_bounds_offset(days: i64) -> (i64, i64) {
+    let d = chrono::Local::now().date_naive() + chrono::Duration::days(days);
+    (local_day_ms(d), local_day_ms(d + chrono::Duration::days(1)))
 }
 fn month_bounds_ms() -> (i64, i64) {
-    use chrono::{Datelike, Local, NaiveDate, TimeZone};
+    use chrono::{Datelike, Local, NaiveDate};
     let d = Local::now().date_naive();
     let start = NaiveDate::from_ymd_opt(d.year(), d.month(), 1).unwrap();
     let next = if d.month() == 12 { NaiveDate::from_ymd_opt(d.year() + 1, 1, 1) } else { NaiveDate::from_ymd_opt(d.year(), d.month() + 1, 1) }.unwrap();
-    let ms = |x: NaiveDate| Local.from_local_datetime(&x.and_hms_opt(0, 0, 0).unwrap()).earliest().map(|d| d.timestamp_millis()).unwrap_or(0);
-    (ms(start), ms(next))
+    (local_day_ms(start), local_day_ms(next))
 }
 
 // ---------------------------------------------------------------- tray
@@ -144,18 +152,23 @@ fn update_tray(app: &AppHandle) {
     let shell = app.state::<Shell>();
     let e = &shell.engine;
     let l = shell.lang(app);
-    let from = day_start_ms();
-    let (tok, cost) = e.totals(from, from + 86_400_000);
+    let s = e.settings();
+    let (from, to) = day_bounds_offset(0);
+    let (tok, cost) = e.totals(from, to);
     let tok_s = if tok >= 1_000_000 { format!("{:.1}M", tok as f64 / 1e6) } else { format!("{}K", tok / 1000) };
     let mut lines = vec![format!("Tallyo\n{}: {}, {} {}", i18n::t(&l, "tray.today"), money(e, cost), tok_s, i18n::t(&l, "tokens"))];
-    // Tightest limit per tool, e.g. "Claude Code: 96% weekly limit"
+    // Tightest limit per visible tool in registry order, e.g. "Claude Code: 96% weekly limit"
     let now = prices::now_ms();
-    for (tool, l2) in e.limits.get() {
-        let mut ws: Vec<_> = l2.windows.unwrap_or_default().into_iter().filter(|w| !w.paused && !w.resets_at.is_some_and(|r| r < now)).collect();
+    let lim_map = e.limits.get();
+    for t in tools::all() {
+        if s.limits_off.iter().any(|x| x == t.id) || !engine::tool_visible(&s, t.id) {
+            continue;
+        }
+        let Some(l2) = lim_map.get(t.id) else { continue };
+        let mut ws: Vec<_> = l2.windows.clone().unwrap_or_default().into_iter().filter(|w| !w.paused && !w.resets_at.is_some_and(|r| r < now)).collect();
         ws.sort_by(|a, b| b.used_pct.total_cmp(&a.used_pct));
         if let Some(w) = ws.first() {
-            let name = tools::name(&tool);
-            lines.push(format!("{name}: {}% {}", w.used_pct.round(), i18n::t(&l, &format!("kind.{}", w.kind))));
+            lines.push(format!("{}: {}% {}", t.name, w.used_pct.round(), i18n::t(&l, &format!("kind.{}", w.kind))));
         }
     }
     let text: String = lines.join("\n").chars().take(127).collect(); // Windows caps tray tooltips at 127 chars
@@ -163,8 +176,7 @@ fn update_tray(app: &AppHandle) {
         let _ = tray.set_tooltip(Some(&text));
         // the ring: only redrawn when the rounded % (or on/off) changes
         static LAST: Mutex<Option<Option<i64>>> = Mutex::new(None);
-        let s = e.settings();
-        let lims: Vec<(String, limits::ToolLimits)> = e.limits.get().into_iter().collect();
+        let lims: Vec<(String, limits::ToolLimits)> = lim_map.into_iter().collect();
         let pct = if s.tray_ring { trayicon::tightest_pct(&lims, &s.limits_off, now) } else { None };
         let key = pct.map(|p| p.round() as i64);
         let mut last = LAST.lock().unwrap();
@@ -182,12 +194,13 @@ fn update_tray(app: &AppHandle) {
     check_budgets(app, cost, from);
     check_spike(app, cost, from);
     // status.json for other programs and tallyo-cli
-    let week = {
+    let mon = {
         use chrono::Datelike;
-        from - chrono::Local::now().weekday().num_days_from_monday() as i64 * 86_400_000
+        -(chrono::Local::now().weekday().num_days_from_monday() as i64)
     };
+    let (week, week_end) = (day_bounds_offset(mon).0, day_bounds_offset(mon + 7).0);
     let (m0, m1) = month_bounds_ms();
-    e.write_status(&[("today", from, from + 86_400_000), ("week", week, week + 7 * 86_400_000), ("month", m0, m1)], now);
+    e.write_status(&[("today", from, to), ("week", week, week_end), ("month", m0, m1)], now);
 }
 
 // ---------------------------------------------------------------- notifications
@@ -236,7 +249,12 @@ fn check_spike(app: &AppHandle, today_usd: f64, day_start: i64) {
     let usual = if base["day"].as_i64() == Some(day_start) {
         base["usual"].as_f64()
     } else {
-        let past: Vec<f64> = (1..=14).map(|d| e.totals(day_start - d * 86_400_000, day_start - (d - 1) * 86_400_000).1).collect();
+        let past: Vec<f64> = (1..=14)
+            .map(|d| {
+                let (a, b) = day_bounds_offset(-d);
+                e.totals(a, b).1
+            })
+            .collect();
         let u = engine::usual_day(&past);
         shell.prefs.lock().unwrap()["spike"] = json!({ "day": day_start, "usual": u });
         shell.save_prefs();
@@ -327,6 +345,9 @@ fn check_renewals(app: &AppHandle) {
 
 /// Provider outages (opt-in): the status pages of the tools in use, every 5 minutes, in a thread of its own.
 fn check_status(app: &AppHandle) {
+    if demo::on() {
+        return;
+    }
     let shell = app.state::<Shell>();
     if !shell.engine.settings().status_alerts {
         return;
@@ -337,6 +358,7 @@ fn check_status(app: &AppHandle) {
             continue;
         }
         let Some((ind, desc)) = status::fetch(url) else { continue };
+        let desc: String = desc.chars().filter(|c| !c.is_control()).take(160).collect();
         let prev = shell.prefs.lock().unwrap()["statusSeen"][id].as_str().map(str::to_string);
         if prev.as_deref() == Some(ind.as_str()) {
             continue;
@@ -365,18 +387,18 @@ fn check_weekly(app: &AppHandle) {
         return;
     }
     let now = chrono::Local::now();
-    let ws = day_start_ms() - now.weekday().num_days_from_monday() as i64 * 86_400_000;
+    let mon = -(now.weekday().num_days_from_monday() as i64);
+    let ws = day_bounds_offset(mon).0;
     if (now.weekday() == chrono::Weekday::Mon && now.hour() < 9) || shell.prefs.lock().unwrap()["weeklyTold"].as_i64() == Some(ws) {
         return;
     }
     shell.prefs.lock().unwrap()["weeklyTold"] = json!(ws);
     shell.save_prefs();
-    const W: i64 = 7 * 86_400_000;
-    let (tok, cost) = e.totals(ws - W, ws);
+    let (tok, cost) = e.totals(day_bounds_offset(mon - 7).0, ws);
     if cost < 0.01 {
         return;
     }
-    let before = e.totals(ws - 2 * W, ws - W).1;
+    let before = e.totals(day_bounds_offset(mon - 14).0, day_bounds_offset(mon - 7).0).1;
     let l = shell.lang(app);
     let tok_s = if tok >= 1_000_000 { format!("{:.1}M", tok as f64 / 1e6) } else { format!("{}K", tok / 1000) };
     let mut body = format!("{tok_s} {}", i18n::t(&l, "tokens"));
@@ -547,7 +569,18 @@ fn set_rules(app: AppHandle, shell: State<Shell>, rules: Value) -> Result<Value,
 #[tauri::command(async)]
 fn set_settings(app: AppHandle, shell: State<Shell>, patch: Value) -> Value {
     let before = shell.engine.settings();
-    let s = shell.engine.set_settings(&patch);
+    let mut sanitized = patch;
+    if let Some(obj) = sanitized.as_object_mut() {
+        if let Some(dir) = obj.get("syncDir").and_then(Value::as_str).map(|s| s.trim().to_string()) {
+            let mut approved = shell.approved_sync_dir.lock().unwrap();
+            if dir.is_empty() {
+                *approved = None;
+            } else if dir != before.sync_dir && approved.as_deref() != Some(dir.as_str()) {
+                obj.remove("syncDir");
+            }
+        }
+    }
+    let s = shell.engine.set_settings(&sanitized);
     if s == before {
         return serde_json::to_value(s).unwrap_or(Value::Null);
     }
@@ -644,7 +677,7 @@ fn save_csv(app: AppHandle, shell: State<Shell>, name: String, text: String) -> 
 /// Saves the share card (PNG bytes drawn by the UI) where the user picks. Returns the path, None when cancelled.
 #[tauri::command(async)]
 fn save_png(app: AppHandle, shell: State<Shell>, name: String, bytes: Vec<u8>) -> Option<String> {
-    if !bytes.starts_with(b"\x89PNG") {
+    if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         return None;
     }
     let l = shell.lang(&app);
@@ -666,7 +699,9 @@ fn pick_sync_dir(app: AppHandle, shell: State<Shell>) -> Option<String> {
         d = d.set_directory(cur);
     }
     let path = d.blocking_pick_folder()?.into_path().ok()?;
-    Some(path.to_string_lossy().into())
+    let s: String = path.to_string_lossy().into();
+    *shell.approved_sync_dir.lock().unwrap() = Some(s.clone());
+    Some(s)
 }
 /// Drops the usage kept from deleted logs (Settings → Your data). Returns how many logs it was.
 #[tauri::command(async)]
@@ -686,6 +721,9 @@ fn statusline_set(on: bool) -> Result<Value, String> {
     if demo::on() {
         return Err("Not in demo mode: it would change Claude Code's real settings.".into());
     }
+    if std::env::var_os("TT_NO_NOTIFY").is_some() && std::env::var_os("CLAUDE_CONFIG_DIR").is_none() {
+        return Err("Refusing to modify real Claude Code settings during a test run.".into());
+    }
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     if on {
         statusline::install(&exe)?;
@@ -697,7 +735,7 @@ fn statusline_set(on: bool) -> Result<Value, String> {
 /// Opens a web page in the default browser (only https, e.g. the price source).
 #[tauri::command]
 fn open_url(app: AppHandle, url: String) {
-    if url.starts_with("https://") {
+    if url.starts_with("https://") && url.len() > 8 && !url.chars().any(char::is_control) && url[8..].chars().next().is_some_and(|c| c.is_ascii_alphanumeric()) {
         let _ = app.opener().open_url(url, None::<&str>);
     }
 }
@@ -752,14 +790,16 @@ fn start_workers(app: AppHandle) {
     {
         let (e, a) = (engine.clone(), app.clone());
         std::thread::spawn(move || {
-            e.prices.refresh(false);
+            if !demo::on() {
+                e.prices.refresh(false);
+            }
             e.scan();
             e.record_prices();
             push(&a);
             update_tray(&a);
         });
     }
-    {
+    if !demo::on() {
         let (e, a) = (engine.clone(), app.clone());
         std::thread::spawn(move || {
             e.fx.refresh(false);
@@ -767,7 +807,7 @@ fn start_workers(app: AppHandle) {
         });
     }
     // A newer version on GitHub: shortly after start, then every 6 hours (only when allowed in Settings).
-    {
+    if !demo::on() {
         let (e, a) = (engine.clone(), app.clone());
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_secs(20));
@@ -829,7 +869,7 @@ fn start_workers(app: AppHandle) {
                     }
                 });
             }
-            if tick % 180 == 179 {
+            if tick % 180 == 179 && !demo::on() {
                 engine.prices.refresh(false);
                 engine.record_prices();
                 engine.fx.refresh(false);
@@ -887,8 +927,10 @@ fn watch_logs(dirty: Arc<std::sync::atomic::AtomicBool>) -> Option<LogWatcher> {
 fn dump_state(path: &str) {
     let dir = std::env::var("TT_DATA_DIR").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir().join("tallyo-dump"));
     let e = Engine::new(dir, DEFAULT_RULES, demo::on().then(demo::limit_sources));
-    e.prices.refresh(false);
-    e.fx.refresh(false);
+    if !demo::on() {
+        e.prices.refresh(false);
+        e.fx.refresh(false);
+    }
     e.scan();
     e.record_prices();
     let _ = std::fs::write(path, e.state().to_string());
@@ -953,7 +995,8 @@ pub fn run() {
             let engine = Arc::new(Engine::new(dir.clone(), DEFAULT_RULES, demo::on().then(demo::limit_sources)));
             let prefs_file = dir.join("window.json");
             let prefs = std::fs::read_to_string(&prefs_file).ok().and_then(|s| serde_json::from_str(&s).ok()).filter(Value::is_object).unwrap_or_else(|| json!({}));
-            app.manage(Shell { engine, prefs: Mutex::new(prefs), prefs_file, update: Mutex::new(Value::Null) });
+            let init_sync = engine.settings().sync_dir;
+            app.manage(Shell { engine, prefs: Mutex::new(prefs), prefs_file, update: Mutex::new(Value::Null), approved_sync_dir: Mutex::new((!init_sync.is_empty()).then_some(init_sync)) });
 
             let _ = apply_shortcut(&handle);
             let shell = app.state::<Shell>();

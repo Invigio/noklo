@@ -25,14 +25,6 @@ fn watch_antigravity() -> Vec<(PathBuf, bool)> {
     collectors::AG_DIRS.iter().map(|d| (home.join(".gemini").join(d).join("conversations"), false)).collect()
 }
 
-fn watch_claude() -> Vec<(PathBuf, bool)> {
-    vec![(collectors::home().join(".claude").join("projects"), true)]
-}
-
-fn watch_codex() -> Vec<(PathBuf, bool)> {
-    vec![(collectors::home().join(".codex").join("sessions"), true)]
-}
-
 static TOOLS: &[Tool] = &[
     Tool {
         id: "antigravity",
@@ -52,7 +44,7 @@ static TOOLS: &[Tool] = &[
         beta: false,
         files: collectors::claude_files,
         parse: collectors::parse_claude,
-        watch: watch_claude,
+        watch: collectors::watch_claude,
         limits: Some((limits::claude, 180_000)),
         login_cmd: Some("claude"),
     },
@@ -63,7 +55,7 @@ static TOOLS: &[Tool] = &[
         beta: false,
         files: collectors::codex_files,
         parse: collectors::parse_codex,
-        watch: watch_codex,
+        watch: collectors::watch_codex,
         limits: Some((limits::codex, 180_000)),
         login_cmd: None,
     },

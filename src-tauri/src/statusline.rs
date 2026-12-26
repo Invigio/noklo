@@ -23,7 +23,7 @@ pub struct Reading {
 }
 
 fn tallyo_dir() -> PathBuf {
-    dirs::cache_dir().unwrap_or_else(std::env::temp_dir).join("tallyo")
+    crate::collectors::common::tallyo_cache_dir()
 }
 /// The last reading, written by `tallyo --statusline`.
 pub fn reading_file() -> PathBuf {
@@ -46,7 +46,7 @@ pub fn parse_input(input: &Value, now: i64) -> Option<Reading> {
 fn from_limits(rl: &Value, at: i64) -> Option<Reading> {
     let win = |k: &str| {
         let w = rl.get(k)?;
-        Some((w.get("used_percentage")?.as_f64()?, w.get("resets_at")?.as_i64()? * 1000))
+        Some((w.get("used_percentage")?.as_f64()?, w.get("resets_at")?.as_i64()?.checked_mul(1000)?))
     };
     let r = Reading { at, five_hour: win("five_hour"), seven_day: win("seven_day") };
     (r.five_hour.is_some() || r.seven_day.is_some()).then_some(r)
@@ -61,9 +61,11 @@ pub fn parse_saved(v: &Value) -> Option<Reading> {
 pub fn record(input: &Value, now: i64) -> bool {
     let Some(rl) = input.get("rate_limits").filter(|_| parse_input(input, now).is_some()) else { return false };
     let file = reading_file();
-    let _ = std::fs::create_dir_all(file.parent().unwrap_or(Path::new(".")));
-    let tmp = file.with_extension(format!("{}.tmp", std::process::id()));
-    std::fs::write(&tmp, json!({ "at": now, "rate_limits": rl }).to_string()).is_ok() && std::fs::rename(&tmp, &file).is_ok()
+    if let Some(dir) = file.parent() {
+        let _ = crate::collectors::common::ensure_private_dir(dir);
+    }
+    let bytes = json!({ "at": now, "rate_limits": rl }).to_string();
+    crate::collectors::common::write_private_atomic(&file, bytes.as_bytes()).is_ok()
 }
 
 pub fn read() -> Option<Reading> {
@@ -75,6 +77,9 @@ pub fn read() -> Option<Reading> {
 /// not ok (sign-in expired, throttled, no sign-in) the reading alone makes it ok. When it is ok, the reading wins
 /// only if newer than `base` (its `checked_at`, else a minute ago: a read that has just come back).
 pub fn overlay(mut base: ToolLimits, r: &Reading, now: i64) -> ToolLimits {
+    if now.saturating_sub(r.at) > 7 * 86_400_000 {
+        return base;
+    }
     let wins: Vec<Window> = [("5h", 5.0, r.five_hour), ("weekly", 168.0, r.seven_day)]
         .into_iter()
         .filter_map(|(kind, hours, w)| w.filter(|(_, at)| *at > now).map(|(pct, at)| Window { kind: kind.into(), hours: Some(hours), used_pct: (pct * 10.0).round() / 10.0, resets_at: Some(at), ..Default::default() }))
@@ -83,7 +88,7 @@ pub fn overlay(mut base: ToolLimits, r: &Reading, now: i64) -> ToolLimits {
         return base;
     }
     if base.status != "ok" {
-        return ToolLimits { status: "ok".into(), plan: base.plan, windows: Some(wins), extra: base.extra, ..Default::default() };
+        return ToolLimits { status: "ok".into(), plan: base.plan, windows: Some(wins), extra: base.extra, checked_at: Some(r.at), last_ok_at: Some(r.at), ..Default::default() };
     }
     if r.at <= base.checked_at.unwrap_or(now - 60_000) {
         return base;
@@ -114,7 +119,12 @@ pub fn line(input: &Value) -> String {
 
 /// `statusLine` settings for this executable.
 pub fn command_for(exe: &Path) -> String {
-    format!("\"{}\" --statusline", exe.to_string_lossy().replace('\\', "/"))
+    let raw = exe.to_string_lossy();
+    if !cfg!(windows) && raw.contains(['"', '$', '`', '\\']) {
+        format!("'{}' --statusline", raw.replace('\'', "'\\''"))
+    } else {
+        format!("\"{}\" --statusline", raw.replace('\\', "/"))
+    }
 }
 
 fn is_ours(sl: &Value) -> bool {
@@ -171,41 +181,65 @@ fn read_json(p: &Path) -> Result<Value, String> {
 }
 
 fn write_json(p: &Path, v: &Value) -> Result<(), String> {
-    let tmp = p.with_extension("json.tallyo-tmp");
-    std::fs::write(&tmp, serde_json::to_string_pretty(v).map_err(|e| e.to_string())? + "\n").map_err(|e| e.to_string())?;
-    std::fs::rename(&tmp, p).map_err(|e| e.to_string())
+    let data = serde_json::to_string_pretty(v).map_err(|e| e.to_string())? + "\n";
+    crate::collectors::common::write_private_atomic(p, data.as_bytes()).map_err(|e| e.to_string())
 }
 
 /// Puts our status line into Claude Code's settings (a copy of the file goes to `settings.json.tallyo-backup` first).
 pub fn install(exe: &Path) -> Result<(), String> {
     let file = settings_file();
-    let cur = read_json(&file)?;
-    if file.exists() {
-        std::fs::copy(&file, file.with_extension("json.tallyo-backup")).map_err(|e| e.to_string())?;
+    install_to(&file, &prev_file(), exe)
+}
+
+fn install_to(file: &Path, pf: &Path, exe: &Path) -> Result<(), String> {
+    let cur = read_json(file)?;
+    if file.exists() && !cur.is_object() {
+        return Err(format!("{} is not a JSON object", file.display()));
+    }
+    let backup = file.with_extension("json.tallyo-backup");
+    if file.exists() && (!backup.exists() || !cur.get("statusLine").is_some_and(is_ours)) {
+        std::fs::copy(file, &backup).map_err(|e| e.to_string())?;
     }
     let (next, prev) = with_ours(&cur, exe);
     if let Some(p) = prev {
-        let pf = prev_file();
-        let _ = std::fs::create_dir_all(pf.parent().unwrap_or(Path::new(".")));
-        std::fs::write(&pf, p.to_string()).map_err(|e| e.to_string())?;
+        if let Some(d) = pf.parent() {
+            let _ = crate::collectors::common::ensure_private_dir(d);
+        }
+        crate::collectors::common::write_private_atomic(pf, p.to_string().as_bytes()).map_err(|e| e.to_string())?;
     }
     if let Some(d) = file.parent() {
         std::fs::create_dir_all(d).map_err(|e| e.to_string())?;
     }
-    write_json(&file, &next)
+    write_json(file, &next)
 }
 
 /// Takes our status line out again and puts back the one that was there before.
 pub fn remove() -> Result<(), String> {
     let file = settings_file();
     let cur = read_json(&file)?;
-    let prev: Option<Value> = std::fs::read(prev_file()).ok().and_then(|b| serde_json::from_slice(&b).ok());
+    let prev: Option<Value> = read_trusted_prev(&prev_file());
     let next = without_ours(&cur, prev.as_ref());
     if next != cur {
         write_json(&file, &next)?;
     }
     let _ = std::fs::remove_file(prev_file());
+    let _ = std::fs::remove_file(reading_file());
     Ok(())
+}
+
+fn read_trusted_prev(pf: &Path) -> Option<Value> {
+    let meta = std::fs::symlink_metadata(pf).ok()?;
+    if meta.file_type().is_symlink() || !meta.file_type().is_file() {
+        return None;
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        if meta.permissions().mode() & 0o022 != 0 {
+            return None;
+        }
+    }
+    serde_json::from_slice(&std::fs::read(pf).ok()?).ok()
 }
 
 pub fn current_status(exe: &Path) -> Value {
@@ -218,10 +252,10 @@ pub fn current_status(exe: &Path) -> Value {
 pub fn run_cli() {
     use std::io::{Read, Write};
     let mut buf = String::new();
-    let _ = std::io::stdin().read_to_string(&mut buf);
+    let _ = std::io::stdin().take(1_048_576).read_to_string(&mut buf);
     let input: Value = serde_json::from_str(&buf).unwrap_or(Value::Null);
     record(&input, crate::prices::now_ms());
-    let prev: Option<String> = std::fs::read(prev_file()).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok()).and_then(|v| v.get("command").and_then(Value::as_str).map(str::to_string));
+    let prev: Option<String> = read_trusted_prev(&prev_file()).and_then(|v| v.get("command").and_then(Value::as_str).map(str::to_string));
     let out = prev.and_then(|cmd| run_prev(&cmd, &buf)).unwrap_or_else(|| line(&input));
     let mut o = std::io::stdout();
     let _ = o.write_all(out.as_bytes());
@@ -229,17 +263,18 @@ pub fn run_cli() {
 }
 
 /// Runs the user's previous status line with the same input, in the shell Claude Code would use (Git Bash on
-/// Windows when there is one, else cmd).
+/// Windows when there is one, else cmd). Uses a separate stdin writer thread and a 3 s timeout to avoid deadlocks.
 fn run_prev(cmd: &str, input: &str) -> Option<String> {
-    use std::io::Write;
+    use std::io::{Read, Write};
     use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant};
     let shells: Vec<(String, &str)> = if cfg!(windows) {
         let mut v = Vec::new();
         if let Ok(b) = std::env::var("CLAUDE_CODE_GIT_BASH_PATH") {
             v.push((b, "-c"));
         }
-        v.push(("bash".into(), "-c"));
         v.push(("C:/Program Files/Git/bin/bash.exe".into(), "-c"));
+        v.push(("bash".into(), "-c"));
         v.push(("cmd".into(), "/C"));
         v
     } else {
@@ -254,10 +289,34 @@ fn run_prev(cmd: &str, input: &str) -> Option<String> {
             c.creation_flags(0x0800_0000); // CREATE_NO_WINDOW
         }
         let Ok(mut child) = c.spawn() else { continue };
-        if let Some(mut si) = child.stdin.take() {
-            let _ = si.write_all(input.as_bytes());
+        let payload = input.as_bytes().to_vec();
+        let writer = child.stdin.take().map(|mut si| {
+            std::thread::spawn(move || {
+                let _ = si.write_all(&payload);
+            })
+        });
+        let deadline = Instant::now() + Duration::from_secs(3);
+        let status = loop {
+            match child.try_wait() {
+                Ok(Some(st)) => break Some(st),
+                Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(20)),
+                _ => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break None;
+                }
+            }
+        };
+        if let Some(w) = writer {
+            let _ = w.join();
         }
-        return child.wait_with_output().ok().map(|o| String::from_utf8_lossy(&o.stdout).to_string());
+        let Some(st) = status.filter(|s| s.success()) else { continue };
+        let mut out = String::new();
+        if let Some(so) = child.stdout.take() {
+            let _ = so.take(65_536).read_to_string(&mut out);
+        }
+        let _ = st;
+        return Some(out);
     }
     None
 }
@@ -361,5 +420,36 @@ mod tests {
         let theirs = json!({"statusLine": {"type": "command", "command": "ccline"}});
         assert_eq!(status(&theirs, exe, None)["other"], "ccline");
         assert_eq!(status(&theirs, exe, None)["installed"], false);
+    }
+
+    #[test]
+    fn overflow_resets_at_and_stale_reading_rejected() {
+        let huge = json!({"rate_limits": {"five_hour": {"used_percentage": 10.0, "resets_at": i64::MAX}}});
+        assert!(parse_input(&huge, NOW).is_none());
+        let old = Reading { at: NOW - 8 * 86_400_000, five_hour: None, seven_day: Some((20.0, NOW + 3_600_000)) };
+        let base = ToolLimits { status: "expired".into(), ..Default::default() };
+        assert_eq!(overlay(base, &old, NOW).status, "expired");
+        let fresh = Reading { at: NOW - 60_000, five_hour: None, seven_day: Some((20.0, NOW + 3_600_000)) };
+        let out = overlay(ToolLimits { status: "expired".into(), ..Default::default() }, &fresh, NOW);
+        assert_eq!((out.status.as_str(), out.checked_at, out.last_ok_at), ("ok", Some(fresh.at), Some(fresh.at)));
+    }
+
+    #[test]
+    fn install_preserves_original_backup_and_rejects_non_object() {
+        let dir = tempfile::tempdir().unwrap();
+        let file = dir.path().join("settings.json");
+        let pf = dir.path().join("prev.json");
+        let orig = r#"{"statusLine":{"type":"command","command":"myline"}}"#;
+        std::fs::write(&file, orig).unwrap();
+        install_to(&file, &pf, Path::new("C:/Apps/Tallyo.exe")).unwrap();
+        let backup = dir.path().join("settings.json.tallyo-backup");
+        assert_eq!(std::fs::read_to_string(&backup).unwrap(), orig);
+        // reinstalling from another copy must not overwrite the pre-Tallyo backup
+        install_to(&file, &pf, Path::new("D:/New/Tallyo.exe")).unwrap();
+        assert_eq!(std::fs::read_to_string(&backup).unwrap(), orig);
+        // non-object JSON is refused
+        let bad = dir.path().join("bad.json");
+        std::fs::write(&bad, "[1, 2, 3]").unwrap();
+        assert!(install_to(&bad, &pf, Path::new("C:/Apps/Tallyo.exe")).is_err());
     }
 }

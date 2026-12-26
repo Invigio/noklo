@@ -21,12 +21,12 @@
         "decorations": false,
         "visible": false,
         "backgroundColor": "#15181C",
-        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection --disable-gpu --disable-gpu-compositing",
+        "additionalBrowserArgs": "--disable-features=msWebOOUI,msPdfOOUI --disable-gpu --disable-gpu-compositing",
         "create": false
       }
     ],
     "security": {
-      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src ipc: http://ipc.localhost"
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src ipc: http://ipc.localhost; base-uri 'none'; form-action 'none'; object-src 'none'"
     }
   },
   "bundle": {
@@ -41,8 +41,8 @@
       "appimage"
     ],
     "category": "DeveloperTool",
-    "shortDescription": "Token usage, cost and plan limits for Antigravity, Claude Code and Codex",
-    "longDescription": "See how many tokens you use in Antigravity, Claude Code and Codex, what it would cost at API prices, and how much of each plan limit is left. Everything is read locally.",
+    "shortDescription": "Token usage, cost and plan limits for 19 AI coding tools",
+    "longDescription": "See how many tokens you use in Antigravity, Claude Code, Codex and 16 more AI coding tools, what it would cost at API prices, and how much of each plan limit is left. Everything is read locally.",
     "copyright": "Tallyo contributors, MIT license",
     "license": "MIT",
     "icon": [

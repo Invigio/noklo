@@ -156,15 +156,18 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
     let mut all: HashMap<String, Sum> = HashMap::new();
     let mut dated: HashMap<String, Sum> = HashMap::new();
     let mut events: Vec<Event> = Vec::new();
-    // per session: (events, newest time, its model), filled as events are pushed
-    let mut agg: HashMap<String, (usize, i64, String)> = HashMap::new();
-    let mut note = |sid: &str, ts: i64, model: &str| {
-        let a = agg.entry(sid.to_string()).or_insert((0, i64::MIN, String::new()));
+    // per session: (events, newest time, its model, per-model usage), filled as events are pushed
+    let mut agg: HashMap<String, (usize, i64, String, SessionUsage)> = HashMap::new();
+    let mut note = |sid: &str, ts: i64, model: &str, input: u64, output: u64| {
+        let a = agg.entry(sid.to_string()).or_insert_with(|| (0, i64::MIN, String::new(), SessionUsage::new()));
         a.0 += 1;
         if ts >= a.1 {
             a.1 = ts;
             a.2 = model.to_string();
         }
+        let u = a.3.entry(model.to_string()).or_default();
+        u[0] = u[0].saturating_add(input);
+        u[1] = u[1].saturating_add(output);
     };
     let by_id: HashMap<&str, &S> = sessions.iter().map(|s| (s.id.as_str(), s)).collect();
     if has_ledger {
@@ -193,7 +196,7 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
             d.input += i;
             d.output += o;
             let ms = secs_to_ms(ts);
-            note(&s.id, ms, &model);
+            note(&s.id, ms, &model, i, o);
             // the gap to the reported total is shown as reasoning, informational only (never priced or counted)
             let gap = nat(tot).saturating_sub(i + o);
             let mut e = Event::new(ms, model, i, o, 0, 0, 0, gap, format!("goose:{}:{id}", s.id));
@@ -215,7 +218,7 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
         if input + output == 0 {
             continue;
         }
-        note(&s.id, s.created, &model);
+        note(&s.id, s.created, &model, input, output);
         // with a ledger the dated calls already carry their own gaps; the session's would count them a second time
         let gap = if has_ledger { 0 } else { s.reported_total.saturating_sub(s.total.input + s.total.output) };
         let mut e = Event::new(s.created, model, input, output, 0, 0, 0, gap, format!("goose:{}", s.id));
@@ -227,8 +230,8 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
     let mut out: Vec<Session> = sessions
         .iter()
         .filter_map(|s| {
-            let (calls, last_ts, model) = agg.get(&s.id)?;
-            Some(Session { tools: Default::default(), id: Some(s.id.clone()), project: s.project.clone(), title: s.title.clone(), last_ts: *last_ts, model: model.clone(), context: 0, context_window: None, calls: *calls })
+            let (calls, last_ts, model, usage) = agg.get(&s.id)?;
+            Some(Session { tools: Default::default(), id: Some(s.id.clone()), project: s.project.clone(), title: s.title.clone(), last_ts: *last_ts, model: model.clone(), context: 0, context_window: None, calls: *calls, usage: usage.clone() })
         })
         .collect();
     out.sort_by(|a, b| a.id.cmp(&b.id));

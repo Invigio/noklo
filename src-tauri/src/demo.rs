@@ -146,6 +146,7 @@ fn session(tool: &str, i: usize, n: usize, now: i64) -> Parsed {
         context_window: Some(if ms[0].starts_with("gemini") { 1_000_000 } else { 200_000 }),
         calls: events.len(),
         tools,
+        usage: Default::default(),
     };
     Parsed { events, meta: Meta { project: Some(project.into()), session: Some(s), ..Default::default() } }
 }
@@ -184,9 +185,9 @@ fn ok(plan: &str, windows: Vec<Window>) -> ToolLimits {
 }
 
 fn l_antigravity() -> ToolLimits {
-    let mut a = win("5h", 5.0, 42.0, 2.2, None);
+    let mut a = win("5h", 5.0, 42.0, 2.2, Some("Gemini"));
     a.models = vec!["gemini-3-pro".into()];
-    ok("pro", vec![a, win("weekly", 168.0, 18.0, 90.0, None)])
+    ok("pro", vec![a, win("weekly", 168.0, 18.0, 90.0, Some("Gemini"))])
 }
 fn l_claude() -> ToolLimits {
     ok("max", vec![win("5h", 5.0, 81.0, 1.2, None), win("weekly", 168.0, 56.0, 50.0, None), win("weekly", 168.0, 34.0, 50.0, Some("Opus"))])

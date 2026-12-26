@@ -24,7 +24,7 @@ fn tightest(l: &ToolLimits, now: i64) -> Option<(f64, Option<i64>)> {
     if l.status != "ok" {
         return None;
     }
-    l.windows.as_deref()?.iter().filter(|w| w.resets_at.map_or(true, |r| r > now)).map(|w| (if w.paused { 100.0 } else { w.used_pct }, w.resets_at)).max_by(|a, b| a.0.total_cmp(&b.0))
+    l.windows.as_deref()?.iter().filter(|w| w.resets_at.is_none_or(|r| r > now)).map(|w| (if w.paused { 100.0 } else { w.used_pct }, w.resets_at)).max_by(|a, b| a.0.total_cmp(&b.0))
 }
 
 pub fn switch_advice(limits: &[(String, ToolLimits)], now: i64) -> Option<Advice> {

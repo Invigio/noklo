@@ -6,6 +6,11 @@ fn codex_home() -> PathBuf {
     std::env::var("CODEX_HOME").map(PathBuf::from).unwrap_or_else(|_| home().join(".codex"))
 }
 
+pub fn watch_codex() -> Vec<(PathBuf, bool)> {
+    let h = codex_home();
+    vec![(h.join("sessions"), true), (h.join("archived_sessions"), true)]
+}
+
 pub fn codex_files() -> Vec<FileRef> {
     let mut acc = Vec::new();
     for d in ["sessions", "archived_sessions"] {
@@ -14,9 +19,24 @@ pub fn codex_files() -> Vec<FileRef> {
     acc.into_iter().map(|f| FileRef { app: "codex", sig: sig(std::slice::from_ref(&f)), file: f, min_interval_ms: 0 }).collect()
 }
 
+const MAX_CODEX_BYTES: u64 = 128 * 1024 * 1024;
+
+fn decode_zst_capped(raw: &[u8], max_bytes: u64) -> Result<Vec<u8>, String> {
+    use std::io::Read;
+    let mut out = Vec::new();
+    zstd::Decoder::new(raw).map_err(|e| e.to_string())?.take(max_bytes + 1).read_to_end(&mut out).map_err(|e| e.to_string())?;
+    if out.len() as u64 > max_bytes {
+        return Err("codex log too large".into());
+    }
+    Ok(out)
+}
+
 pub fn parse_codex(file: &Path) -> Result<Parsed, String> {
+    if fs::metadata(file).map_err(|e| e.to_string())?.len() > MAX_CODEX_BYTES {
+        return Err("codex log too large".into());
+    }
     let raw = fs::read(file).map_err(|e| e.to_string())?;
-    let buf = if file.to_string_lossy().ends_with(".zst") { zstd::decode_all(&raw[..]).map_err(|e| e.to_string())? } else { raw };
+    let buf = if file.to_string_lossy().ends_with(".zst") { decode_zst_capped(&raw, MAX_CODEX_BYTES)? } else { raw };
     let text = String::from_utf8_lossy(&buf);
     let mut model = "gpt-unknown".to_string();
     let (mut limits, mut cwd, mut ctx_win, mut last_ctx): (Option<Value>, Option<String>, Option<u64>, u64) = (None, None, None, 0);
@@ -99,7 +119,7 @@ pub fn parse_codex(file: &Path) -> Result<Parsed, String> {
         }
     }
     let project = cwd.as_deref().and_then(basename);
-    let session = events.last().map(|l| Session { id: None, project: project.clone(), title: None, last_ts: l.0, model: l.1.clone(), context: last_ctx, context_window: ctx_win, calls: events.len(), tools: tools.clone() });
+    let session = events.last().map(|l| Session { id: None, project: project.clone(), title: None, last_ts: l.0, model: l.1.clone(), context: last_ctx, context_window: ctx_win, calls: events.len(), tools: tools.clone(), usage: Default::default() });
     Ok(Parsed { events, meta: Meta { project, session, codex_limits: limits, sessions: Vec::new() } })
 }
 
@@ -134,5 +154,11 @@ mod tests {
         let tc = |total: u64, input: u64| serde_json::json!({"type":"event_msg","timestamp":"2026-11-30T10:00:00Z","payload":{"type":"token_count","info":{"last_token_usage":{"input_tokens":input,"output_tokens":1},"total_token_usage":{"total_tokens":total}}}}).to_string();
         fs::write(&f, [tc(100, 99), tc(100, 99), tc(250, 149)].join("\n")).unwrap();
         assert_eq!(parse_codex(&f).unwrap().events.len(), 2);
+    }
+
+    #[test]
+    fn codex_refuses_oversized_zst_bomb() {
+        let compressed = zstd::encode_all(vec![0u8; 256 * 1024].as_slice(), 3).unwrap();
+        assert!(decode_zst_capped(&compressed, 64 * 1024).is_err());
     }
 }

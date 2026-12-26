@@ -32,9 +32,9 @@ mod vscode_task;
 
 pub use amp::{files as amp_files, parse as parse_amp, watch as watch_amp};
 pub use antigravity::{antigravity_files, parse_antigravity, AG_DIRS};
-pub use claude::{claude_files, parse_claude};
+pub use claude::{claude_files, parse_claude, watch_claude};
 pub use cline::{files as cline_files, parse as parse_cline, watch as watch_cline};
-pub use codex::{codex_files, parse_codex};
+pub use codex::{codex_files, parse_codex, watch_codex};
 pub use copilot::{files as copilot_files, parse as parse_copilot, watch as watch_copilot};
 pub use droid::{files as droid_files, parse as parse_droid, watch as watch_droid};
 pub use gemini::{files as gemini_files, parse as parse_gemini, watch as watch_gemini};
@@ -69,6 +69,9 @@ impl Event {
     }
 }
 
+/// Tokens per model for a session: [input, output, cacheRead, cacheWrite5m, cacheWrite1h].
+pub type SessionUsage = std::collections::BTreeMap<String, [u64; 5]>;
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Session {
@@ -86,6 +89,9 @@ pub struct Session {
     /// Tool calls by tool name (Claude Code, Codex), e.g. Edit 34, Bash 20. Subagents are the "Task"/"Agent" calls.
     #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
     pub tools: std::collections::BTreeMap<String, u32>,
+    /// Per-model token totals (multi-session readers populate this so "Sessions → Most expensive" can price them).
+    #[serde(default, skip_serializing_if = "std::collections::BTreeMap::is_empty")]
+    pub usage: SessionUsage,
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -124,7 +130,7 @@ fn walk(dir: &Path, test: &dyn Fn(&str) -> bool, acc: &mut Vec<PathBuf>) {
         let p = e.path();
         match e.file_type() {
             Ok(t) if t.is_dir() => walk(&p, test, acc),
-            Ok(_) if test(&e.file_name().to_string_lossy()) => acc.push(p),
+            Ok(t) if t.is_file() && test(&e.file_name().to_string_lossy()) => acc.push(p),
             _ => {}
         }
     }
@@ -147,7 +153,7 @@ pub fn sig(files: &[PathBuf]) -> String {
 }
 
 fn basename(p: &str) -> Option<String> {
-    p.split(['/', '\\']).filter(|s| !s.is_empty()).last().map(str::to_string)
+    p.split(['/', '\\']).rfind(|s| !s.is_empty()).map(str::to_string)
 }
 
 fn parse_ts(s: Option<&Value>) -> i64 {
@@ -161,14 +167,14 @@ fn u(v: &Value, k: &str) -> u64 {
     v.get(k).and_then(Value::as_u64).unwrap_or(0)
 }
 
-fn percent_decode(s: &str) -> String {
+pub(super) fn percent_decode(s: &str) -> String {
     let b = s.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
     while i < b.len() {
         if b[i] == b'%' && i + 2 < b.len() {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                out.push(v);
+            if let (Some(h), Some(l)) = ((b[i + 1] as char).to_digit(16), (b[i + 2] as char).to_digit(16)) {
+                out.push((h * 16 + l) as u8);
                 i += 3;
                 continue;
             }
@@ -184,4 +190,19 @@ pub type ParseFn = fn(&Path) -> Result<Parsed, String>;
 
 pub fn sources() -> Vec<(&'static str, ListFn, ParseFn)> {
     crate::tools::all().iter().map(|t| (t.id, t.files, t.parse)).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn percent_decode_handles_multibyte_utf8_after_percent() {
+        assert_eq!(percent_decode("%aż"), "%aż");
+        assert_eq!(percent_decode("100%é"), "100%é");
+        assert_eq!(percent_decode("%"), "%");
+        assert_eq!(percent_decode("%2"), "%2");
+        assert_eq!(percent_decode("%ZZ"), "%ZZ");
+        assert_eq!(percent_decode("C%3A%5Cwork%5C%C5%BC%C3%B3%C5%82%C4%87"), r"C:\work\żółć");
+    }
 }

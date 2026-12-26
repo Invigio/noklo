@@ -9,19 +9,26 @@
 use serde_json::Value;
 use std::path::PathBuf;
 
-/// Where the app keeps its data: TT_DATA_DIR, the portable folder next to this program, else the app-data folder.
-fn data_dir() -> PathBuf {
+/// Where the app keeps its data: TT_DATA_DIR, demo-data (TT_DEMO=1), the portable folder next to this program, else the app-data folder.
+fn data_dir(app_data: PathBuf) -> PathBuf {
     if let Ok(d) = std::env::var("TT_DATA_DIR") {
-        return PathBuf::from(d);
-    }
-    if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from)) {
-        for name in ["TokenTracker-data", "Tallyo-data"] {
-            if dir.join(name).is_dir() {
-                return dir.join(name);
-            }
+        let trimmed = d.trim();
+        if !trimmed.is_empty() {
+            return PathBuf::from(trimmed);
         }
     }
-    dirs::data_dir().unwrap_or_else(|| PathBuf::from(".")).join("io.github.tokentracker").join("data")
+    if std::env::var_os("TT_DEMO").is_some_and(|v| !v.is_empty() && v != "0") {
+        return app_data.join("io.github.tokentracker").join("demo-data");
+    }
+    if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from)) {
+        if dir.join("TokenTracker-data").is_dir() {
+            return dir.join("TokenTracker-data");
+        }
+        if dir.join("Tallyo-data").is_dir() || dir.join("portable").exists() {
+            return dir.join("Tallyo-data");
+        }
+    }
+    app_data.join("io.github.tokentracker").join("data")
 }
 
 fn tokens(n: f64) -> String {
@@ -53,7 +60,7 @@ fn period_line(name: &str, p: &Value, currency: &str) -> String {
 /// One limit as a line: "Claude Code  5h       62%  renews in 1 h 20 min".
 fn limit_line(l: &Value, now: i64) -> String {
     let scope = l["scope"].as_str().map(|s| format!("{s} ")).unwrap_or_default();
-    let renews = l["resetsAt"].as_i64().map(|r| format!("  renews in {}", left(r - now))).unwrap_or_default();
+    let renews = l["resetsAt"].as_i64().map(|r| if r <= now { "  renewed".into() } else { format!("  renews in {}", left(r - now)) }).unwrap_or_default();
     format!("{}  {scope}{}  {:.0}%{renews}", l["name"].as_str().unwrap_or("?"), l["kind"].as_str().unwrap_or(""), l["usedPct"].as_f64().unwrap_or(0.0))
 }
 
@@ -89,10 +96,15 @@ fn main() {
     let json = args.iter().any(|a| a == "--json");
     let what = args.iter().find(|a| !a.starts_with("--")).map(String::as_str);
     if args.iter().any(|a| a == "--help" || a == "-h") {
-        println!("tallyo-cli [today|week|month|limits] [--json]\nReads {}", data_dir().join("status.json").display());
+        println!("tallyo-cli [today|week|month|limits] [--json]\nReads {}", data_dir(dirs::data_dir().unwrap_or_else(|| PathBuf::from("."))).join("status.json").display());
         return;
     }
-    let file = data_dir().join("status.json");
+    let periods = ["today", "week", "month"];
+    if let Some(x) = what.filter(|w| *w != "limits" && !periods.contains(w)) {
+        eprintln!("unknown: {x} (use today, week, month or limits)");
+        std::process::exit(2);
+    }
+    let file = data_dir(dirs::data_dir().unwrap_or_else(|| PathBuf::from("."))).join("status.json");
     let v: Value = match std::fs::read(&file).ok().and_then(|b| serde_json::from_slice(&b).ok()) {
         Some(v) => v,
         None => {
@@ -144,6 +156,7 @@ mod tests {
         assert_eq!(period_line("today", &v["periods"]["today"], "PLN"), "today   1.2M tokens   34.50 PLN");
         assert_eq!(limit_line(&v["limits"][0], NOW), "Claude Code  5h  62%  renews in 1 h 20 min");
         assert_eq!(limit_line(&v["limits"][1], NOW), "Codex  GPT weekly  7%  renews in 2 d 2 h");
+        assert_eq!(limit_line(&v["limits"][0], NOW + 90 * 60_000), "Claude Code  5h  62%  renewed");
     }
 
     #[test]

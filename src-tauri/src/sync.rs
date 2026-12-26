@@ -10,6 +10,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 pub const PREFIX: &str = "tallyo-";
+const MAX_SYNC_BYTES: u64 = 32 * 1024 * 1024;
+const MAX_SYNC_ROWS: usize = 500_000;
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -57,14 +59,26 @@ impl Remotes {
             if p == own || !name.starts_with(PREFIX) || !name.ends_with(".json") {
                 continue;
             }
+            let Ok(ft) = e.file_type() else { continue };
+            if !ft.is_file() {
+                continue;
+            }
             let Ok(m) = e.metadata() else { continue };
+            if m.len() > MAX_SYNC_BYTES {
+                changed |= self.files.remove(&p).is_some();
+                continue;
+            }
             let sig = format!("{}:{:?}", m.len(), m.modified().ok());
             seen.push(p.clone());
             if self.files.get(&p).is_some_and(|(s, _)| *s == sig) {
                 continue;
             }
             // a broken or half-synced file: skipped (and tried again when it changes)
-            match std::fs::read(&p).ok().and_then(|b| serde_json::from_slice::<MachineFile>(&b).ok()).filter(|f| f.id != own_id) {
+            match std::fs::read(&p)
+                .ok()
+                .and_then(|b| serde_json::from_slice::<MachineFile>(&b).ok())
+                .filter(|f| f.v == 1 && !f.id.is_empty() && f.id != own_id && f.rows.len() <= MAX_SYNC_ROWS)
+            {
                 Some(f) => {
                     self.files.insert(p, (sig, f));
                     changed = true;
@@ -77,29 +91,44 @@ impl Remotes {
         changed || self.files.len() != before
     }
 
-    pub fn machines(&self) -> Vec<&MachineFile> {
-        let mut v: Vec<&MachineFile> = self.files.values().map(|(_, f)| f).collect();
+    /// Unique remote machines, deduplicated by `id` (cloud sync conflict copies keep only the newest `updated_at`).
+    fn unique_machines(&self) -> Vec<&MachineFile> {
+        let mut by_id: HashMap<&str, (&PathBuf, &MachineFile)> = HashMap::new();
+        for (p, (_, f)) in &self.files {
+            match by_id.get(f.id.as_str()) {
+                Some((prev_p, prev_f)) if (prev_f.updated_at, prev_p.as_os_str()) >= (f.updated_at, p.as_os_str()) => {}
+                _ => {
+                    by_id.insert(f.id.as_str(), (p, f));
+                }
+            }
+        }
+        let mut v: Vec<&MachineFile> = by_id.into_values().map(|(_, f)| f).collect();
         v.sort_by(|a, b| a.name.cmp(&b.name).then_with(|| a.id.cmp(&b.id)));
         v
+    }
+
+    pub fn machines(&self) -> Vec<&MachineFile> {
+        self.unique_machines()
     }
 }
 
 /// Local rows plus every other computer's, summed per (hour, tool, model, project).
 pub fn merge(local: Vec<Row>, remotes: &Remotes) -> Vec<Row> {
-    if remotes.files.is_empty() {
+    let machines = remotes.unique_machines();
+    if machines.is_empty() {
         return local;
     }
     let mut by: HashMap<(i64, String, String, String), Row> = HashMap::new();
-    for r in local.into_iter().chain(remotes.files.values().flat_map(|(_, f)| f.rows.iter().cloned())) {
+    for r in local.into_iter().chain(machines.into_iter().flat_map(|f| f.rows.iter().cloned())) {
         match by.get_mut(&(r.0, r.1.clone(), r.2.clone(), r.10.clone())) {
             Some(b) => {
-                b.3 += r.3;
-                b.4 += r.4;
-                b.5 += r.5;
-                b.6 += r.6;
-                b.7 += r.7;
-                b.8 += r.8;
-                b.9 += r.9;
+                b.3 = b.3.saturating_add(r.3);
+                b.4 = b.4.saturating_add(r.4);
+                b.5 = b.5.saturating_add(r.5);
+                b.6 = b.6.saturating_add(r.6);
+                b.7 = b.7.saturating_add(r.7);
+                b.8 = b.8.saturating_add(r.8);
+                b.9 = b.9.saturating_add(r.9);
             }
             None => {
                 by.insert((r.0, r.1.clone(), r.2.clone(), r.10.clone()), r);
@@ -110,7 +139,7 @@ pub fn merge(local: Vec<Row>, remotes: &Remotes) -> Vec<Row> {
 }
 
 pub fn tokens(rows: &[Row]) -> u64 {
-    rows.iter().map(|r| r.3 + r.4 + r.5 + r.6 + r.7).sum()
+    rows.iter().fold(0u64, |acc, r| acc.saturating_add(r.3).saturating_add(r.4).saturating_add(r.5).saturating_add(r.6).saturating_add(r.7))
 }
 
 /// A new id for this install: 16 hex digits.
@@ -126,4 +155,47 @@ pub fn new_id(seed: &Path) -> String {
 /// The computer's own name, for a first default.
 pub fn host_name() -> String {
     ["COMPUTERNAME", "HOSTNAME"].iter().find_map(|k| std::env::var(k).ok()).filter(|s| !s.trim().is_empty()).unwrap_or_else(|| "Computer".into())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn refresh_skips_bad_version_and_dedupes_conflict_copies() {
+        let dir = tempfile::tempdir().unwrap();
+        let r1 = Row(1_000, "claude".into(), "m".into(), 10, 5, 0, 0, 0, 0, 1, String::new());
+        let r2 = Row(1_000, "claude".into(), "m".into(), 25, 5, 0, 0, 0, 0, 1, String::new());
+        // Older conflicted copy and newer real file sharing the same machine id
+        let old = MachineFile { v: 1, id: "aaaa000000000001".into(), name: "Laptop".into(), updated_at: 100, rows: vec![r1.clone()] };
+        let new = MachineFile { v: 1, id: "aaaa000000000001".into(), name: "Laptop".into(), updated_at: 200, rows: vec![r2.clone()] };
+        let bad_v = MachineFile { v: 2, id: "bbbb000000000002".into(), name: "Future".into(), updated_at: 300, rows: vec![r1] };
+        std::fs::write(dir.path().join("tallyo-aaaa000000000001 (conflicted copy).json"), serde_json::to_vec(&old).unwrap()).unwrap();
+        std::fs::write(dir.path().join("tallyo-aaaa000000000001.json"), serde_json::to_vec(&new).unwrap()).unwrap();
+        std::fs::write(dir.path().join("tallyo-bbbb000000000002.json"), serde_json::to_vec(&bad_v).unwrap()).unwrap();
+
+        let mut remotes = Remotes::default();
+        assert!(remotes.refresh(Some(dir.path()), "own0000000000000"));
+        let ms = remotes.machines();
+        assert_eq!(ms.len(), 1, "conflict copy deduplicated and v!=1 rejected");
+        assert_eq!(ms[0].updated_at, 200);
+        let merged = merge(vec![], &remotes);
+        assert_eq!(tokens(&merged), 30);
+    }
+
+    #[test]
+    fn merge_and_tokens_saturate_on_overflow() {
+        let huge = Row(1_000, "claude".into(), "m".into(), u64::MAX, 10, 0, 0, 0, 0, u64::MAX, String::new());
+        let mut remotes = Remotes::default();
+        let f = MachineFile { v: 1, id: "cccc000000000003".into(), name: "Other".into(), updated_at: 1, rows: vec![huge.clone()] };
+        remotes.files.insert(dir_dummy(), ("1".into(), f));
+        let merged = merge(vec![huge], &remotes);
+        assert_eq!(merged[0].3, u64::MAX);
+        assert_eq!(merged[0].9, u64::MAX);
+        assert_eq!(tokens(&merged), u64::MAX);
+    }
+
+    fn dir_dummy() -> PathBuf {
+        PathBuf::from("tallyo-cccc000000000003.json")
+    }
 }

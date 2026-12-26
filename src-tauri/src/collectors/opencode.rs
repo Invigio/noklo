@@ -208,6 +208,11 @@ pub(super) fn parse_db_as(file: &Path, app: &str) -> Result<Parsed, String> {
         events.push(event(&m, key, project.as_deref()));
         let s = sessions.entry(sid.clone()).or_insert_with(|| Session { tools: Default::default(), id: Some(sid), ..Session::default() });
         s.calls += 1;
+        let su = s.usage.entry(m.model.clone()).or_default();
+        su[0] = su[0].saturating_add(m.t.0);
+        su[1] = su[1].saturating_add(m.t.1.saturating_add(m.t.4));
+        su[2] = su[2].saturating_add(m.t.2);
+        su[3] = su[3].saturating_add(m.t.3);
         if project.is_some() {
             s.project = project;
         }
@@ -235,7 +240,7 @@ fn parse_json(file: &Path) -> Result<Parsed, String> {
     let stem = file.file_stem().and_then(|s| s.to_str()).unwrap_or("unknown");
     let key = format!("opencode:{}", m.id.clone().unwrap_or_else(|| format!("json:{sid}/{stem}")));
     let project = project_name(m.root.as_deref());
-    let session = Session { tools: Default::default(), id: Some(sid), project: project.clone(), title: None, last_ts: m.ts, model: m.model.clone(), context: m.t.0 + m.t.2, context_window: None, calls: 1 };
+    let session = Session { tools: Default::default(), id: Some(sid), project: project.clone(), title: None, last_ts: m.ts, model: m.model.clone(), context: m.t.0 + m.t.2, context_window: None, calls: 1, usage: Default::default() };
     Ok(Parsed { events: vec![event(&m, key, None)], meta: Meta { project, session: Some(session), codex_limits: None, sessions: Vec::new() } })
 }
 

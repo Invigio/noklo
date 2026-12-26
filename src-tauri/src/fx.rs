@@ -94,7 +94,7 @@ impl Fx {
             return false;
         }
         let table = Table { date, per_usd, source: source.into(), fetched_at: crate::prices::now_ms() };
-        let _ = std::fs::write(&self.file, serde_json::to_string(&table).unwrap_or_default());
+        let _ = crate::collectors::common::write_private_atomic(&self.file, serde_json::to_string(&table).unwrap_or_default().as_bytes());
         *self.table.lock().unwrap() = Some(table);
         true
     }

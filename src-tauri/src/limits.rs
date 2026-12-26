@@ -80,7 +80,7 @@ pub fn kind_from_hours(h: f64) -> (&'static str, Option<f64>) {
 }
 
 fn agent(secs: u64) -> ureq::Agent {
-    ureq::AgentBuilder::new().timeout(Duration::from_secs(secs)).build()
+    ureq::AgentBuilder::new().timeout(Duration::from_secs(secs)).redirects(0).build()
 }
 
 fn read_json(p: &std::path::Path) -> Option<Value> {
@@ -109,6 +109,9 @@ fn antigravity_hubs() -> Vec<Hub> {
             }
             let Some(j) = read_json(&p) else { continue };
             let (Some(port), Some(csrf), Some(pid)) = (j.get("httpPort").and_then(Value::as_u64), j.get("csrfToken").and_then(Value::as_str), j.get("pid").and_then(Value::as_u64)) else { continue };
+            if !(1..=65535).contains(&port) {
+                continue;
+            }
             let mtime = e.metadata().ok().and_then(|m| m.modified().ok()).and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_secs_f64()).unwrap_or(0.0);
             out.push((mtime, Hub { port, csrf: csrf.into() }, pid));
         }
@@ -158,7 +161,7 @@ pub fn antigravity() -> ToolLimits {
             let desc = g.get("description").and_then(Value::as_str).unwrap_or("");
             let models: Vec<String> = desc.split_once(':').map(|(_, m)| m.split(',').map(|s| s.trim().to_string()).filter(|s| !s.is_empty()).collect()).unwrap_or_default();
             for b in g.get("buckets").and_then(Value::as_array).into_iter().flatten() {
-                let remaining = b.get("remainingFraction").and_then(Value::as_f64).unwrap_or(0.0); // proto3 omits zero
+                let remaining = b.get("remainingFraction").and_then(Value::as_f64).unwrap_or(0.0).clamp(0.0, 1.0); // proto3 omits zero
                 let kind = match b.get("window").and_then(Value::as_str).unwrap_or("") {
                     "5h" => "5h",
                     "weekly" => "weekly",
@@ -506,7 +509,7 @@ pub fn gemini_from(creds: Option<Value>, now: i64, post: &dyn Fn(&str, &str, &Va
     // (CodexBar docs/gemini.md "Consumer-tier migration", GeminiStatusProbe.swift isConsumerClientUnsupported):
     // a 200 loadCodeAssist with `ineligibleTiers[].reasonCode == "UNSUPPORTED_CLIENT"`. Not for a named paid tier
     // or a Workspace / education account (`hd` claim in the id token), which keep working.
-    let covered = ca.pointer("/paidTier/name").and_then(Value::as_str).map_or(true, |n| n.trim().is_empty()) && id_token_hd(&c).is_none();
+    let covered = ca.pointer("/paidTier/name").and_then(Value::as_str).is_none_or(|n| n.trim().is_empty()) && id_token_hd(&c).is_none();
     let standard = ca.pointer("/currentTier/id").and_then(Value::as_str) == Some("standard-tier");
     let unsupported_client = ca.get("ineligibleTiers").and_then(Value::as_array).into_iter().flatten().any(|t| {
         ["reasonCode", "reasonMessage"].iter().filter_map(|k| t.get(*k).and_then(Value::as_str)).any(|v| v.to_lowercase().contains("unsupported_client"))
@@ -641,7 +644,7 @@ pub fn parse_copilot(j: &Value) -> ToolLimits {
             (None, Some(e), Some(r)) if e > 0.0 => r / e * 100.0,
             _ => continue,
         };
-        windows.push(Window { kind: "monthly".into(), hours, scope: Some(scope.into()), used_pct: ((100.0 - left).max(0.0) * 10.0).round() / 10.0, resets_at: reset, ..Default::default() });
+        windows.push(Window { kind: "monthly".into(), hours, scope: Some(scope.into()), used_pct: ((100.0 - left).clamp(0.0, 100.0) * 10.0).round() / 10.0, resets_at: reset, ..Default::default() });
     }
     ToolLimits { status: "ok".into(), plan: j.get("copilot_plan").and_then(Value::as_str).map(str::to_string), windows: Some(windows), ..Default::default() }
 }
@@ -699,6 +702,7 @@ pub struct RenewMemory {
 /// (app closed, computer asleep) are not announced.
 pub fn renewals(limits: &HashMap<String, ToolLimits>, mem: &mut RenewMemory, now: i64) -> Vec<(String, Window)> {
     const STALE: i64 = 6 * 3_600_000;
+    mem.announced.retain(|_, r| *r > now - 35 * 86_400_000);
     let mut out = Vec::new();
     let mut tools: Vec<_> = limits.iter().collect();
     tools.sort_by(|a, b| a.0.cmp(b.0));
@@ -875,7 +879,7 @@ impl Limits {
             state.retain(|k, _| !is_off(k));
             if state.len() != before {
                 dropped = true;
-                let _ = std::fs::write(&self.file, serde_json::to_string(&*state).unwrap_or_default());
+                let _ = crate::collectors::common::write_private_atomic(&self.file, serde_json::to_string(&*state).unwrap_or_default().as_bytes());
             }
         }
         let due: Vec<(&'static str, SourceFn)> = {
@@ -887,7 +891,7 @@ impl Limits {
                 // Also as soon as the tool's login file changes (a refreshed sign-in): no waiting out the 3 minutes.
                 .filter(|(k, _, every)| {
                     let wait = if shut.iter().any(|s| s == k) { (*every).max(3_600_000) } else if force { 30_000 } else { *every };
-                    lr.get(*k).map_or(true, |t| now - t >= wait || login_file_changed_at(k).is_some_and(|m| m > *t))
+                    lr.get(*k).is_none_or(|t| now - t >= wait || login_file_changed_at(k).is_some_and(|m| m > *t))
                 })
                 .map(|(k, f, _)| (*k, *f))
                 .collect();
@@ -901,7 +905,7 @@ impl Limits {
         let reading = if !claude_due && !is_off("claude") && !crate::demo::on() && self.sources.iter().any(|(k, _, _)| *k == "claude") {
             crate::statusline::read().filter(|r| {
                 let mut lr = self.last_run.lock().unwrap();
-                let fresh = lr.get("claude-statusline").map_or(true, |t| r.at > *t);
+                let fresh = lr.get("claude-statusline").is_none_or(|t| r.at > *t);
                 lr.insert("claude-statusline".into(), r.at);
                 fresh
             })
@@ -944,8 +948,8 @@ impl Limits {
                     pause_for_5h(ws, now);
                 }
                 r.history = Some(history);
-                r.checked_at = Some(now);
-                r.last_ok_at = Some(now);
+                r.checked_at = r.checked_at.or(Some(now));
+                r.last_ok_at = r.last_ok_at.or(Some(now));
             } else {
                 // Keep the last good numbers so the UI can show "last known state from ...".
                 if let Some(p) = prev.filter(|p| p.windows.is_some()) {
@@ -965,7 +969,7 @@ impl Limits {
             changed = true;
         }
         if changed {
-            let _ = std::fs::write(&self.file, serde_json::to_string(&*state).unwrap_or_default());
+            let _ = crate::collectors::common::write_private_atomic(&self.file, serde_json::to_string(&*state).unwrap_or_default().as_bytes());
         }
         changed
     }
@@ -1004,7 +1008,7 @@ mod tests {
         let now = now_ms();
         let w = Window { kind: "5h".into(), hours: Some(5.0), used_pct: 50.0, resets_at: Some(now + 3 * H), ..Default::default() };
         let h = add_samples(None, &[Window { used_pct: 30.0, ..w.clone() }], now - H);
-        let h = add_samples(Some(&h), &[w.clone()], now);
+        let h = add_samples(Some(&h), std::slice::from_ref(&w), now);
         let (rate, out) = forecast(&h["5h|"], &w, now);
         assert_eq!(rate, Some(20.0));
         assert_eq!((out.unwrap() - now) / 60_000, 150);
@@ -1019,10 +1023,10 @@ mod tests {
         let now = now_ms();
         let wk = Window { kind: "weekly".into(), hours: Some(168.0), used_pct: 0.0, resets_at: Some(now + 100 * H), ..Default::default() };
         // 0 -> 10 % over 20 h, but 0 -> 10 % only in the last 2 of them: the pace is 0.5 %/h, not 5 %/h
-        let h = add_samples(None, &[wk.clone()], now - 20 * H);
-        let h = add_samples(Some(&h), &[wk.clone()], now - 2 * H);
+        let h = add_samples(None, std::slice::from_ref(&wk), now - 20 * H);
+        let h = add_samples(Some(&h), std::slice::from_ref(&wk), now - 2 * H);
         let w = Window { used_pct: 10.0, ..wk.clone() };
-        let h = add_samples(Some(&h), &[w.clone()], now);
+        let h = add_samples(Some(&h), std::slice::from_ref(&w), now);
         let (rate, out) = forecast(&h["weekly|"], &w, now);
         assert_eq!(rate, Some(0.5));
         assert_eq!(out, None); // 180 h needed, renews in 100 h

@@ -5,9 +5,16 @@ use super::*;
 fn claude_roots() -> Vec<PathBuf> {
     let mut roots = vec![home().join(".claude").join("projects")];
     if let Ok(d) = std::env::var("CLAUDE_CONFIG_DIR") {
-        roots.push(PathBuf::from(d).join("projects"));
+        let d = d.trim();
+        if !d.is_empty() {
+            roots.push(PathBuf::from(d).join("projects"));
+        }
     }
     roots
+}
+
+pub fn watch_claude() -> Vec<(PathBuf, bool)> {
+    claude_roots().into_iter().map(|r| (r, true)).collect()
 }
 
 pub fn claude_files() -> Vec<FileRef> {
@@ -87,7 +94,8 @@ pub fn parse_claude(file: &Path) -> Result<Parsed, String> {
     let path_s = file.to_string_lossy();
     let is_sub = path_s.contains("/subagents/") || path_s.contains("\\subagents\\");
     let session = events.last().filter(|_| !is_sub).map(|l| {
-        let small = regex::Regex::new(r"haiku-4|sonnet-4-[0-5]|opus-4-[0-5]|claude-3").unwrap().is_match(&l.1);
+        static SMALL_CTX: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+        let small = SMALL_CTX.get_or_init(|| regex::Regex::new(r"haiku-4|sonnet-4-[0-5]|opus-4-[0-5]|claude-3").unwrap()).is_match(&l.1);
         Session {
             id: None,
             project: project.clone(),
@@ -98,6 +106,7 @@ pub fn parse_claude(file: &Path) -> Result<Parsed, String> {
             context_window: Some(if small { 200_000 } else { 1_000_000 }),
             calls: events.len(),
             tools: tools.clone(),
+            usage: Default::default(),
         }
     });
     Ok(Parsed { events, meta: Meta { project, session, codex_limits: None, sessions: Vec::new() } })

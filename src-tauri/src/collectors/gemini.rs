@@ -113,7 +113,7 @@ fn stats_tokens(t: &Value) -> Option<(u64, u64, u64, u64)> {
     let cached = first(t, &["cached", "cached_tokens"]).unwrap_or(0);
     let thoughts = first(t, &["thoughts", "thoughts_tokens", "reasoning", "reasoning_tokens"]).unwrap_or(0);
     let tool = first(t, &["tool", "tool_tokens"]).unwrap_or(0);
-    let r = (input - input.min(cached) + tool, output.saturating_add(thoughts), cached, thoughts);
+    let r = ((input - input.min(cached)).saturating_add(tool), output.saturating_add(thoughts), cached, thoughts);
     (r != (0, 0, 0, 0)).then_some(r)
 }
 
@@ -192,6 +192,7 @@ fn finish(file: &Path, sid: String, events: Vec<Event>) -> Parsed {
         context: l.2 + l.4,
         context_window: None,
         calls: events.len(),
+        usage: Default::default(),
     });
     Parsed { events, meta: Meta { project, session, codex_limits: None, sessions: Vec::new() } }
 }

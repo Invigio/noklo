@@ -73,12 +73,17 @@ impl Drop for DirGuard {
     }
 }
 
-/// `<cache dir>/tallyo/sqlite` (`~/.cache`, `~/Library/Caches`, `%LOCALAPPDATA%`), else the temp folder: per user, not shared.
-fn copies_root() -> PathBuf {
+/// Per-user Tallyo cache folder (`<cache dir>/tallyo`), falling back to a per-user temp directory when no cache dir exists.
+pub fn tallyo_cache_dir() -> PathBuf {
     match dirs::cache_dir() {
-        Some(c) => c.join("tallyo").join("sqlite"),
-        None => std::env::temp_dir().join(format!("tallyo-sqlite-{}", whoami_hash())),
+        Some(c) => c.join("tallyo"),
+        None => std::env::temp_dir().join(format!("tallyo-{}", whoami_hash())),
     }
+}
+
+/// `<cache dir>/tallyo/sqlite` (`~/.cache`, `~/Library/Caches`, `%LOCALAPPDATA%`), else a per-user temp folder.
+fn copies_root() -> PathBuf {
+    tallyo_cache_dir().join("sqlite")
 }
 
 /// Something per user for the rare system without a cache folder (the temp folder may be shared).
@@ -88,15 +93,17 @@ fn whoami_hash() -> String {
     format!("{:016x}", h.finish())
 }
 
-/// Creates `dir` and its parents; on Unix the folders are private (0700), since they hold copies of chat stores.
-fn create_private_dir(dir: &Path) -> std::io::Result<()> {
+/// Creates `dir` and its parents; on Unix tightens permissions to `0700` on `dir` (and its parent when owned by Tallyo).
+pub fn ensure_private_dir(dir: &Path) -> std::io::Result<()> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
         fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
-        // a folder that already existed keeps its old bits: tighten the ones we own
-        for d in [dir, dir.parent().unwrap_or(dir)] {
-            let _ = fs::set_permissions(d, fs::Permissions::from_mode(0o700));
+        let _ = fs::set_permissions(dir, fs::Permissions::from_mode(0o700));
+        if let Some(p) = dir.parent() {
+            if p.file_name().is_some_and(|n| n == "tallyo") {
+                let _ = fs::set_permissions(p, fs::Permissions::from_mode(0o700));
+            }
         }
         Ok(())
     }
@@ -104,6 +111,48 @@ fn create_private_dir(dir: &Path) -> std::io::Result<()> {
     {
         fs::create_dir_all(dir)
     }
+}
+
+/// Writes `bytes` atomically to `path` via a PID+counter temp sibling. Preserves existing file permissions on Unix,
+/// or sets `0600` for newly created files.
+pub fn write_private_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::sync::atomic::{AtomicU64, Ordering};
+    static SEQ: AtomicU64 = AtomicU64::new(0);
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)?;
+    }
+    let existing_perms = fs::symlink_metadata(path).ok().map(|m| m.permissions());
+    let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file");
+    let seq = SEQ.fetch_add(1, Ordering::Relaxed);
+    let tmp = path.with_file_name(format!(".{name}.{}.{seq}.tallyo-tmp", std::process::id()));
+    let write_res = (|| -> std::io::Result<()> {
+        let mut opts = fs::OpenOptions::new();
+        opts.write(true).create_new(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt;
+            opts.mode(0o600);
+        }
+        let mut f = opts.open(&tmp)?;
+        use std::io::Write;
+        f.write_all(bytes)?;
+        drop(f);
+        #[cfg(unix)]
+        if let Some(perms) = existing_perms {
+            let _ = fs::set_permissions(&tmp, perms);
+        }
+        let _ = &existing_perms;
+        fs::rename(&tmp, path)
+    })();
+    if write_res.is_err() {
+        let _ = fs::remove_file(&tmp);
+    }
+    write_res
+}
+
+/// Creates `dir` and its parents; on Unix the folders are private (0700), since they hold copies of chat stores.
+fn create_private_dir(dir: &Path) -> std::io::Result<()> {
+    ensure_private_dir(dir)
 }
 
 /// Removes copies a crashed run left behind (older than an hour; a live copy lasts one parse), and the shared
@@ -175,7 +224,7 @@ fn sqlite_copy_in(root: &Path, db: &Path, between: &dyn Fn()) -> Result<SqliteCo
     // Read-write on our own copy: rebuilding the WAL index needs it. The original is never opened.
     use rusqlite::OpenFlags as F;
     let c = rusqlite::Connection::open_with_flags(&copy, F::SQLITE_OPEN_READ_WRITE | F::SQLITE_OPEN_NO_MUTEX).map_err(|e| e.to_string())?;
-    c.execute_batch("PRAGMA query_only = 1;").map_err(|e| e.to_string())?;
+    c.execute_batch("PRAGMA trusted_schema = OFF; PRAGMA query_only = 1;").map_err(|e| e.to_string())?;
     guard.0 = None; // SqliteCopy owns the folder from here
     Ok(SqliteCopy { conn: Some(c), dir })
 }

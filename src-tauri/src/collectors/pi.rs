@@ -148,6 +148,7 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
         context: last.2 + last.4,
         context_window: None,
         calls: events.len(),
+        usage: Default::default(),
     });
     Ok(Parsed { events, meta: Meta { project, session, codex_limits: None, sessions: Vec::new() } })
 }

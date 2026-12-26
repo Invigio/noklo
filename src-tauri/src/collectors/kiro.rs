@@ -95,7 +95,16 @@ fn text(v: Option<&Value>) -> Option<String> {
 
 fn session_of(id: String, project: Option<String>, events: &[Event]) -> Option<Session> {
     let last = events.iter().max_by_key(|e| e.0)?;
-    Some(Session { tools: Default::default(), id: Some(id), project, title: None, last_ts: last.0, model: last.1.clone(), context: 0, context_window: None, calls: events.len() })
+    let mut usage = SessionUsage::new();
+    for e in events {
+        let u = usage.entry(e.1.clone()).or_default();
+        u[0] = u[0].saturating_add(e.2);
+        u[1] = u[1].saturating_add(e.3);
+        u[2] = u[2].saturating_add(e.4);
+        u[3] = u[3].saturating_add(e.5);
+        u[4] = u[4].saturating_add(e.6);
+    }
+    Some(Session { tools: Default::default(), id: Some(id), project, title: None, last_ts: last.0, model: last.1.clone(), context: 0, context_window: None, calls: events.len(), usage })
 }
 
 fn parse_cli(file: &Path) -> Result<Parsed, String> {

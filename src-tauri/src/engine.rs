@@ -233,6 +233,12 @@ struct CacheFile {
     files: HashMap<String, CacheEntry>,
 }
 
+#[derive(Serialize)]
+struct CacheFileRef<'a> {
+    v: u32,
+    files: &'a HashMap<String, CacheEntry>,
+}
+
 /// [hourStart, app, model, input, output, cacheRead, cacheWrite5m, cacheWrite1h, reasoning, calls, project]
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
 pub struct Row(pub i64, pub String, pub String, pub u64, pub u64, pub u64, pub u64, pub u64, pub u64, pub u64, pub String);
@@ -313,7 +319,7 @@ impl Engine {
         if self.settings().machine_id.is_empty() {
             let mut s = self.settings.write().unwrap();
             s.machine_id = crate::sync::new_id(&self.data_dir);
-            let _ = std::fs::write(&self.settings_file, serde_json::to_string_pretty(&*s).unwrap_or_default());
+            let _ = crate::collectors::common::write_private_atomic(&self.settings_file, serde_json::to_string_pretty(&*s).unwrap_or_default().as_bytes());
         }
         self
     }
@@ -336,7 +342,7 @@ impl Engine {
             if (&next.machine_name, &next.sync_dir) != (&cur.machine_name, &cur.sync_dir) {
                 *self.export.lock().unwrap() = (0, true); // the shared file shows the change on the next scan
             }
-            let _ = std::fs::write(&self.settings_file, serde_json::to_string_pretty(&next).unwrap_or_default());
+            let _ = crate::collectors::common::write_private_atomic(&self.settings_file, serde_json::to_string_pretty(&next).unwrap_or_default().as_bytes());
             *cur = next.clone();
         }
         next
@@ -407,9 +413,9 @@ impl Engine {
     }
 
     fn save_cache(&self, c: &HashMap<String, CacheEntry>) {
-        let file = CacheFile { v: CACHE_VERSION, files: c.clone() };
+        let file = CacheFileRef { v: CACHE_VERSION, files: c };
         if let Ok(b) = serde_json::to_vec(&file) {
-            let _ = std::fs::write(&self.cache_file, b);
+            let _ = crate::collectors::common::write_private_atomic(&self.cache_file, &b);
         }
     }
 
@@ -428,6 +434,7 @@ impl Engine {
             n
         };
         if n > 0 {
+            self.export.lock().unwrap().1 = true;
             let errors = self.snapshot.read().unwrap().errors.clone();
             self.publish(t0, errors);
         }
@@ -447,7 +454,7 @@ impl Engine {
                 *ex = (now, false);
             }
             let remotes = self.remotes.lock().unwrap();
-            snap.machines = std::iter::once(json!({ "id": s.machine_id, "name": s.machine_name, "this": true, "updatedAt": ex.0, "tokens": crate::sync::tokens(&snap.rows) }))
+            snap.machines = std::iter::once(json!({ "id": s.machine_id, "name": s.machine_name, "this": true, "updatedAt": (ex.0 > 0).then_some(ex.0), "tokens": crate::sync::tokens(&snap.rows) }))
                 .chain(remotes.machines().into_iter().map(|m| json!({ "id": m.id, "name": m.name, "this": false, "updatedAt": m.updated_at, "tokens": crate::sync::tokens(&m.rows) })))
                 .collect();
             snap.rows = crate::sync::merge(std::mem::take(&mut snap.rows), &remotes);
@@ -487,7 +494,7 @@ impl Engine {
         let archived = entries.iter().filter(|(_, e)| e.gone).count();
         for (file, e) in entries {
             if let Some(l) = &e.meta.codex_limits {
-                let newer = codex_limits.as_ref().map_or(true, |c| l.get("ts").and_then(Value::as_i64) > c.get("ts").and_then(Value::as_i64));
+                let newer = codex_limits.as_ref().is_none_or(|c| l.get("ts").and_then(Value::as_i64) > c.get("ts").and_then(Value::as_i64));
                 if newer {
                     codex_limits = Some(l.clone());
                 }
@@ -499,7 +506,7 @@ impl Engine {
             };
             // a file with many sessions: each one's own project first
             for s in &e.meta.sessions {
-                push(s, s.project.clone().or_else(|| e.meta.project.clone()), Usage::new());
+                push(s, s.project.clone().or_else(|| e.meta.project.clone()), s.usage.clone());
             }
             // one session per file: its tokens per model (counted like the totals, each message once), so the UI
             // can price it for "most expensive sessions"
@@ -557,7 +564,7 @@ impl Engine {
         let mut hist = self.history.write().unwrap();
         let current: HashMap<String, Price> = table.into_iter().filter(|(_, p)| p.source != "manual" && p.source != "none").collect();
         let effective = |m: &str| hist.iter().rev().find_map(|s| s.models.get(m));
-        let changed: HashMap<String, Price> = current.iter().filter(|(m, p)| effective(m).map_or(true, |old| (old.inp, old.out, old.cache_read) != (p.inp, p.out, p.cache_read))).map(|(m, p)| (m.clone(), p.clone())).collect();
+        let changed: HashMap<String, Price> = current.iter().filter(|(m, p)| effective(m).is_none_or(|old| (old.inp, old.out, old.cache_read) != (p.inp, p.out, p.cache_read))).map(|(m, p)| (m.clone(), p.clone())).collect();
         if changed.is_empty() {
             return;
         }
@@ -573,7 +580,7 @@ impl Engine {
             let day = now - now.rem_euclid(HOUR);
             hist.push(PriceSnap { from: day, models: moved });
         }
-        let _ = std::fs::write(&self.history_file, serde_json::to_vec(&*hist).unwrap_or_default());
+        let _ = crate::collectors::common::write_private_atomic(&self.history_file, &serde_json::to_vec(&*hist).unwrap_or_default());
     }
 
     /// The price history used for every cost: for each model the list price of the day, from llm-prices.com for
@@ -664,7 +671,7 @@ impl Engine {
         let mut all: Vec<(String, crate::limits::ToolLimits)> = self.limits.get().into_iter().filter(|(k, _)| !off.contains(k)).collect();
         all.sort_by(|a, b| a.0.cmp(&b.0));
         for (tool, l) in all {
-            for w in l.windows.iter().flatten().filter(|w| !w.paused && w.resets_at.map_or(true, |r| r > now)) {
+            for w in l.windows.iter().flatten().filter(|w| !w.paused && w.resets_at.is_none_or(|r| r > now)) {
                 limits.push(json!({ "tool": tool, "name": crate::tools::name(&tool), "status": l.status, "kind": w.kind, "scope": w.scope, "usedPct": w.used_pct, "resetsAt": w.resets_at, "runsOutAt": w.runs_out_at }));
             }
         }
@@ -674,18 +681,16 @@ impl Engine {
     /// Writes `status.json` in the data folder (whole, then renamed: readers never see half a file).
     pub fn write_status(&self, periods: &[(&str, i64, i64)], now: i64) {
         let file = self.data_dir.join("status.json");
-        let tmp = self.data_dir.join("status.json.tmp");
-        if std::fs::write(&tmp, serde_json::to_vec_pretty(&self.status_json(periods, now)).unwrap_or_default()).is_ok() {
-            let _ = std::fs::rename(&tmp, &file);
-        }
+        let _ = crate::collectors::common::write_private_atomic(&file, &serde_json::to_vec_pretty(&self.status_json(periods, now)).unwrap_or_default());
     }
 
     pub fn totals(&self, from: i64, to: i64) -> (u64, f64) {
         let (t, _) = self.price_table();
         let hist = self.effective_history(&t);
+        let s = self.settings();
         let snap = self.snapshot.read().unwrap();
         let (mut tokens, mut cost) = (0u64, 0f64);
-        for r in snap.rows.iter().filter(|r| r.0 >= from && r.0 < to) {
+        for r in snap.rows.iter().filter(|r| r.0 >= from && r.0 < to && tool_visible(&s, &r.1)) {
             tokens += r.3 + r.4 + r.5 + r.6 + r.7;
             cost += self.cost_of(r, &hist, &t);
         }
@@ -758,7 +763,10 @@ impl Engine {
         let hist = self.effective_history(&t);
         let s = self.settings();
         let rate = self.usd_rate();
-        let q = |v: &str| if v.contains([',', ';', '"', '\n']) { format!("\"{}\"", v.replace('"', "\"\"")) } else { v.to_string() };
+        let q = |v: &str| {
+            let safe = if v.starts_with(['=', '+', '-', '@', '\t', '\r']) { format!("'{v}") } else { v.to_string() };
+            if safe.contains([',', ';', '"', '\n', '\r']) { format!("\"{}\"", safe.replace('"', "\"\"")) } else { safe }
+        };
         let num = |v: f64| format!("{v:.4}").replace('.', ",");
         let mut head = vec!["date", "hour", "tool", "model", "project", "input", "output", "cache_read", "cache_write", "reasoning", "calls", "cost_usd"].into_iter().map(String::from).collect::<Vec<_>>();
         if rate.is_some() {
@@ -779,6 +787,10 @@ impl Engine {
         }
         format!("\u{feff}{}", lines.join("\r\n")) // BOM so Excel reads UTF-8
     }
+}
+
+pub fn tool_visible(s: &Settings, app: &str) -> bool {
+    !s.tools.iter().any(|t| t.id == app && !t.visible)
 }
 
 fn merge_settings(base: &Settings, patch: &Value) -> Settings {
@@ -885,7 +897,11 @@ fn merge_sessions(found: Vec<FoundSession>) -> Vec<Value> {
         v["app"] = json!(app);
         v["id"] = json!(id);
         v["project"] = json!(project);
-        if !usage.is_empty() {
+        if usage.is_empty() {
+            if let Some(o) = v.as_object_mut() {
+                o.remove("usage");
+            }
+        } else {
             v["usage"] = json!(usage);
         }
         v
@@ -1500,6 +1516,21 @@ mod tests {
     fn parse_sql(_: &Path) -> Result<Parsed, String> {
         SQL_PARSES.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Ok(Parsed { events: vec![ev(T0, "k1")], meta: Meta::default() })
+    }
+
+    #[test]
+    fn csv_neutralizes_spreadsheet_formulas() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = new_engine(dir.path());
+        fn list_f() -> Vec<FileRef> {
+            vec![FileRef { app: "claude", file: "f".into(), sig: "1".into(), min_interval_ms: 0 }]
+        }
+        fn parse_f(_: &Path) -> Result<Parsed, String> {
+            Ok(Parsed { events: vec![ev(T0, "k1")], meta: Meta { project: Some("=CMD|' /C calc'!A0".into()), ..Default::default() } })
+        }
+        e.scan_with(&[("claude", list_f, parse_f)]);
+        let csv = e.export_csv(0, T0 + 10 * HOUR);
+        assert!(csv.contains("'=CMD|' /C calc'!A0"));
     }
 
     #[test]

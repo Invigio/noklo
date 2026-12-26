@@ -124,24 +124,6 @@ fn prompt_id(l: &Value) -> Option<String> {
     [&["params", "update", "promptId"][..], &["params", "update", "prompt_id"], &["params", "_meta", "promptId"], &["params", "_meta", "prompt_id"]].iter().find_map(|p| text(path(l, p)))
 }
 
-fn percent_decode(s: &str) -> String {
-    let b = s.as_bytes();
-    let mut out = Vec::with_capacity(b.len());
-    let mut i = 0;
-    while i < b.len() {
-        if b[i] == b'%' && i + 2 < b.len() {
-            if let (Some(h), Some(l)) = ((b[i + 1] as char).to_digit(16), (b[i + 2] as char).to_digit(16)) {
-                out.push((h * 16 + l) as u8);
-                i += 3;
-                continue;
-            }
-        }
-        out.push(b[i]);
-        i += 1;
-    }
-    String::from_utf8(out).unwrap_or_else(|_| s.to_string())
-}
-
 fn mtime(file: &Path) -> i64 {
     fs::metadata(file).ok().and_then(|m| m.modified().ok()).and_then(|m| m.duration_since(std::time::UNIX_EPOCH).ok()).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
@@ -278,7 +260,7 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
             }
         }
     }
-    let session = events.iter().max_by_key(|e| e.0).map(|l| Session { tools: Default::default(), id: Some(sid), project: project.clone(), title: None, last_ts: l.0, model: l.1.clone(), context: 0, context_window: None, calls: events.len() });
+    let session = events.iter().max_by_key(|e| e.0).map(|l| Session { tools: Default::default(), id: Some(sid), project: project.clone(), title: None, last_ts: l.0, model: l.1.clone(), context: 0, context_window: None, calls: events.len(), usage: Default::default() });
     let project = if events.is_empty() { None } else { project };
     Ok(Parsed { events, meta: Meta { project, session, codex_limits: None, sessions: Vec::new() } })
 }

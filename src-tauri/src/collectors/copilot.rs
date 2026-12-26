@@ -208,7 +208,7 @@ fn parse_state(lines: &[Value], sid: &str) -> Parsed {
             _ => {}
         }
     }
-    let session = events.iter().max_by_key(|e| e.0).map(|l| Session { tools: Default::default(), id: Some(sid.to_string()), project: None, title: None, last_ts: l.0, model: l.1.clone(), context: l.2 + l.4, context_window: None, calls: events.len() });
+    let session = events.iter().max_by_key(|e| e.0).map(|l| Session { tools: Default::default(), id: Some(sid.to_string()), project: None, title: None, last_ts: l.0, model: l.1.clone(), context: l.2 + l.4, context_window: None, calls: events.len(), usage: Default::default() });
     Parsed { events, meta: Meta { project: None, session, codex_limits: None, sessions: Vec::new() } }
 }
 
@@ -356,7 +356,7 @@ fn parse_otel(lines: &[Value], file: &Path) -> Parsed {
             c.0 = model_attr(a);
         }
         if let Some(s) = session_attr(a) {
-            if c.1.as_ref().map_or(true, |(_, p)| s.1 > *p) {
+            if c.1.as_ref().is_none_or(|(_, p)| s.1 > *p) {
                 c.1 = Some(s);
             }
         }
@@ -461,6 +461,11 @@ fn parse_otel(lines: &[Value], file: &Path) -> Parsed {
         }
         let s = sessions.entry(c.session.clone()).or_insert_with(|| Session { tools: Default::default(), id: Some(c.session.clone()), ..Session::default() });
         s.calls += 1;
+        let su = s.usage.entry(c.model.clone()).or_default();
+        su[0] = su[0].saturating_add(t.0);
+        su[1] = su[1].saturating_add(t.1);
+        su[2] = su[2].saturating_add(t.2);
+        su[3] = su[3].saturating_add(t.3);
         if c.project.is_some() {
             s.project = c.project.clone();
         }

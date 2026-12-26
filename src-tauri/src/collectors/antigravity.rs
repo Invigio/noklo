@@ -14,8 +14,7 @@ pub fn antigravity_files() -> Vec<FileRef> {
         for e in rd.flatten() {
             let p = e.path();
             if p.extension().and_then(|x| x.to_str()) == Some("db") {
-                let wal = PathBuf::from(format!("{}-wal", p.to_string_lossy()));
-                out.push(FileRef { app: "antigravity", sig: sig(&[p.clone(), wal]), file: p, min_interval_ms: 0 });
+                out.push(super::common::sqlite_ref("antigravity", p));
             }
         }
     }
@@ -23,8 +22,7 @@ pub fn antigravity_files() -> Vec<FileRef> {
 }
 
 pub fn parse_antigravity(file: &Path) -> Result<Parsed, String> {
-    use rusqlite::{Connection, OpenFlags};
-    let db = Connection::open_with_flags(file, OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX).map_err(|e| e.to_string())?;
+    let db = super::common::sqlite_copy(file)?;
     // step index -> timestamp (ms)
     let mut times: BTreeMap<i64, i64> = BTreeMap::new();
     if let Ok(mut st) = db.prepare("SELECT idx, metadata FROM steps") {
@@ -84,6 +82,7 @@ pub fn parse_antigravity(file: &Path) -> Result<Parsed, String> {
         context: l.2 + l.4,
         context_window: None,
         calls: events.len(),
+        usage: Default::default(),
     });
     Ok(Parsed { events, meta: Meta { project, session, codex_limits: None, sessions: Vec::new() } })
 }

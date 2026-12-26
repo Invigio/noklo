@@ -63,7 +63,11 @@ pub fn check(current: &str) -> Value {
     let res = crate::prices::http().get(&url).set("Accept", "application/vnd.github+json").call().map_err(|e| e.to_string()).and_then(|r| r.into_json::<Value>().map_err(|e| e.to_string()));
     match res {
         Ok(v) => match newest(&v) {
-            Some((tag, html)) => json!({ "checkedAt": now, "current": current, "latest": tag.trim_start_matches('v'), "url": html, "available": compare(&tag, current) == Ordering::Greater }),
+            Some((tag, html)) => {
+                let prefix = format!("https://github.com/{REPO}/");
+                let safe_url = if html.starts_with(&prefix) { html } else { String::new() };
+                json!({ "checkedAt": now, "current": current, "latest": tag.trim_start_matches('v'), "url": safe_url, "available": compare(&tag, current) == Ordering::Greater })
+            }
             None => json!({ "checkedAt": now, "current": current, "available": false }),
         },
         Err(e) => json!({ "checkedAt": now, "current": current, "available": false, "error": e }),

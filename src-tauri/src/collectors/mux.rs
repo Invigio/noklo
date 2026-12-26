@@ -62,7 +62,7 @@ pub fn parse(file: &Path) -> Result<Parsed, String> {
             events.push(Event::new(ts, model, input, out.saturating_add(reasoning), cached, cw, 0, reasoning, format!("mux:{ws}:{key}")));
         }
     }
-    let session = events.iter().max_by_key(|e| e.0).map(|l| Session { tools: Default::default(), id: Some(ws), project: None, title: None, last_ts: l.0, model: events.iter().max_by_key(|e| e.3).map(|e| e.1.clone()).unwrap_or_default(), context: 0, context_window: None, calls: events.len() });
+    let session = events.iter().max_by_key(|e| e.0).map(|l| Session { tools: Default::default(), id: Some(ws), project: None, title: None, last_ts: l.0, model: events.iter().max_by_key(|e| e.3).map(|e| e.1.clone()).unwrap_or_default(), context: 0, context_window: None, calls: events.len(), usage: Default::default() });
     Ok(Parsed { events, meta: Meta { project: None, session, codex_limits: None, sessions: Vec::new() } })
 }
 

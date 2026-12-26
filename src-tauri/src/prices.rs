@@ -103,15 +103,21 @@ fn per_m(v: Option<&Value>) -> f64 {
 
 /// "Gemini 4 Hydrogen (High)" -> gemini-4-hydrogen; "gemini-3.8-flash-tiered" -> gemini-3.8-flash; adds dotted/dashed variants.
 pub fn candidates(model: &str) -> Vec<String> {
-    let paren = regex::Regex::new(r"\s*\([^)]*\)\s*").unwrap();
-    let ws = regex::Regex::new(r"\s+").unwrap();
-    let suffix = regex::Regex::new(r"-(tiered|latest|preview)$").unwrap();
+    use std::sync::OnceLock;
+    static PAREN: OnceLock<regex::Regex> = OnceLock::new();
+    static WS: OnceLock<regex::Regex> = OnceLock::new();
+    static SUFFIX: OnceLock<regex::Regex> = OnceLock::new();
+    static DATED: OnceLock<regex::Regex> = OnceLock::new();
+    let paren = PAREN.get_or_init(|| regex::Regex::new(r"\s*\([^)]*\)\s*").unwrap());
+    let ws = WS.get_or_init(|| regex::Regex::new(r"\s+").unwrap());
+    let suffix = SUFFIX.get_or_init(|| regex::Regex::new(r"-(tiered|latest|preview)$").unwrap());
+    let dated = DATED.get_or_init(|| regex::Regex::new(r"-\d{8}$").unwrap());
     let base = model.to_lowercase();
     let base = paren.replace_all(&base, "").trim().to_string();
     let base = ws.replace_all(&base, "-").to_string();
     let base = suffix.replace(&base, "").to_string();
-    let swap = |from: u8, to: u8, only_single: bool| {
-        let b = base.as_bytes();
+    let swap = |s: &str, from: u8, to: u8, only_single: bool| {
+        let b = s.as_bytes();
         let mut out = b.to_vec();
         for i in 1..b.len().saturating_sub(1) {
             let next_digit = b.get(i + 2).is_some_and(u8::is_ascii_digit);
@@ -121,21 +127,50 @@ pub fn candidates(model: &str) -> Vec<String> {
         }
         String::from_utf8(out).unwrap_or_default()
     };
-    let mut v = vec![base.clone(), swap(b'.', b'-', false), swap(b'-', b'.', true)];
-    v.dedup();
+    let mut v = vec![base.clone(), swap(&base, b'.', b'-', false), swap(&base, b'-', b'.', true)];
+    let stripped = dated.replace(&base, "").to_string();
+    if stripped != base {
+        v.push(stripped.clone());
+        v.push(swap(&stripped, b'.', b'-', false));
+        v.push(swap(&stripped, b'-', b'.', true));
+    }
     let mut seen = Vec::new();
     v.retain(|x| if seen.contains(x) { false } else { seen.push(x.clone()); true });
     v
 }
 
 fn vendor_of(m: &str) -> Option<&'static str> {
-    let has = |re: &str| regex::Regex::new(re).unwrap().is_match(m);
-    if has("claude|opus|sonnet|haiku|fable|mythos") {
+    use std::sync::OnceLock;
+    static ANTHROPIC: OnceLock<regex::Regex> = OnceLock::new();
+    static GOOGLE: OnceLock<regex::Regex> = OnceLock::new();
+    static OPENAI: OnceLock<regex::Regex> = OnceLock::new();
+    static XAI: OnceLock<regex::Regex> = OnceLock::new();
+    static QWEN: OnceLock<regex::Regex> = OnceLock::new();
+    static MOONSHOT: OnceLock<regex::Regex> = OnceLock::new();
+    static DEEPSEEK: OnceLock<regex::Regex> = OnceLock::new();
+    static ZAI: OnceLock<regex::Regex> = OnceLock::new();
+    static MISTRAL: OnceLock<regex::Regex> = OnceLock::new();
+    static MINIMAX: OnceLock<regex::Regex> = OnceLock::new();
+    if ANTHROPIC.get_or_init(|| regex::Regex::new("claude|opus|sonnet|haiku|fable|mythos").unwrap()).is_match(m) {
         Some("anthropic")
-    } else if has("gemini") {
+    } else if GOOGLE.get_or_init(|| regex::Regex::new("gemini").unwrap()).is_match(m) {
         Some("google")
-    } else if has(r"gpt|codex|^o\d") {
+    } else if OPENAI.get_or_init(|| regex::Regex::new(r"gpt|codex|^o\d").unwrap()).is_match(m) {
         Some("openai")
+    } else if XAI.get_or_init(|| regex::Regex::new("grok").unwrap()).is_match(m) {
+        Some("x-ai")
+    } else if QWEN.get_or_init(|| regex::Regex::new("qwen|qwq").unwrap()).is_match(m) {
+        Some("qwen")
+    } else if MOONSHOT.get_or_init(|| regex::Regex::new("kimi|moonshot").unwrap()).is_match(m) {
+        Some("moonshotai")
+    } else if DEEPSEEK.get_or_init(|| regex::Regex::new("deepseek").unwrap()).is_match(m) {
+        Some("deepseek")
+    } else if ZAI.get_or_init(|| regex::Regex::new("glm|zhipu").unwrap()).is_match(m) {
+        Some("z-ai")
+    } else if MISTRAL.get_or_init(|| regex::Regex::new("mistral|codestral|devstral").unwrap()).is_match(m) {
+        Some("mistralai")
+    } else if MINIMAX.get_or_init(|| regex::Regex::new("minimax").unwrap()).is_match(m) {
+        Some("minimax")
     } else {
         None
     }
@@ -158,7 +193,8 @@ impl Prices {
     pub fn segments(&self, model: &str) -> Vec<Segment> {
         let guard = self.hist.lock().unwrap();
         let Some(h) = guard.as_ref() else { return Vec::new() };
-        let dated = regex::Regex::new(r"-\d{8}$").unwrap();
+        static DATED: std::sync::OnceLock<regex::Regex> = std::sync::OnceLock::new();
+        let dated = DATED.get_or_init(|| regex::Regex::new(r"-\d{8}$").unwrap());
         let mut cands = candidates(model);
         cands.extend(candidates(&dated.replace(&model.to_lowercase(), "")));
         for c in cands {
@@ -194,7 +230,7 @@ impl Prices {
             Ok(v) => match serde_json::from_value::<Vec<HistEntry>>(v.get("prices").cloned().unwrap_or(Value::Null)) {
                 Ok(prices) if !prices.is_empty() => {
                     let c = HistCatalog { fetched_at: now_ms(), prices };
-                    let _ = std::fs::write(&self.hist_file, serde_json::to_string(&c).unwrap_or_default());
+                    let _ = crate::collectors::common::write_private_atomic(&self.hist_file, serde_json::to_string(&c).unwrap_or_default().as_bytes());
                     *self.hist.lock().unwrap() = Some(c);
                 }
                 _ => errs.push("llm-prices: unexpected format".to_string()),
@@ -211,16 +247,18 @@ impl Prices {
     pub fn refresh(&self, force: bool) {
         // the price history is fetched on its own clock: an update brings it in at once, not a day later
         let fresh = |t: Option<i64>| t.is_some_and(|t| now_ms() - t < DAY_MS);
+        let mut errs = Vec::new();
         if !force && !fresh(self.hist_fetched_at()) {
-            let mut errs = Vec::new();
             self.refresh_history(&http(), &mut errs);
         }
         if !force && fresh(self.fetched_at()) {
+            if !errs.is_empty() {
+                *self.last_error.lock().unwrap() = Some(errs.join("; "));
+            }
             return;
         }
         let agent = http();
         let mut next = Catalog { fetched_at: now_ms(), ..Default::default() };
-        let mut errs = Vec::new();
         match agent.get(LITELLM).call().map_err(|e| e.to_string()).and_then(|r| r.into_json::<Value>().map_err(|e| e.to_string())) {
             Ok(Value::Object(map)) => {
                 for (id, e) in map {
@@ -242,10 +280,11 @@ impl Prices {
                     let id = m.get("id").and_then(Value::as_str).unwrap_or("");
                     let p = m.get("pricing").cloned().unwrap_or(Value::Null);
                     let prompt = per_m(p.get("prompt"));
-                    if id.contains(':') || p.get("prompt").is_none() || prompt < 0.0 {
+                    let completion = per_m(p.get("completion"));
+                    if id.contains(':') || p.get("prompt").is_none() || prompt < 0.0 || completion < 0.0 {
                         continue;
                     }
-                    next.openrouter.insert(id.to_lowercase(), [prompt, per_m(p.get("completion")), per_m(p.get("input_cache_read")), per_m(p.get("input_cache_write")), 0.0]);
+                    next.openrouter.insert(id.to_lowercase(), [prompt, completion, per_m(p.get("input_cache_read")), per_m(p.get("input_cache_write")), 0.0]);
                 }
             }
             Err(e) => errs.push(format!("OpenRouter: {e}")),
@@ -255,7 +294,7 @@ impl Prices {
         }
         *self.last_error.lock().unwrap() = if errs.is_empty() { None } else { Some(errs.join("; ")) };
         if !next.litellm.is_empty() || !next.openrouter.is_empty() {
-            let _ = std::fs::write(&self.file, serde_json::to_string(&next).unwrap_or_default());
+            let _ = crate::collectors::common::write_private_atomic(&self.file, serde_json::to_string(&next).unwrap_or_default().as_bytes());
             *self.catalog.lock().unwrap() = Some(next);
         }
     }
@@ -299,7 +338,10 @@ impl Prices {
             }
             let vendor = vendor_of(&cands[0]);
             for c in &cands {
-                let hit = vendor.and_then(|v| cat.openrouter.get(&format!("{v}/{c}"))).or_else(|| cat.openrouter.iter().find(|(k, _)| k.ends_with(&format!("/{c}"))).map(|(_, v)| v));
+                let hit = vendor.and_then(|v| cat.openrouter.get(&format!("{v}/{c}"))).or_else(|| {
+                    let suffix = format!("/{c}");
+                    cat.openrouter.iter().filter(|(k, _)| k.ends_with(&suffix)).min_by(|a, b| a.0.cmp(b.0)).map(|(_, v)| v)
+                });
                 if let Some(a) = hit {
                     return from_arr(a, "OpenRouter", c);
                 }
@@ -323,7 +365,7 @@ impl Prices {
         if !rules.get("models").is_some_and(Value::is_array) {
             return Err("models[] required".into());
         }
-        std::fs::write(&self.rules_file, serde_json::to_string_pretty(rules).unwrap_or_default()).map_err(|e| e.to_string())
+        crate::collectors::common::write_private_atomic(&self.rules_file, serde_json::to_string_pretty(rules).unwrap_or_default().as_bytes()).map_err(|e| e.to_string())
     }
 
     #[cfg(test)]
