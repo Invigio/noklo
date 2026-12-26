@@ -28,6 +28,7 @@
     "copy-build": "node scripts/copy-build.mjs",
     "demo": "node scripts/demo.mjs",
     "test": "cargo test --manifest-path src-tauri/Cargo.toml",
+    "check:i18n": "node scripts/check-i18n.mjs",
     "test:stress": "node tests/stress/stress.mjs",
     "test:stress:heavy": "node tests/stress/stress.mjs --heavy",
     "tauri": "tauri"

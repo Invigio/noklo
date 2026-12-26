@@ -46,7 +46,7 @@ body:
     id: tallyo-version
     attributes:
       label: Tallyo version
-      description: Settings → About.
+      description: Settings → Updates.
       placeholder: "0.3.0"
     validations:
       required: true
