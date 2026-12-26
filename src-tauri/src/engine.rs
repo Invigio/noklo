@@ -121,6 +121,10 @@ pub struct Settings {
     pub context_alerts: bool,
     /// Extra account config folders for Claude Code and Codex (e.g. Work vs Personal).
     pub profiles: Vec<ToolProfile>,
+    /// Whether the interactive onboarding tour has been shown/completed.
+    pub tour_done: bool,
+    /// Last `major.minor` release highlights shown to the user (e.g. "0.3").
+    pub seen_version: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Default)]
@@ -251,6 +255,8 @@ impl Default for Settings {
             notch_bar: false,
             context_alerts: true,
             profiles: Vec::new(),
+            tour_done: false,
+            seen_version: String::new(),
         }
     }
 }
@@ -339,6 +345,8 @@ pub struct Engine {
     remotes: Mutex<crate::sync::Remotes>,
     /// (last export ms, local rows changed since)
     export: Mutex<(i64, bool)>,
+    /// True when neither settings.json nor cache-v4.json existed at startup.
+    pub fresh_install: bool,
 }
 
 pub fn row_cost(r: &Row, p: &Price) -> f64 {
@@ -355,6 +363,7 @@ impl Engine {
         let cache_file = data_dir.join("cache-v4.json");
         let cache = std::fs::read(&cache_file).ok().and_then(|b| serde_json::from_slice::<CacheFile>(&b).ok()).filter(|c| c.v == CACHE_VERSION).map(|c| c.files).unwrap_or_default();
         let settings_file = data_dir.join("settings.json");
+        let fresh_install = !settings_file.exists() && !cache_file.exists();
         let history_file = data_dir.join("price-history.json");
         let history = std::fs::read(&history_file).ok().and_then(|b| serde_json::from_slice::<Vec<PriceSnap>>(&b).ok()).unwrap_or_default();
         let settings = std::fs::read_to_string(&settings_file).ok().and_then(|s| serde_json::from_str::<Value>(&s).ok()).map(|v| merge_settings(&Settings::default(), &v)).unwrap_or_default();
@@ -374,6 +383,7 @@ impl Engine {
             history: RwLock::new(history),
             remotes: Mutex::new(crate::sync::Remotes::default()),
             export: Mutex::new((0, true)),
+            fresh_install,
         }
         .with_machine_id();
         eng.sync_profiles();
@@ -878,6 +888,8 @@ impl Engine {
             "advice": advice,
             "optimize": optimize,
             "touchBarSupported": crate::touchbar::supported(),
+            "freshInstall": self.fresh_install,
+            "testMode": std::env::var_os("TT_NO_NOTIFY").is_some(),
             "fx": self.fx.json(),
             "settings": cur_settings,
             "tools": crate::tools::json(),
@@ -934,6 +946,13 @@ fn merge_settings(base: &Settings, patch: &Value) -> Settings {
     }
     let mut s: Settings = serde_json::from_value(v).unwrap_or_else(|_| base.clone());
     s.shortcut = s.shortcut.trim().chars().take(60).collect();
+    s.seen_version = s
+        .seen_version
+        .trim()
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || matches!(c, '.' | '-' | '_'))
+        .take(20)
+        .collect();
     s.project_groups = clean_groups(&s.project_groups);
     s.notes = clean_notes(&s.notes);
     s.profiles = clean_profiles(&s.profiles);
@@ -1289,6 +1308,19 @@ mod tests {
         let s = merge_settings(&Settings::default(), &json!({"alertAt": []}));
         assert_eq!(s.alert_at, vec![80, 95], "never none: back to the default");
         assert_eq!(Settings::default().alert_at, vec![80, 95]);
+    }
+
+    #[test]
+    fn fresh_install_and_onboarding_settings() {
+        let dir = tempfile::tempdir().unwrap();
+        let e1 = Engine::new(dir.path().to_path_buf(), "{\"models\":[]}", Some(vec![]));
+        assert_eq!(e1.state()["freshInstall"], json!(true));
+        let e2 = Engine::new(dir.path().to_path_buf(), "{\"models\":[]}", Some(vec![]));
+        assert_eq!(e2.state()["freshInstall"], json!(false));
+
+        let s = merge_settings(&Settings::default(), &json!({"tourDone": true, "seenVersion": " 0.3<script>! "}));
+        assert!(s.tour_done);
+        assert_eq!(s.seen_version, "0.3script");
     }
 
     #[test]

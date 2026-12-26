@@ -21,7 +21,10 @@
     </div>
     <div class="side-foot">
       <button class="upd-banner" id="updBanner" hidden></button>
-      <button class="ghost" id="miniBtn" data-i18n="mini.open" data-i18n-title="mini.title">Mini</button>
+      <div class="side-btns">
+        <button class="ghost" id="miniBtn" data-i18n="mini.open" data-i18n-title="mini.title">Mini</button>
+        <button class="ghost help-btn" id="helpBtn" aria-haspopup="menu" aria-expanded="false" data-i18n-title="help.title" aria-label="Help">?</button>
+      </div>
     </div>
   </nav>
 
@@ -315,7 +318,7 @@
             <div class="set-label"><b data-i18n="set.updateCheck">Check for new versions</b><span class="note" data-i18n="set.updateNote"></span><span class="note ok" id="updNote"></span></div>
             <input type="checkbox" class="toggle-sw" id="setUpdates">
           </label>
-          <div class="set-row"><div class="set-label"><span class="note" id="verText"></span></div><div class="exp"><button class="ghost" id="updInstall" hidden data-i18n="upd.install">Update &amp; restart</button><button class="ghost" id="updCheck" data-i18n="upd.check">Check now</button></div></div>
+          <div class="set-row"><div class="set-label"><span class="note" id="verText"></span><span class="note ver-links"><button type="button" class="link" id="openWhatsNew" data-i18n="wn.btn">What’s new</button> · <button type="button" class="link" id="openTour" data-i18n="tour.btn">App tour</button></span></div><div class="exp"><button class="ghost" id="updInstall" hidden data-i18n="upd.install">Update &amp; restart</button><button class="ghost" id="updCheck" data-i18n="upd.check">Check now</button></div></div>
         </div>
         <p class="note about"><span data-i18n="about.license"></span></p>
       </section>
@@ -330,6 +333,9 @@
 <div id="toast" class="toast" role="status" hidden></div>
 <div id="picker" class="pop picker" role="menu" hidden></div>
 <div id="rangeMenu" class="pop range-pop" role="dialog" hidden></div>
+<div id="tourSpot" class="tour-spot" aria-hidden="true" hidden></div>
+<div id="tourCard" class="tour-card" role="dialog" aria-modal="false" aria-labelledby="tourTitle" hidden></div>
+<dialog id="whatsNew" class="wn-dlg" closedby="any" aria-labelledby="wnTitle"></dialog>
 <script src="bridge.js"></script>
 <script src="i18n.js"></script>
 <script src="i18n-more.js"></script>

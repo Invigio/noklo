@@ -533,6 +533,8 @@ function renderNow(animate) {
   else if (motionPaused) v.classList.remove('enter');
   renderLive();
   renderUpdate();
+  renderHelpDot();
+  if (tourIdx >= 0) placeTour();
 }
 // "updated now" / "updated 3 min ago": when the data last changed, not a clock.
 function renderLive() {
@@ -2447,9 +2449,180 @@ function syncMaxIcon() {
     if (b) { b.innerHTML = max ? SVG_RESTORE : SVG_MAX; b.setAttribute('aria-label', max ? 'Restore' : 'Maximize'); }
   }).catch(() => {});
 }
+// ---------------------------------------------------------------- onboarding tour & what's new
+const RELEASE_KEY = '0.3';
+const TOUR_STEPS = [
+  { view: 'overview', sel: ['#view-overview .hero'], t: 'tour.s1.t', b: 'tour.s1.b' },
+  { view: 'overview', sel: ['#ov-limits', '#view-overview .sec-head'], t: 'tour.s2.t', b: 'tour.s2.b' },
+  { view: 'overview', sel: ['#periods', '#view-overview .chart-card'], t: 'tour.s3.t', b: 'tour.s3.b' },
+  { view: 'projects', sel: ['#view-projects .proj-side', '#view-projects'], t: 'tour.s4.t', b: 'tour.s4.b', side: 'right' },
+  { view: 'overview', sel: ['.side-foot', '.nav'], t: 'tour.s5.t', b: 'tour.s5.b', side: 'right' },
+  { view: 'settings', sel: ['#plansList', '#view-settings .set-card:nth-child(3)', '#view-settings .set-card'], t: 'tour.s6.t', b: 'tour.s6.b', center: true, side: 'left' },
+];
+const WN_ICONS = {
+  update: '<path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>',
+  coins: '<circle cx="9" cy="9" r="6"/><path d="M15 9a6 6 0 1 1-6 6"/>',
+  gauge: '<path d="M12 14l4-4"/><circle cx="12" cy="14" r="2"/><path d="M3.34 19a10 10 0 1 1 17.32 0"/>',
+  ring: '<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/>',
+  shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
+};
+const WN_CARDS = [
+  { id: 1, icon: 'update', jump: () => { go('#settings'); setTimeout(() => $('updCheck')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
+  { id: 2, icon: 'coins', jump: () => { go('#settings'); setTimeout(() => $('plansList')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
+  { id: 3, icon: 'gauge', jump: () => { go('#overview'); setTimeout(() => ($('ov-optimize')?.hidden ? go('#sessions') : $('ov-optimize').scrollIntoView({ block: 'center', behavior: 'smooth' })), 60); } },
+  { id: 4, icon: 'ring', jump: () => { go('#settings'); setTimeout(() => $('setTrayRing')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
+  { id: 5, icon: 'users', jump: () => { go('#settings'); setTimeout(() => $('profTool')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
+  { id: 6, icon: 'shield', jump: () => { go('#settings'); setTimeout(() => $('mcpCopy')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
+];
+let tourIdx = -1, tourInvoker = null;
+function renderHelpDot() {
+  $('helpBtn')?.classList.toggle('unread', !!(state.data && state.data.settings?.seenVersion !== RELEASE_KEY));
+}
+function findTourTarget(step) {
+  for (const s of step.sel) {
+    const el = document.querySelector(s);
+    if (el && !el.hidden && el.offsetWidth > 0 && el.offsetHeight > 0) return el;
+  }
+  return null;
+}
+function startTour(idx = 0, invoker = document.activeElement) {
+  if (MINI || NOTCH) return;
+  const dlg = $('whatsNew'); if (dlg?.open) dlg.close();
+  closePicker();
+  if (tourIdx < 0) tourInvoker = invoker;
+  tourIdx = Math.max(0, Math.min(TOUR_STEPS.length - 1, idx));
+  const step = TOUR_STEPS[tourIdx];
+  if (state.view !== step.view) go('#' + step.view);
+  const target = findTourTarget(step);
+  target?.scrollIntoView({ block: step.center ? 'center' : 'nearest' });
+  const dots = TOUR_STEPS.map((_, i) => `<i class="${i === tourIdx ? 'on' : ''}"></i>`).join('');
+  $('tourCard').innerHTML = `<div class="tour-top"><span class="tour-step">${esc(t('tour.step', { a: tourIdx + 1, b: TOUR_STEPS.length }))}</span><span class="tour-dots" aria-hidden="true">${dots}</span></div>` +
+    `<h2 id="tourTitle">${esc(t(step.t))}</h2><p>${esc(t(step.b))}</p>` +
+    `<div class="tour-foot"><button type="button" class="link" data-tour="skip">${esc(t('tour.skip'))}</button>` +
+    (tourIdx > 0 ? `<button type="button" class="ghost" data-tour="prev">${esc(t('tour.back'))}</button>` : '') +
+    `<button type="button" class="primary" data-tour="next">${esc(t(tourIdx === TOUR_STEPS.length - 1 ? 'tour.done' : 'tour.next'))}</button></div>`;
+  $('tourCard').hidden = false;
+  $('tourSpot').hidden = !target;
+  placeTour();
+  requestAnimationFrame(placeTour);
+  $('tourCard').querySelector('[data-tour="next"]')?.focus({ preventScroll: true });
+}
+function placeTour() {
+  if (tourIdx < 0) return;
+  const step = TOUR_STEPS[tourIdx], card = $('tourCard'), spot = $('tourSpot');
+  const el = findTourTarget(step);
+  const cw = card.offsetWidth || 340, ch = card.offsetHeight || 170, m = 14, clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  if (!el) {
+    spot.hidden = true;
+    card.style.left = Math.round((innerWidth - cw) / 2) + 'px';
+    card.style.top = Math.round((innerHeight - ch) / 2) + 'px';
+    return;
+  }
+  const r = el.getBoundingClientRect(), p = 8;
+  const sl = Math.max(4, r.left - p), st = Math.max(4, r.top - p);
+  const sw = Math.min(innerWidth - 8, r.width + p * 2), sh = Math.min(innerHeight - 8, r.height + p * 2);
+  spot.hidden = false;
+  spot.style.left = Math.round(sl) + 'px';
+  spot.style.top = Math.round(st) + 'px';
+  spot.style.width = Math.round(sw) + 'px';
+  spot.style.height = Math.round(sh) + 'px';
+  let x = clamp(sl, 12, innerWidth - cw - 12), y = st + sh + m;
+  const tryRight = () => r.right + p + m + cw <= innerWidth - 12;
+  const tryLeft = () => r.left - p - m - cw >= 12;
+  const tryBelow = () => st + sh + m + ch <= innerHeight - 12;
+  const tryAbove = () => st - m - ch >= 12;
+  if (step.side === 'right' && tryRight()) {
+    x = r.right + p + m;
+    y = clamp(st + 12, 12, innerHeight - ch - 12);
+  } else if (step.side === 'left' && tryLeft()) {
+    x = r.left - p - m - cw;
+    y = clamp(st + Math.min(20, sh / 4), 12, innerHeight - ch - 12);
+  } else if (tryBelow()) {
+    y = st + sh + m;
+  } else if (tryAbove()) {
+    y = st - m - ch;
+  } else if (tryRight()) {
+    x = r.right + p + m;
+    y = clamp(st, 12, innerHeight - ch - 12);
+  } else if (tryLeft()) {
+    x = r.left - p - m - cw;
+    y = clamp(st, 12, innerHeight - ch - 12);
+  } else if (r.height > innerHeight * 0.7) {
+    x = innerWidth - cw - 24;
+    y = innerHeight - ch - 24;
+  } else {
+    y = clamp(y, 12, innerHeight - ch - 12);
+  }
+  card.style.left = Math.round(clamp(x, 12, innerWidth - cw - 12)) + 'px';
+  card.style.top = Math.round(clamp(y, 12, innerHeight - ch - 12)) + 'px';
+}
+function endTour() {
+  if (tourIdx < 0) return;
+  tourIdx = -1;
+  $('tourSpot').hidden = true;
+  $('tourCard').hidden = true;
+  if (state.data && (!state.data.settings?.tourDone || state.data.settings?.seenVersion !== RELEASE_KEY)) {
+    saveSettings({ tourDone: true, seenVersion: RELEASE_KEY });
+  }
+  tourInvoker?.focus?.({ preventScroll: true });
+  tourInvoker = null;
+}
+$('tourCard')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-tour]'); if (!b) return;
+  const act = b.dataset.tour;
+  if (act === 'skip') endTour();
+  else if (act === 'prev' && tourIdx > 0) startTour(tourIdx - 1);
+  else if (act === 'next') { if (tourIdx < TOUR_STEPS.length - 1) startTour(tourIdx + 1); else endTour(); }
+});
+document.querySelector('.content')?.addEventListener('scroll', () => { if (tourIdx >= 0) placeTour(); }, { passive: true });
+addEventListener('keydown', e => {
+  if (tourIdx < 0 || e.target.matches('input, select, textarea')) return;
+  if (e.key === 'Escape') { e.preventDefault(); endTour(); }
+  else if (e.key === 'ArrowRight') { e.preventDefault(); if (tourIdx < TOUR_STEPS.length - 1) startTour(tourIdx + 1); else endTour(); }
+  else if (e.key === 'ArrowLeft' && tourIdx > 0) { e.preventDefault(); startTour(tourIdx - 1); }
+});
+function openWhatsNew() {
+  if (MINI || NOTCH) return;
+  if (tourIdx >= 0) endTour();
+  closePicker();
+  const dlg = $('whatsNew'); if (!dlg) return;
+  const cards = WN_CARDS.map(c => `<div class="wn-card"><div class="wn-card-h"><span class="wn-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${WN_ICONS[c.icon]}</svg></span><span>${esc(t('wn.c' + c.id + '.t'))}</span></div><p>${esc(t('wn.c' + c.id + '.b'))}</p><button type="button" class="link" data-wn-jump="${c.id}">${esc(t('wn.try'))}</button></div>`).join('');
+  dlg.innerHTML = `<div class="wn-wrap"><div class="wn-head"><div><h1 id="wnTitle">${esc(t('wn.title', { v: RELEASE_KEY }))}<span class="wn-ver">v${esc(tt.version || '0.3.0')}</span></h1><p>${esc(t('wn.sub'))}</p></div><button type="button" class="wn-x" data-wn="close" aria-label="${esc(t('mini.close'))}">×</button></div>` +
+    `<div class="wn-grid">${cards}</div>` +
+    `<div class="wn-foot"><div class="wn-links"><button type="button" class="link" data-wn="tour">${esc(t('wn.tour'))}</button><button type="button" class="link" data-wn="changelog">${esc(t('wn.changelog'))}</button></div><button type="button" class="primary" data-wn="close" autofocus>${esc(t('wn.close'))}</button></div></div>`;
+  if (!dlg.open) dlg.showModal();
+  if (state.data && state.data.settings?.seenVersion !== RELEASE_KEY) saveSettings({ seenVersion: RELEASE_KEY });
+}
+$('whatsNew')?.addEventListener('click', e => {
+  const act = e.target.closest('[data-wn]')?.dataset.wn;
+  if (act === 'close') { $('whatsNew').close(); return; }
+  if (act === 'tour') { $('whatsNew').close(); startTour(0, $('helpBtn')); return; }
+  if (act === 'changelog') { tt.openUrl?.('https://github.com/Invigio/tallyo/blob/main/CHANGELOG.md'); return; }
+  const jid = Number(e.target.closest('[data-wn-jump]')?.dataset.wnJump);
+  if (jid) { $('whatsNew').close(); WN_CARDS.find(c => c.id === jid)?.jump(); }
+});
+// Fallback light-dismiss for engines without <dialog closedby="any">
+if (typeof HTMLDialogElement !== 'undefined' && !('closedBy' in HTMLDialogElement.prototype)) {
+  const dlg = $('whatsNew');
+  let downOut = false;
+  const out = e => { const r = dlg.getBoundingClientRect(); return e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom; };
+  dlg?.addEventListener('pointerdown', e => { downOut = dlg.open && out(e); });
+  dlg?.addEventListener('pointerup', e => { if (downOut && dlg.open && out(e)) dlg.close(); downOut = false; });
+}
+$('helpBtn')?.addEventListener('click', () => {
+  openPicker($('helpBtn'), () => [
+    ['tour', t('tour.menu'), t('tour.menuSub')],
+    ['wn', t('wn.menu', { v: RELEASE_KEY }), t('wn.menuSub')],
+  ], '', id => id === 'tour' ? startTour(0, $('helpBtn')) : openWhatsNew());
+});
+$('openWhatsNew')?.addEventListener('click', openWhatsNew);
+$('openTour')?.addEventListener('click', () => startTour(0, $('openTour')));
+
 let rz, lastW = 0;
 new ResizeObserver(() => {
   syncMaxIcon();
+  if (tourIdx >= 0) placeTour();
   const w = innerWidth; if (w === lastW) return; lastW = w; clearTimeout(rz); rz = setTimeout(render, 60);
 }).observe(document.body);
 setInterval(() => { if (state.data) render(); }, 60e3); // countdowns and "x min ago"
@@ -2492,6 +2665,15 @@ async function loadOnce() {
     }
     $('live').className = 'live on';
     if (first) route(); else render();
+    if (first && !MINI && !NOTCH && !d.testMode && tt.platform !== 'browser') {
+      if (d.freshInstall && !d.settings?.tourDone) {
+        saveSettings({ tourDone: true, seenVersion: RELEASE_KEY });
+        setTimeout(() => startTour(0, $('helpBtn')), 180);
+      } else if (d.settings?.seenVersion !== RELEASE_KEY) {
+        saveSettings({ seenVersion: RELEASE_KEY });
+        setTimeout(() => openWhatsNew(), 180);
+      }
+    }
   } catch (e) {
     $('live').className = 'live err';
     $('liveText').textContent = t('live.error');

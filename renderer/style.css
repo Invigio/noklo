@@ -77,6 +77,10 @@ code { font-family: Consolas, "SF Mono", ui-monospace, monospace; font-size: 12.
 .nav a[aria-current="page"] svg .hole { fill: var(--sheet); }
 .side-foot { margin-top: auto; padding: 8px; }
 .side-foot .ghost { width: 100%; }
+.side-btns { display: grid; grid-template-columns: minmax(0, 1fr) 34px; gap: 6px; }
+.help-btn { padding: 6px 0; font-weight: 750; position: relative; display: grid; place-items: center; }
+.help-btn.unread::after { content: ""; position: absolute; top: 5px; right: 5px; width: 6px; height: 6px; border-radius: 50%; background: var(--cx); }
+.ver-links { display: inline-flex; gap: 6px; align-items: center; margin-top: 2px; }
 
 .main { display: flex; flex-direction: column; min-width: 0; height: 100vh; }
 .bar {
@@ -701,3 +705,55 @@ body.is-mini ::-webkit-scrollbar-thumb { border: 1px solid var(--sheet); }
 body.is-notch { overflow: hidden; background: transparent; }
 body.is-notch .shell { display: none; }
 .upd-banner .upd-act { font-weight: 700; }
+
+/* ---------- spotlight tour ---------- */
+.tour-spot {
+  position: fixed; z-index: 60; pointer-events: none; border-radius: 12px;
+  box-shadow: 0 0 0 2px var(--cx), 0 0 0 9999px rgba(10, 13, 18, .62);
+  transition: left .22s cubic-bezier(.23,1,.32,1), top .22s cubic-bezier(.23,1,.32,1), width .22s cubic-bezier(.23,1,.32,1), height .22s cubic-bezier(.23,1,.32,1);
+}
+.tour-card {
+  position: fixed; z-index: 61; width: min(360px, calc(100vw - 24px));
+  background: var(--sheet); color: var(--ink); border: 1px solid var(--hair); border-radius: 12px;
+  padding: 16px 18px 14px; box-shadow: 0 16px 42px rgba(0,0,0,.38);
+  transition: left .22s cubic-bezier(.23,1,.32,1), top .22s cubic-bezier(.23,1,.32,1), opacity .18s ease-out;
+}
+.tour-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 6px; }
+.tour-step { font-size: 11.5px; font-weight: 700; color: var(--cx); }
+.tour-dots { display: inline-flex; gap: 5px; align-items: center; }
+.tour-dots i { width: 6px; height: 6px; border-radius: 50%; background: var(--hair); transition: background .18s, transform .18s; }
+.tour-dots i.on { background: var(--cx); transform: scale(1.2); }
+.tour-card h2 { margin: 0 0 6px; font-size: 15.5px; font-weight: 750; }
+.tour-card p { margin: 0; font-size: 13px; line-height: 1.5; color: var(--graphite); }
+.tour-foot { display: flex; align-items: center; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--hair); }
+.tour-foot .link { margin-right: auto; font-size: 12.5px; color: var(--graphite); }
+.tour-foot button:active { transform: scale(0.97); }
+
+/* ---------- what's new modal ---------- */
+dialog.wn-dlg {
+  border: 1px solid var(--hair); border-radius: 14px; background: var(--sheet); color: var(--ink);
+  width: min(780px, calc(100vw - 32px)); max-height: calc(100vh - 48px);
+  padding: 0; box-shadow: 0 24px 64px rgba(0,0,0,.45);
+}
+dialog.wn-dlg:modal { overscroll-behavior: contain; }
+dialog.wn-dlg::backdrop { background: rgba(10, 13, 18, .62); overflow: hidden; overscroll-behavior: contain; }
+@media (prefers-reduced-motion: no-preference) {
+  dialog.wn-dlg[open] { opacity: 1; transform: scale(1); transition: opacity .2s cubic-bezier(.23,1,.32,1), transform .2s cubic-bezier(.23,1,.32,1); }
+  @starting-style { dialog.wn-dlg[open] { opacity: 0; transform: scale(0.96); } }
+}
+.wn-wrap { display: flex; flex-direction: column; max-height: calc(100vh - 50px); }
+.wn-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; padding: 20px 24px 14px; border-bottom: 1px solid var(--hair); }
+.wn-head h1 { margin: 0; font-size: 19px; font-weight: 800; display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+.wn-ver { font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: color-mix(in srgb, var(--cx) 16%, transparent); color: var(--cx); }
+.wn-head p { margin: 4px 0 0; font-size: 13px; color: var(--graphite); }
+.wn-x { width: 30px; height: 30px; border: 0; border-radius: 8px; background: none; color: var(--graphite); font-size: 18px; cursor: pointer; display: grid; place-items: center; flex: none; }
+.wn-x:hover { background: color-mix(in srgb, var(--ink) 8%, transparent); color: var(--ink); }
+.wn-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 12px; padding: 18px 24px; overflow-y: auto; overscroll-behavior: contain; }
+.wn-card { background: var(--alu); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 6px; }
+.wn-card-h { display: flex; align-items: center; gap: 9px; font-weight: 720; font-size: 13.5px; }
+.wn-ico { width: 28px; height: 28px; border-radius: 7px; background: color-mix(in srgb, var(--cx) 14%, transparent); color: var(--cx); display: grid; place-items: center; flex: none; }
+.wn-ico svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.wn-card p { margin: 0; font-size: 12.5px; line-height: 1.45; color: var(--graphite); flex: 1; }
+.wn-card .link { align-self: flex-start; font-size: 12.5px; margin-top: 2px; }
+.wn-foot { display: flex; align-items: center; justify-content: space-between; gap: 14px; flex-wrap: wrap; padding: 14px 24px 18px; border-top: 1px solid var(--hair); }
+.wn-links { display: flex; gap: 16px; flex-wrap: wrap; font-size: 12.5px; }
