@@ -519,4 +519,10 @@
   Object.assign(I.nl, {"set.notchShow":"Tonen op pil","set.mini":"Mini-venster","set.miniNote":"Kies welke onderdelen en tools in het zwevende mini-venster staan.","hud.short":"5u-limiet","hud.long":"7d/30d-limiet","hud.compact":"/compact-melding","hud.pctUsed":"% gebruikt","hud.pctLeft":"% over","hud.hideZero":"Verberg 0 in periode","hud.limits":"Limietbalken","hud.subMetric":"Tweede waarde","hud.customize":"Mini aanpassen"});
   Object.assign(I.sv, {"set.notchShow":"Visa på pillret","set.mini":"Minifönster","set.miniNote":"Välj vilka delar och verktyg som visas i det flytande minifönstret.","hud.short":"5h-gräns","hud.long":"7d/30d-gräns","hud.compact":"/compact-varning","hud.pctUsed":"% använt","hud.pctLeft":"% kvar","hud.hideZero":"Dölj 0 i period","hud.limits":"Gränsstaplar","hud.subMetric":"Andra värde","hud.customize":"Anpassa mini"});
   Object.assign(I.tr, {"set.notchShow":"Çubukta göster","set.mini":"Mini pencere","set.miniNote":"Üstte duran mini pencerede hangi öğelerin ve araçların görüneceğini seçin.","hud.short":"5s limit","hud.long":"7g / 30g limit","hud.compact":"/compact uyarısı","hud.pctUsed":"% kullanıldı","hud.pctLeft":"% kaldı","hud.hideZero":"Dönemde 0 gizle","hud.limits":"Limit çubukları","hud.subMetric":"İkinci değer","hud.customize":"Miniyi özelleştir"});
+  Object.assign(I.ru, {"hud.tool":"Иконка инструмента","hud.source":"Источник данных","hud.preview":"Предпросмотр"});
+  Object.assign(I.uk, {"hud.tool":"Іконка інструмента","hud.source":"Джерело даних","hud.preview":"Попередній перегляд"});
+  Object.assign(I.it, {"hud.tool":"Icona strumento","hud.source":"Fonte dati","hud.preview":"Anteprima"});
+  Object.assign(I.nl, {"hud.tool":"Tool-pictogram","hud.source":"Gegevensbron","hud.preview":"Voorbeeld"});
+  Object.assign(I.sv, {"hud.tool":"Verktygsikon","hud.source":"Datakälla","hud.preview":"Förhandsvisning"});
+  Object.assign(I.tr, {"hud.tool":"Araç simgesi","hud.source":"Veri kaynağı","hud.preview":"Önizleme"});
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -737,4 +737,9 @@
   Object.assign(I.te, {"set.notchShow":"పిల్‌పై చూపు","set.mini":"మినీ విండో","set.miniNote":"ఫ్లోటింగ్ మినీ విండోలో కనిపించే అంశాలు మరియు టూల్స్ ఎంచుకోండి.","hud.short":"5గం పరిమితి","hud.long":"7/30 రో పరిమితి","hud.compact":"/compact హెచ్చరిక","hud.pctUsed":"% వాడారు","hud.pctLeft":"% మిగిలింది","hud.hideZero":"వ్యవధిలో 0 దాచు","hud.limits":"పరిమితి బార్లు","hud.subMetric":"రెండవ విలువ","hud.customize":"మినీ అనుకూలీకరించు"});
   Object.assign(I.ta, {"set.notchShow":"பில்லியில் காட்டு","set.mini":"மினி சாளரம்","set.miniNote":"மிதக்கும் மினி சாளரத்தில் தோன்றும் உருப்படிகள் மற்றும் கருவிகளைத் தேர்ந்தெடுக்கவும்.","hud.short":"5ம வரம்பு","hud.long":"7/30 நா வரம்பு","hud.compact":"/compact எச்சரிக்கை","hud.pctUsed":"% பயன்பாடு","hud.pctLeft":"% மீதம்","hud.hideZero":"காலத்தில் 0 மறை","hud.limits":"வரம்பு பட்டைகள்","hud.subMetric":"இரண்டாம் அளவு","hud.customize":"மினியை அமை"});
   Object.assign(I.pa, {"set.notchShow":"ਪਿੱਲ ਉੱਤੇ ਦਿਖਾਓ","set.mini":"ਮਿੰਨੀ ਵਿੰਡੋ","set.miniNote":"ਫਲੋਟਿੰਗ ਮਿੰਨੀ ਵਿੰਡੋ ਵਿੱਚ ਦਿਖਣ ਵਾਲੇ ਤੱਤ ਅਤੇ ਟੂਲ ਚੁਣੋ।","hud.short":"5ਘੰ ਸੀਮਾ","hud.long":"7/30 ਦਿਨ ਸੀਮਾ","hud.compact":"/compact ਚੇਤਾਵਨੀ","hud.pctUsed":"% ਵਰਤਿਆ","hud.pctLeft":"% ਬਾਕੀ","hud.hideZero":"ਮਿਆਦ ਵਿੱਚ 0 ਲੁਕਾਓ","hud.limits":"ਸੀਮਾ ਪੱਟੀਆਂ","hud.subMetric":"ਦੂਜਾ ਮਾਪ","hud.customize":"ਮਿੰਨੀ ਅਨੁਕੂਲਿਤ ਕਰੋ"});
+  Object.assign(I.bn, {"hud.tool":"টুল আইকন","hud.source":"ডেটা উৎস","hud.preview":"প্রাকদর্শন"});
+  Object.assign(I.mr, {"hud.tool":"टूल चिन्ह","hud.source":"डेटा स्रोत","hud.preview":"पूर्वावलोकन"});
+  Object.assign(I.te, {"hud.tool":"టూల్ చిహ్నం","hud.source":"డేటా మూలం","hud.preview":"ప్రివ్యూ"});
+  Object.assign(I.ta, {"hud.tool":"கருவி சின்னம்","hud.source":"தரவு மூலம்","hud.preview":"முன்னோட்டம்"});
+  Object.assign(I.pa, {"hud.tool":"ਟੂਲ ਆਈਕਨ","hud.source":"ਡੇਟਾ ਸਰੋਤ","hud.preview":"ਝਲਕ"});
 })(typeof window !== 'undefined' ? window : globalThis);

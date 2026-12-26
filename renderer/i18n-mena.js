@@ -2377,4 +2377,9 @@
   Object.assign(I.ur, {"set.notchShow":"پٹی پر دکھائیں","set.mini":"منی ونڈو","set.miniNote":"منتخب کریں کہ فلوٹنگ منی ونڈو میں کون سے اجزاء اور ٹولز دکھیں۔","hud.short":"5گھ حد","hud.long":"7د / 30د حد","hud.compact":"/compact الرٹ","hud.pctUsed":"% استعمال","hud.pctLeft":"% باقی","hud.hideZero":"مدت میں 0 چھپائیں","hud.limits":"حد کی پٹیاں","hud.subMetric":"دوسری قدر","hud.customize":"منی حسب ضرورت"});
   Object.assign(I.he, {"set.notchShow":"הצג בגלולה","set.mini":"חלון מיני","set.miniNote":"בחר אילו פריטים וכלים יופיעו בחלון המיני הצף.","hud.short":"מגבלת 5ש","hud.long":"מגבלת 7/30 ימים","hud.compact":"התראת /compact","hud.pctUsed":"% בשימוש","hud.pctLeft":"% נותר","hud.hideZero":"הסתר 0 בתקופה","hud.limits":"פסי מגבלה","hud.subMetric":"מדד שני","hud.customize":"התאמת מיני"});
   Object.assign(I.az, {"set.notchShow":"Zolaqda göstər","set.mini":"Mini pəncərə","set.miniNote":"Üzən mini pəncərədə görünəcək elementləri və alətləri seçin.","hud.short":"5s limit","hud.long":"7g / 30g limit","hud.compact":"/compact xəbərdarlığı","hud.pctUsed":"% istifadə","hud.pctLeft":"% qalıb","hud.hideZero":"Dövrdə 0 gizlət","hud.limits":"Limit zolaqları","hud.subMetric":"İkinci göstərici","hud.customize":"Mini-ni fərdiləşdir"});
+  Object.assign(I.ar, {"hud.tool":"أيقونة الأداة","hud.source":"مصدر البيانات","hud.preview":"معاينة"});
+  Object.assign(I.fa, {"hud.tool":"آیکون ابزار","hud.source":"منبع داده","hud.preview":"پیش‌نمایش"});
+  Object.assign(I.ur, {"hud.tool":"ٹول آئیکن","hud.source":"ڈیٹا ماخذ","hud.preview":"پیش نظارہ"});
+  Object.assign(I.he, {"hud.tool":"סמל כלי","hud.source":"מקור נתונים","hud.preview":"תצוגה מקדימה"});
+  Object.assign(I.az, {"hud.tool":"Alət nişanı","hud.source":"Məlumat mənbəyi","hud.preview":"Önizləmə"});
 })(typeof window !== 'undefined' ? window : globalThis);

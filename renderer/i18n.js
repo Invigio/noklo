@@ -294,6 +294,8 @@
   Object.assign(pl, {"set.search":"Szukaj w ustawieniach…"});
   Object.assign(en, {"set.notchShow":"Show on pill","set.mini":"Mini window","set.miniNote":"Choose which elements and tools appear in the floating Mini window.","hud.short":"5h limit","hud.long":"7d / 30d limit","hud.compact":"/compact alert","hud.pctUsed":"% used","hud.pctLeft":"% left","hud.hideZero":"Hide 0 in period","hud.limits":"Limit bars","hud.subMetric":"Second metric","hud.customize":"Customize Mini"});
   Object.assign(pl, {"set.notchShow":"Pokazuj na pasku","set.mini":"Okno Mini","set.miniNote":"Wybierz elementy i narzędzia widoczne w pływającym oknie Mini.","hud.short":"Limit 5h","hud.long":"Limit 7d / 30d","hud.compact":"Alert /compact","hud.pctUsed":"% zużyte","hud.pctLeft":"% zostało","hud.hideZero":"Ukryj 0 w okresie","hud.limits":"Paski limitów","hud.subMetric":"Druga wartość","hud.customize":"Dostosuj Mini"});
+  Object.assign(en, {"hud.tool":"Tool icon","hud.source":"Data source","hud.preview":"Preview"});
+  Object.assign(pl, {"hud.tool":"Ikona narzędzia","hud.source":"Źródło danych","hud.preview":"Podgląd"});
   const I18N = { en, pl };
   if (typeof module !== 'undefined' && module.exports) module.exports = I18N; else root.I18N = I18N;
 })(typeof window !== 'undefined' ? window : globalThis);

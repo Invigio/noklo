@@ -737,4 +737,9 @@
   Object.assign(I.yo, {"set.notchShow":"Fihàn lórí bọ́bọ̀","set.mini":"Fèrèsé kékeré","set.miniNote":"Yan ohun àti irinṣẹ́ tí yóò hàn nínú fèrèsé kékeré.","hud.short":"Ààlà 5w","hud.long":"Ààlà 7/30 ọj","hud.compact":"Ìkìlọ̀ /compact","hud.pctUsed":"% tí a lò","hud.pctLeft":"% tó kù","hud.hideZero":"Pa 0 mọ́ nínú àkókò","hud.limits":"Ìlà ààlà","hud.subMetric":"Ìwọ̀n kejì","hud.customize":"Ṣètò mini"});
   Object.assign(I.am, {"set.notchShow":"በክኒኑ ላይ አሳይ","set.mini":"ትንሽ መስኮት","set.miniNote":"በተንሳፋፊው ትንሽ መስኮት ውስጥ የሚታዩትን ነገሮችና መሳሪያዎች ይምረጡ።","hud.short":"5ሰ ገደብ","hud.long":"7/30ቀ ገደብ","hud.compact":"/compact ማስጠንቀቂያ","hud.pctUsed":"% ተጠቅሟል","hud.pctLeft":"% ቀርቷል","hud.hideZero":"በጊዜው 0 ደብቅ","hud.limits":"የገደብ አሞሌዎች","hud.subMetric":"ሁለተኛ መለኪያ","hud.customize":"ሚኒን አብጅ"});
   Object.assign(I.kk, {"set.notchShow":"Жолақта көрсету","set.mini":"Шағын терезе","set.miniNote":"Қалқымалы шағын терезеде көрінетін элементтер мен құралдарды таңдаңыз.","hud.short":"5с лимит","hud.long":"7к / 30к лимит","hud.compact":"/compact ескерту","hud.pctUsed":"% жұмсалды","hud.pctLeft":"% қалды","hud.hideZero":"Кезеңдегі 0 жасыру","hud.limits":"Лимит жолақтары","hud.subMetric":"Екінші көрсеткіш","hud.customize":"Шағын терезені баптау"});
+  Object.assign(I.sw, {"hud.tool":"Ikoni ya zana","hud.source":"Chanzo cha data","hud.preview":"Hakiki"});
+  Object.assign(I.ha, {"hud.tool":"Alamar kayan aiki","hud.source":"Tushen bayanai","hud.preview":"Samfoti"});
+  Object.assign(I.yo, {"hud.tool":"Àmì irinṣẹ́","hud.source":"Orísun dátà","hud.preview":"Àwòtẹ́lẹ̀"});
+  Object.assign(I.am, {"hud.tool":"የመሳሪያ አዶ","hud.source":"የውሂብ ምንጭ","hud.preview":"ቅድመ እይታ"});
+  Object.assign(I.kk, {"hud.tool":"Құрал белгішесі","hud.source":"Дереккөз","hud.preview":"Алдын ала қарау"});
 })(typeof window !== 'undefined' ? window : globalThis);

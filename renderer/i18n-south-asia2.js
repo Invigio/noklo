@@ -737,4 +737,9 @@
   Object.assign(I.ml, {"set.notchShow":"പില്ലിൽ കാണിക്കുക","set.mini":"മിനി വിൻഡോ","set.miniNote":"ഫ്ലോട്ടിംഗ് മിനി വിൻഡോയിൽ കാണേണ്ട ഘടകങ്ങളും ടൂളുകളും തിരഞ്ഞെടുക്കുക.","hud.short":"5മ പരിധി","hud.long":"7/30 ദി പരിധി","hud.compact":"/compact മുന്നറിയിപ്പ്","hud.pctUsed":"% ഉപയോഗിച്ചു","hud.pctLeft":"% ബാക്കി","hud.hideZero":"കാലയളവിൽ 0 മറയ്ക്കുക","hud.limits":"പരിധി ബാറുകൾ","hud.subMetric":"രണ്ടാമത്തെ മൂല്യം","hud.customize":"മിനി ക്രമീകരിക്കുക"});
   Object.assign(I.ne, {"set.notchShow":"पिलमा देखाउनुहोस्","set.mini":"मिनी विन्डो","set.miniNote":"फ्लोटिङ मिनी विन्डोमा देखिने तत्त्व र टुलहरू छान्नुहोस्।","hud.short":"5घ सीमा","hud.long":"7/30 दि सीमा","hud.compact":"/compact चेतावनी","hud.pctUsed":"% प्रयोग","hud.pctLeft":"% बाँकी","hud.hideZero":"अवधिमा 0 लुकाउनुहोस्","hud.limits":"सीमा बार","hud.subMetric":"दोस्रो मान","hud.customize":"मिनी अनुकूलन"});
   Object.assign(I.uz, {"set.notchShow":"Panelda koʻrsatish","set.mini":"Mini oyna","set.miniNote":"Suzuvchi mini oynada koʻrinadigan qismlar va vositalarni tanlang.","hud.short":"5s limit","hud.long":"7k / 30k limit","hud.compact":"/compact ogohlantirish","hud.pctUsed":"% ishlatildi","hud.pctLeft":"% qoldi","hud.hideZero":"Davrda 0 ni yashirish","hud.limits":"Limit chiziqlari","hud.subMetric":"Ikkinchi koʻrsatkich","hud.customize":"Minini moslash"});
+  Object.assign(I.gu, {"hud.tool":"ટૂલ આઇકન","hud.source":"ડેટા સ્ત્રોત","hud.preview":"પૂર્વાવલોકન"});
+  Object.assign(I.kn, {"hud.tool":"ಟೂಲ್ ಐಕಾನ್","hud.source":"ಡೇಟಾ ಮೂಲ","hud.preview":"ಮುನ್ನೋಟ"});
+  Object.assign(I.ml, {"hud.tool":"ടൂൾ ഐക്കൺ","hud.source":"ഡാറ്റാ ഉറവിടം","hud.preview":"പ്രിവ്യൂ"});
+  Object.assign(I.ne, {"hud.tool":"टुल आइकन","hud.source":"डेटा स्रोत","hud.preview":"पूर्वावलोकन"});
+  Object.assign(I.uz, {"hud.tool":"Vosita belgisi","hud.source":"Ma’lumot manbai","hud.preview":"Koʻrib chiqish"});
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -737,4 +737,9 @@
   Object.assign(I.jv, {"set.notchShow":"Tampilake ing pil","set.mini":"Jendhela mini","set.miniNote":"Pilih unsur lan alat sing katon ing jendhela mini ngambang.","hud.short":"Wates 5j","hud.long":"Wates 7d / 30d","hud.compact":"Pènget /compact","hud.pctUsed":"% kepakai","hud.pctLeft":"% turah","hud.hideZero":"Singidake 0 wektu iki","hud.limits":"Garis wates","hud.subMetric":"Nilai kapindho","hud.customize":"Atur mini"});
   Object.assign(I.my, {"set.notchShow":"ဘားပေါ်တွင် ပြရန်","set.mini":"မီနီဝင်းဒိုး","set.miniNote":"ပေါ်လွင်မီနီဝင်းဒိုးတွင် ပြသမည့် အရာများနှင့် ကိရိယာများကို ရွေးပါ။","hud.short":"5နာရီ ကန့်သတ်","hud.long":"7/30ရက် ကန့်သတ်","hud.compact":"/compact သတိပေးချက်","hud.pctUsed":"သုံးပြီး %","hud.pctLeft":"ကျန် %","hud.hideZero":"ကာလအတွင်း 0 ဖျောက်ရန်","hud.limits":"ကန့်သတ်ဘားများ","hud.subMetric":"ဒုတိယတန်ဖိုး","hud.customize":"မီနီ စိတ်ကြိုက်ပြင်ရန်"});
   Object.assign(I.yue, {"set.notchShow":"喺膠囊顯示","set.mini":"迷你視窗","set.miniNote":"揀選浮動迷你視窗要顯示嘅項目同工具。","hud.short":"5小時限額","hud.long":"7日/30日限額","hud.compact":"/compact 提醒","hud.pctUsed":"已用 %","hud.pctLeft":"淨低 %","hud.hideZero":"隱藏本期 0","hud.limits":"限額條","hud.subMetric":"第二項數值","hud.customize":"自訂迷你視窗"});
+  Object.assign(I.fil, {"hud.tool":"Icon ng tool","hud.source":"Pinagmulan ng data","hud.preview":"Preview"});
+  Object.assign(I.ms, {"hud.tool":"Ikon alat","hud.source":"Sumber data","hud.preview":"Pratonton"});
+  Object.assign(I.jv, {"hud.tool":"Ikon alat","hud.source":"Sumber data","hud.preview":"Pratinjau"});
+  Object.assign(I.my, {"hud.tool":"ကိရိယာ အိုင်ကွန်","hud.source":"ဒေတာ အရင်းအမြစ်","hud.preview":"ကြိုတင်ကြည့်"});
+  Object.assign(I.yue, {"hud.tool":"工具圖示","hud.source":"資料來源","hud.preview":"預覽"});
 })(typeof window !== 'undefined' ? window : globalThis);

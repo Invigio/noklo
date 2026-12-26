@@ -433,4 +433,9 @@
   Object.assign(I.th, {"set.notchShow":"แสดงบนแถบ","set.mini":"หน้าต่างเล็ก","set.miniNote":"เลือกข้อมูลและเครื่องมือที่จะแสดงในหน้าต่างเล็กลอยตัว","hud.short":"ลิมิต 5 ชม.","hud.long":"ลิมิต 7/30 วัน","hud.compact":"เตือน /compact","hud.pctUsed":"ใช้ไป %","hud.pctLeft":"เหลือ %","hud.hideZero":"ซ่อนค่า 0 ในช่วงนี้","hud.limits":"แถบขีดจำกัด","hud.subMetric":"ค่าที่สอง","hud.customize":"ปรับแต่งหน้าต่างเล็ก"});
   Object.assign(I.hi, {"set.notchShow":"पिल पर दिखाएँ","set.mini":"मिनी विंडो","set.miniNote":"फ़्लोटिंग मिनी विंडो में दिखने वाले आइटम और टूल चुनें।","hud.short":"5घं सीमा","hud.long":"7दि / 30दि सीमा","hud.compact":"/compact चेतावनी","hud.pctUsed":"% उपयोग","hud.pctLeft":"% शेष","hud.hideZero":"अवधि में 0 छिपाएँ","hud.limits":"सीमा बार","hud.subMetric":"दूसरा मान","hud.customize":"मिनी अनुकूलित करें"});
   Object.assign(I["zh-TW"], {"set.notchShow":"在膠囊上顯示","set.mini":"迷你視窗","set.miniNote":"選擇浮動迷你視窗中顯示的項目與工具。","hud.short":"5小時限額","hud.long":"7天/30天限額","hud.compact":"/compact 提醒","hud.pctUsed":"已用 %","hud.pctLeft":"剩餘 %","hud.hideZero":"隱藏本期 0","hud.limits":"限額條","hud.subMetric":"第二指標","hud.customize":"自訂迷你視窗"});
+  Object.assign(I.id, {"hud.tool":"Ikon alat","hud.source":"Sumber data","hud.preview":"Pratinjau"});
+  Object.assign(I.vi, {"hud.tool":"Biểu tượng công cụ","hud.source":"Nguồn dữ liệu","hud.preview":"Xem trước"});
+  Object.assign(I.th, {"hud.tool":"ไอคอนเครื่องมือ","hud.source":"แหล่งข้อมูล","hud.preview":"ตัวอย่าง"});
+  Object.assign(I.hi, {"hud.tool":"टूल आइकन","hud.source":"डेटा स्रोत","hud.preview":"पूर्वावलोकन"});
+  Object.assign(I["zh-TW"], {"hud.tool":"工具圖示","hud.source":"資料來源","hud.preview":"預覽"});
 })(typeof window !== 'undefined' ? window : globalThis);

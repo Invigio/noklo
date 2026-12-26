@@ -342,24 +342,60 @@
                   <div class="set-label"><b data-i18n="set.trayText">Show quota next to menu bar icon</b><span class="note" data-i18n="set.trayTextNote"></span></div>
                   <input type="checkbox" class="toggle-sw" id="setTrayText">
                 </label>
-                <label class="set-row switch-row" id="touchBarRow" hidden>
-                  <div class="set-label"><b data-i18n="set.touchBar">MacBook Touch Bar</b><span class="note" data-i18n="set.touchBarNote"></span></div>
-                  <input type="checkbox" class="toggle-sw" id="setTouchBar">
-                </label>
+                <div class="set-row col" id="touchBarRow" hidden>
+                  <label class="set-row-head switch-row">
+                    <div class="set-label"><b data-i18n="set.touchBar">MacBook Touch Bar</b><span class="note" data-i18n="set.touchBarNote"></span></div>
+                    <input type="checkbox" class="toggle-sw" id="setTouchBar">
+                  </label>
+                  <div class="set-sub" id="tbCust">
+                    <div class="hud-prev-row">
+                      <span class="sub-lbl" data-i18n="hud.preview">Preview</span>
+                      <span class="hud-prev-pill tb" id="tbPreview"></span>
+                    </div>
+                    <div class="sub-head">
+                      <div class="seg seg-sm" id="setTbPeriod">
+                        <button type="button" data-v="today" data-i18n="period.today">Today</button>
+                        <button type="button" data-v="week" data-i18n="period.week">Week</button>
+                        <button type="button" data-v="month" data-i18n="period.month">Month</button>
+                      </div>
+                      <div class="seg seg-sm" id="setTbMode">
+                        <button type="button" data-v="used" data-i18n="hud.pctUsed">% used</button>
+                        <button type="button" data-v="left" data-i18n="hud.pctLeft">% left</button>
+                      </div>
+                    </div>
+                    <div class="hud-chips" id="setTbItems"></div>
+                    <div class="sub-tools" id="setTbToolsWrap">
+                      <span class="sub-lbl" data-i18n="hud.source">Data source</span>
+                      <div class="hud-chips" id="setTbTools"></div>
+                    </div>
+                  </div>
+                </div>
                 <div class="set-row col">
                   <label class="set-row-head switch-row">
                     <div class="set-label"><b data-i18n="set.notch">Top-edge pill (Notch HUD)</b><span class="note" data-i18n="set.notchNote"></span></div>
                     <input type="checkbox" class="toggle-sw" id="setNotch">
                   </label>
                   <div class="set-sub" id="notchCust">
+                    <div class="hud-prev-row">
+                      <span class="sub-lbl" data-i18n="hud.preview">Preview</span>
+                      <span class="hud-prev-pill" id="notchPreview"></span>
+                    </div>
                     <div class="sub-head">
-                      <span class="sub-lbl" data-i18n="set.notchShow">Show on pill</span>
+                      <div class="seg seg-sm" id="setNotchPeriod">
+                        <button type="button" data-v="today" data-i18n="period.today">Today</button>
+                        <button type="button" data-v="week" data-i18n="period.week">Week</button>
+                        <button type="button" data-v="month" data-i18n="period.month">Month</button>
+                      </div>
                       <div class="seg seg-sm" id="setNotchMode">
                         <button type="button" data-v="used" data-i18n="hud.pctUsed">% used</button>
                         <button type="button" data-v="left" data-i18n="hud.pctLeft">% left</button>
                       </div>
                     </div>
                     <div class="hud-chips" id="setNotchItems"></div>
+                    <div class="sub-tools" id="setNotchToolsWrap">
+                      <span class="sub-lbl" data-i18n="hud.source">Data source</span>
+                      <div class="hud-chips" id="setNotchTools"></div>
+                    </div>
                   </div>
                 </div>
                 <div class="set-row col">

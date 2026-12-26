@@ -2387,14 +2387,31 @@ function renderSettings() {
   if ($('setContextAt') && focus !== $('setContextAt')) $('setContextAt').value = ctxAt;
   $('setContextAt')?.closest('.pct-input')?.classList.toggle('is-off', st.contextAlerts === false);
   if ($('setContextNote')) $('setContextNote').textContent = t('set.contextNote', { pct: nf(0).format(ctxAt) });
-  if ($('setNotchMode')) {
-    const mode = st.notchLeft === true ? 'left' : 'used';
-    $('setNotchMode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === mode)));
-  }
-  if ($('setNotchItems')) {
-    const active = new Set(notchItemList(st));
-    $('setNotchItems').innerHTML = NOTCH_ITEM_DEFS().map(([k, label]) => `<button type="button" class="hud-chip" data-nitem="${k}" aria-pressed="${active.has(k)}">${esc(label)}</button>`).join('');
-  }
+  const renderHudPanel = (prefix, itemsKey, leftKey, periodKey, hiddenKey, on) => {
+    $(prefix + 'Cust')?.classList.toggle('is-off', !on);
+    const perEl = $(prefix === 'notch' ? 'setNotchPeriod' : 'setTbPeriod');
+    const curPer = HUD_PERIODS.includes(st[periodKey]) ? st[periodKey] : 'today';
+    perEl?.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === curPer)));
+    const modeEl = $(prefix === 'notch' ? 'setNotchMode' : 'setTbMode');
+    const mode = st[leftKey] === true ? 'left' : 'used';
+    modeEl?.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === mode)));
+    const itemsEl = $(prefix === 'notch' ? 'setNotchItems' : 'setTbItems');
+    if (itemsEl) {
+      const active = new Set(hudItemList(st, itemsKey));
+      itemsEl.innerHTML = HUD_ITEM_DEFS().map(([k, label]) => `<button type="button" class="hud-chip" data-hitem="${k}" aria-pressed="${active.has(k)}">${esc(label)}</button>`).join('');
+    }
+    const wrapEl = $(prefix === 'notch' ? 'setNotchToolsWrap' : 'setTbToolsWrap');
+    const toolsEl = $(prefix === 'notch' ? 'setNotchTools' : 'setTbTools');
+    if (wrapEl && toolsEl) {
+      const apps = appList(), hidden = new Set(st[hiddenKey] || []);
+      wrapEl.hidden = apps.length <= 1;
+      toolsEl.innerHTML = apps.map(([k, a]) => `<button type="button" class="hud-chip" style="--c:${a.color}" data-htool="${esc(k)}" aria-pressed="${!hidden.has(k)}">${toolMark(k)}${esc(a.name)}</button>`).join('');
+    }
+  };
+  renderHudPanel('notch', 'notchItems', 'notchLeft', 'notchPeriod', 'notchHiddenTools', st.notchBar === true);
+  if ($('notchPreview')) $('notchPreview').innerHTML = buildNotchHtml(st);
+  renderHudPanel('tb', 'touchBarItems', 'touchBarLeft', 'touchBarPeriod', 'touchBarHiddenTools', st.touchBar !== false);
+  if ($('tbPreview')) $('tbPreview').innerHTML = buildTouchBarPreview(st);
   if ($('setMiniItems')) {
     const active = new Set(miniItemList(st));
     $('setMiniItems').innerHTML = MINI_ITEM_DEFS().map(([k, label]) => `<button type="button" class="hud-chip" data-mitem="${k}" aria-pressed="${active.has(k)}">${esc(label)}</button>`).join('');
@@ -2476,13 +2493,37 @@ if ($('setContextAt')) $('setContextAt').onchange = e => {
   e.target.value = n;
   saveSettings({ contextAlertAt: n });
 };
+$('setNotchPeriod')?.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  saveSettings({ notchPeriod: b.dataset.v });
+});
 $('setNotchMode')?.addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   saveSettings({ notchLeft: b.dataset.v === 'left' });
 });
 $('setNotchItems')?.addEventListener('click', e => {
-  const b = e.target.closest('[data-nitem]'); if (!b) return;
-  toggleNotchItem(b.dataset.nitem);
+  const b = e.target.closest('[data-hitem]'); if (!b) return;
+  toggleHudItem('notchItems', b.dataset.hitem);
+});
+$('setNotchTools')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-htool]'); if (!b) return;
+  toggleHudTool('notchHiddenTools', b.dataset.htool);
+});
+$('setTbPeriod')?.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  saveSettings({ touchBarPeriod: b.dataset.v });
+});
+$('setTbMode')?.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  saveSettings({ touchBarLeft: b.dataset.v === 'left' });
+});
+$('setTbItems')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-hitem]'); if (!b) return;
+  toggleHudItem('touchBarItems', b.dataset.hitem);
+});
+$('setTbTools')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-htool]'); if (!b) return;
+  toggleHudTool('touchBarHiddenTools', b.dataset.htool);
 });
 $('setMiniItems')?.addEventListener('click', e => {
   const b = e.target.closest('[data-mitem]'); if (!b) return;
@@ -2812,12 +2853,21 @@ if (tt.getAutostart) {
   $('setAuto').onchange = e => tt.setAutostart(e.target.checked);
 }
 
-// ---------------------------------------------------------------- mini window & Notch HUD
-const NOTCH_ORDER = ['short', 'long', 'cost', 'tokens', 'context'];
-const NOTCH_DEFAULT = ['short', 'long', 'cost', 'context'];
+// ---------------------------------------------------------------- mini window & Notch HUD / Touch Bar
+const HUD_PERIODS = ['today', 'week', 'month'];
+const HUD_ORDER = ['tool', 'short', 'long', 'cost', 'tokens', 'context'];
+const NOTCH_DEFAULT = ['tool', 'short', 'long', 'cost', 'context'];
+const TB_DEFAULT = ['tool', 'short', 'cost', 'context'];
 const MINI_ORDER = ['sub', 'limits', 'context', 'hideZero'];
 const MINI_DEFAULT = ['sub', 'limits', 'context'];
-const NOTCH_ITEM_DEFS = () => [
+const TOOL_SHORT = {
+  antigravity: 'AG', claude: 'CC', codex: 'CX', gemini: 'GM', qwen: 'QW', opencode: 'OC',
+  pi: 'PI', kimi: 'KM', droid: 'FD', copilot: 'CP', grok: 'GK', amp: 'AM', cline: 'CL',
+  roo: 'RO', kilo: 'KL', goose: 'GS', zed: 'ZD', mux: 'MX', kiro: 'KR', cursor: 'CR',
+  cowork: 'CD', windsurf: 'WS',
+};
+const HUD_ITEM_DEFS = () => [
+  ['tool', t('hud.tool')],
   ['short', t('hud.short')],
   ['long', t('hud.long')],
   ['cost', t('metric.cost')],
@@ -2831,38 +2881,40 @@ const MINI_ITEM_DEFS = () => [
   ['context', t('hud.compact')],
 ];
 const ctxThreshold = () => Math.min(99, Math.max(30, Number(state.data?.settings?.contextAlertAt) || 82));
-const notchItemList = st => {
-  const raw = Array.isArray(st?.notchItems) ? st.notchItems : NOTCH_DEFAULT;
-  const out = NOTCH_ORDER.filter(k => raw.includes(k));
-  return out.length ? out : ['cost'];
+const hudItemList = (st, key) => {
+  const def = key === 'touchBarItems' ? TB_DEFAULT : NOTCH_DEFAULT;
+  const raw = Array.isArray(st?.[key]) ? st[key] : def;
+  const out = HUD_ORDER.filter(k => raw.includes(k));
+  return out.some(x => x !== 'tool') ? out : ['cost'];
 };
 const miniItemList = st => {
   const raw = Array.isArray(st?.miniItems) ? st.miniItems : MINI_DEFAULT;
   return MINI_ORDER.filter(k => raw.includes(k));
 };
-function toggleNotchItem(k) {
-  const cur = notchItemList(state.data?.settings);
-  const next = cur.includes(k) ? cur.filter(x => x !== k) : NOTCH_ORDER.filter(x => x === k || cur.includes(x));
-  if (!next.length) return; // keep at least one item visible on the pill
-  saveSettings({ notchItems: next });
+function toggleHudItem(key, k) {
+  const cur = hudItemList(state.data?.settings, key);
+  const next = cur.includes(k) ? cur.filter(x => x !== k) : HUD_ORDER.filter(x => x === k || cur.includes(x));
+  if (!next.some(x => x !== 'tool')) return; // keep at least one metric item visible
+  saveSettings({ [key]: next });
+}
+function toggleHudTool(key, id) {
+  const apps = appList().map(([k]) => k);
+  const hidden = new Set(state.data?.settings?.[key] || []);
+  if (hidden.has(id)) {
+    hidden.delete(id);
+  } else {
+    const visibleLeft = apps.filter(k => !hidden.has(k) && k !== id).length;
+    if (apps.length > 1 && visibleLeft === 0) return; // keep at least one source tool selected
+    hidden.add(id);
+  }
+  saveSettings({ [key]: [...hidden] });
 }
 function toggleMiniItem(k) {
   const cur = miniItemList(state.data?.settings);
   const next = cur.includes(k) ? cur.filter(x => x !== k) : MINI_ORDER.filter(x => x === k || cur.includes(x));
   saveSettings({ miniItems: next });
 }
-function toggleMiniTool(id) {
-  const apps = appList().map(([k]) => k);
-  const hidden = new Set(state.data?.settings?.miniHiddenTools || []);
-  if (hidden.has(id)) {
-    hidden.delete(id);
-  } else {
-    const visibleLeft = apps.filter(k => !hidden.has(k) && k !== id).length;
-    if (apps.length > 1 && visibleLeft === 0) return; // keep at least one tool visible
-    hidden.add(id);
-  }
-  saveSettings({ miniHiddenTools: [...hidden] });
-}
+const toggleMiniTool = id => toggleHudTool('miniHiddenTools', id);
 const SVG_SLIDERS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h7M12 4h2M9 2.5v3M2 8h3M8 8h6M5 6.5v3M2 12h8M13 12h1M10 10.5v3"/></svg>';
 // The mini window remembers what it shows: cost or tokens, and for which period.
 const MINI_PERIODS = ['today', 'week', 'month'];
@@ -2870,33 +2922,86 @@ const miniPrefs = () => ({
   metric: localStorage.miniMetric === 'tokens' ? 'tokens' : 'cost',
   period: MINI_PERIODS.includes(localStorage.miniPeriod) ? localStorage.miniPeriod : 'today',
 });
-function renderNotch() {
-  const el = $('notch'); if (!el) return;
-  const st = state.data.settings || {}, items = notchItemList(st), showLeft = st.notchLeft === true, ctxAt = ctxThreshold();
-  const rg = range('today', minTs), s = summarize(rg.from, rg.to, null), L = state.data.limits || {}, now = Date.now();
-  let short = null, long = null, longKind = 'weekly';
-  for (const k of appIds()) {
+function computeHudData(st, itemsKey, leftKey, periodKey, hiddenKey) {
+  const items = hudItemList(st, itemsKey), showLeft = st?.[leftKey] === true, showTool = items.includes('tool');
+  const period = HUD_PERIODS.includes(st?.[periodKey]) ? st[periodKey] : 'today';
+  const hidden = new Set(st?.[hiddenKey] || []), ctxAt = ctxThreshold(), now = Date.now();
+  const vis = appIds(), allowed = vis.filter(k => !hidden.has(k));
+  const scope = allowed.length ? allowed : vis;
+  const scopeSet = new Set(scope);
+  const rg = range(period, minTs), s = summarize(rg.from, rg.to, null), L = state.data.limits || {};
+  let cost = 0, tokens = 0;
+  for (const k of scope) { cost += s.apps[k]?.cost || 0; tokens += s.apps[k]?.tokens || 0; }
+  let short = null, shortTool = null, long = null, longTool = null, longKind = 'weekly';
+  for (const k of scope) {
+    if (!showsLimits(k)) continue;
     for (const w of (L[k]?.windows || [])) {
       if (w.paused || (w.resetsAt && w.resetsAt < now)) continue;
       if (w.kind === 'weekly' || w.kind === 'monthly') {
-        if (long === null || w.usedPct > long) { long = w.usedPct; longKind = w.kind; }
-      } else {
-        short = Math.max(short ?? 0, w.usedPct);
+        if (long === null || w.usedPct > long) { long = w.usedPct; longTool = k; longKind = w.kind; }
+      } else if (short === null || w.usedPct > short) {
+        short = w.usedPct; shortTool = k;
       }
     }
   }
-  const hotCtx = (state.data.sessions || []).some(se => now - se.lastTs < 15 * 60e3 && se.contextWindow >= 32000 && Math.round(se.context / se.contextWindow * 100) >= ctxAt);
+  const hotCtx = (state.data.sessions || []).some(se => scopeSet.has(se.app) && now - se.lastTs < 15 * 60e3 && se.contextWindow >= 32000 && Math.round(se.context / se.contextWindow * 100) >= ctxAt);
   const pctTxt = v => `${Math.round(showLeft ? Math.max(0, 100 - v) : v)}%`;
+  return { items, showTool, scope, cost, tokens, short, shortTool, long, longTool, longKind, hotCtx, pctTxt };
+}
+function buildNotchHtml(st) {
+  const d = computeHudData(st, 'notchItems', 'notchLeft', 'notchPeriod', 'notchHiddenTools');
+  const mark = (tid, txt) => `<span class="n-seg" style="--c:${APPS[tid]?.color || 'var(--graphite)'}">${toolMark(tid)}${txt}</span>`;
   const parts = [];
-  for (const k of items) {
-    if (k === 'short' && short !== null) parts.push(`5h ${pctTxt(short)}`);
-    else if (k === 'long' && long !== null) parts.push(`${longKind === 'monthly' ? '30d' : '7d'} ${pctTxt(long)}`);
-    else if (k === 'cost') parts.push(fmtMoney(s.total.cost));
-    else if (k === 'tokens') parts.push(fmtTok(s.total.tokens));
-    else if (k === 'context' && hotCtx) parts.push(`<span class="n-warn">⚠ /compact</span>`);
+  let taggedAny = false;
+  for (const k of d.items) {
+    if (k === 'short' && d.short !== null) {
+      const txt = `5h ${d.pctTxt(d.short)}`;
+      if (d.showTool && d.shortTool) { taggedAny = true; parts.push(mark(d.shortTool, txt)); } else parts.push(txt);
+    } else if (k === 'long' && d.long !== null) {
+      const txt = `${d.longKind === 'monthly' ? '30d' : '7d'} ${d.pctTxt(d.long)}`;
+      if (d.showTool && d.longTool) { taggedAny = true; parts.push(mark(d.longTool, txt)); } else parts.push(txt);
+    } else if (k === 'cost') {
+      const txt = fmtMoney(d.cost);
+      if (d.showTool && !taggedAny && d.scope.length === 1) { taggedAny = true; parts.push(mark(d.scope[0], txt)); } else parts.push(txt);
+    } else if (k === 'tokens') {
+      const txt = fmtTok(d.tokens);
+      if (d.showTool && !taggedAny && d.scope.length === 1) { taggedAny = true; parts.push(mark(d.scope[0], txt)); } else parts.push(txt);
+    } else if (k === 'context' && d.hotCtx) {
+      parts.push(`<span class="n-warn">⚠ /compact</span>`);
+    }
   }
-  if (!parts.length) parts.push(items.includes('tokens') ? fmtTok(s.total.tokens) : fmtMoney(s.total.cost));
-  el.innerHTML = `<span class="notch-in">${parts.join(`<span class="n-sep">·</span>`)}</span>`;
+  if (!parts.length) parts.push(d.items.includes('tokens') ? fmtTok(d.tokens) : fmtMoney(d.cost));
+  return parts.join(`<span class="n-sep">·</span>`);
+}
+function buildTouchBarPreview(st) {
+  const d = computeHudData(st, 'touchBarItems', 'touchBarLeft', 'touchBarPeriod', 'touchBarHiddenTools');
+  const tag = id => TOOL_SHORT[id] || 'AI';
+  const parts = [];
+  let taggedAny = false;
+  for (const k of d.items) {
+    if (k === 'short' && d.short !== null) {
+      const p = d.showTool && d.shortTool ? (taggedAny = true, `${tag(d.shortTool)} `) : '';
+      parts.push(`${p}${d.pctTxt(d.short)}`);
+    } else if (k === 'long' && d.long !== null) {
+      const lbl = d.longKind === 'monthly' ? '30d' : '7d';
+      const p = d.showTool && d.longTool ? (taggedAny = true, `${tag(d.longTool)} `) : '';
+      parts.push(`${p}${lbl} ${d.pctTxt(d.long)}`);
+    } else if (k === 'cost') {
+      const p = d.showTool && !taggedAny && d.scope.length === 1 ? (taggedAny = true, `${tag(d.scope[0])} `) : '';
+      parts.push(`${p}${esc(fmtMoney(d.cost))}`);
+    } else if (k === 'tokens') {
+      const p = d.showTool && !taggedAny && d.scope.length === 1 ? (taggedAny = true, `${tag(d.scope[0])} `) : '';
+      parts.push(`${p}${esc(fmtTok(d.tokens))}`);
+    } else if (k === 'context' && d.hotCtx) {
+      parts.push(`<span class="n-warn">⚠ /compact</span>`);
+    }
+  }
+  if (!parts.length) parts.push(esc(fmtMoney(d.cost)));
+  return parts.join(`<span class="n-sep">·</span>`);
+}
+function renderNotch() {
+  const el = $('notch'); if (!el) return;
+  el.innerHTML = `<span class="notch-in">${buildNotchHtml(state.data.settings || {})}</span>`;
   el.onclick = () => tt.openMini();
   const inEl = el.querySelector('.notch-in');
   if (inEl) {

@@ -598,4 +598,11 @@
   Object.assign(I.zh, {"set.notchShow":"在胶囊上显示","set.mini":"迷你窗口","set.miniNote":"选择悬浮迷你窗口中显示的项目与工具。","hud.short":"5小时限额","hud.long":"7天/30天限额","hud.compact":"/compact 提醒","hud.pctUsed":"已用 %","hud.pctLeft":"剩余 %","hud.hideZero":"隐藏本时段 0","hud.limits":"限额条","hud.subMetric":"第二项指标","hud.customize":"自定义迷你窗口"});
   Object.assign(I.ja, {"set.notchShow":"ピルに表示","set.mini":"ミニウィンドウ","set.miniNote":"フローティングのミニウィンドウに表示する項目とツールを選びます。","hud.short":"5時間上限","hud.long":"7日/30日上限","hud.compact":"/compact 警告","hud.pctUsed":"使用 %","hud.pctLeft":"残り %","hud.hideZero":"期間内0を隠す","hud.limits":"上限バー","hud.subMetric":"副指標","hud.customize":"ミニをカスタマイズ"});
   Object.assign(I.ko, {"set.notchShow":"상단 바에 표시","set.mini":"미니 창","set.miniNote":"항상 위 미니 창에 표시할 항목과 도구를 선택하세요.","hud.short":"5시간 한도","hud.long":"7일/30일 한도","hud.compact":"/compact 알림","hud.pctUsed":"사용 %","hud.pctLeft":"남음 %","hud.hideZero":"기간 내 0 숨기기","hud.limits":"한도 막대","hud.subMetric":"보조 지표","hud.customize":"미니 맞춤 설정"});
+  Object.assign(I.de, {"hud.tool":"Tool-Symbol","hud.source":"Datenquelle","hud.preview":"Vorschau"});
+  Object.assign(I.es, {"hud.tool":"Icono de herramienta","hud.source":"Fuente de datos","hud.preview":"Vista previa"});
+  Object.assign(I.fr, {"hud.tool":"Icône d’outil","hud.source":"Source de données","hud.preview":"Aperçu"});
+  Object.assign(I.pt, {"hud.tool":"Ícone da ferramenta","hud.source":"Fonte de dados","hud.preview":"Prévia"});
+  Object.assign(I.zh, {"hud.tool":"工具图标","hud.source":"数据来源","hud.preview":"预览"});
+  Object.assign(I.ja, {"hud.tool":"ツールアイコン","hud.source":"データ元","hud.preview":"プレビュー"});
+  Object.assign(I.ko, {"hud.tool":"도구 아이콘","hud.source":"데이터 출처","hud.preview":"미리보기"});
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -117,10 +117,22 @@ pub struct Settings {
     pub tray_text: bool,
     /// Show always-on-top compact pill at the top center of the screen (near the MacBook notch).
     pub notch_bar: bool,
-    /// Items shown in the Notch HUD pill (canonical subset of short, long, cost, tokens, context).
+    /// Items shown in the Notch HUD pill (canonical subset of tool, short, long, cost, tokens, context).
     pub notch_items: Vec<String>,
     /// Show remaining % instead of used % on the Notch HUD pill.
     pub notch_left: bool,
+    /// Period for spend/tokens on the Notch HUD pill ("today", "week", "month").
+    pub notch_period: String,
+    /// Tools excluded from the Notch HUD pill (limits, cost, tokens, and context alerts).
+    pub notch_hidden_tools: Vec<String>,
+    /// Items shown on the MacBook Touch Bar Control Strip pill (canonical subset of tool, short, long, cost, tokens, context).
+    pub touch_bar_items: Vec<String>,
+    /// Show remaining % instead of used % on the MacBook Touch Bar.
+    pub touch_bar_left: bool,
+    /// Period for spend/tokens on the MacBook Touch Bar ("today", "week", "month").
+    pub touch_bar_period: String,
+    /// Tools excluded from the MacBook Touch Bar (limits, cost, tokens, and context alerts).
+    pub touch_bar_hidden_tools: Vec<String>,
     /// Optional elements shown in the Mini window (subset of sub, limits, context, hideZero).
     pub mini_items: Vec<String>,
     /// Tools hidden only in the Mini window.
@@ -265,8 +277,14 @@ impl Default for Settings {
             touch_bar: true,
             tray_text: false,
             notch_bar: false,
-            notch_items: ["short", "long", "cost", "context"].iter().map(|s| s.to_string()).collect(),
+            notch_items: ["tool", "short", "long", "cost", "context"].iter().map(|s| s.to_string()).collect(),
             notch_left: false,
+            notch_period: "today".into(),
+            notch_hidden_tools: Vec::new(),
+            touch_bar_items: ["tool", "short", "cost", "context"].iter().map(|s| s.to_string()).collect(),
+            touch_bar_left: false,
+            touch_bar_period: "today".into(),
+            touch_bar_hidden_tools: Vec::new(),
             mini_items: ["sub", "limits", "context"].iter().map(|s| s.to_string()).collect(),
             mini_hidden_tools: Vec::new(),
             context_alerts: true,
@@ -825,12 +843,21 @@ impl Engine {
     }
 
     pub fn totals(&self, from: i64, to: i64) -> (u64, f64) {
+        self.totals_for(from, to, &[])
+    }
+
+    /// Tokens and USD cost in [from, to), excluding both globally hidden tools and `hidden_tools`.
+    pub fn totals_for(&self, from: i64, to: i64, hidden_tools: &[String]) -> (u64, f64) {
         let (t, _) = self.price_table();
         let hist = self.effective_history(&t);
         let s = self.settings();
         let snap = self.snapshot.read().unwrap();
         let (mut tokens, mut cost) = (0u64, 0f64);
-        for r in snap.rows.iter().filter(|r| r.0 >= from && r.0 < to && tool_visible(&s, &r.1)) {
+        for r in snap
+            .rows
+            .iter()
+            .filter(|r| r.0 >= from && r.0 < to && tool_visible(&s, &r.1) && !hidden_tools.iter().any(|h| h == &r.1))
+        {
             tokens += r.3 + r.4 + r.5 + r.6 + r.7;
             cost += self.cost_of(r, &hist, &t);
         }
@@ -1020,15 +1047,28 @@ fn merge_settings(base: &Settings, patch: &Value) -> Settings {
         s.alert_at = Settings::default().alert_at;
     }
     s.context_alert_at = s.context_alert_at.clamp(30, 99);
-    const NOTCH_ITEMS: &[&str] = &["short", "long", "cost", "tokens", "context"];
-    s.notch_items = NOTCH_ITEMS
-        .iter()
-        .filter(|&&k| s.notch_items.iter().any(|x| x == k))
-        .map(|&k| k.to_string())
-        .collect();
-    if s.notch_items.is_empty() {
-        s.notch_items = vec!["cost".into()];
-    }
+    const HUD_ITEMS: &[&str] = &["tool", "short", "long", "cost", "tokens", "context"];
+    let clean_hud_items = |raw: &[String]| -> Vec<String> {
+        let mut out: Vec<String> = HUD_ITEMS.iter().filter(|&&k| raw.iter().any(|x| x == k)).map(|&k| k.to_string()).collect();
+        if !out.iter().any(|x| x != "tool") {
+            out = vec!["cost".into()];
+        }
+        out
+    };
+    let clean_hud_period = |p: &str| -> String {
+        match p {
+            "week" | "month" => p.to_string(),
+            _ => "today".to_string(),
+        }
+    };
+    s.notch_items = clean_hud_items(&s.notch_items);
+    s.notch_period = clean_hud_period(&s.notch_period);
+    let mut seen = HashSet::new();
+    s.notch_hidden_tools.retain(|id| crate::tools::get(id).is_some() && seen.insert(id.clone()));
+    s.touch_bar_items = clean_hud_items(&s.touch_bar_items);
+    s.touch_bar_period = clean_hud_period(&s.touch_bar_period);
+    let mut seen = HashSet::new();
+    s.touch_bar_hidden_tools.retain(|id| crate::tools::get(id).is_some() && seen.insert(id.clone()));
     const MINI_ITEMS: &[&str] = &["sub", "limits", "context", "hideZero"];
     s.mini_items = MINI_ITEMS
         .iter()
@@ -1775,8 +1815,14 @@ mod tests {
     fn settings_custom_hud_and_context_threshold_sanitize() {
         let base = Settings::default();
         assert_eq!(base.context_alert_at, 82);
-        assert_eq!(base.notch_items, vec!["short", "long", "cost", "context"]);
+        assert_eq!(base.notch_items, vec!["tool", "short", "long", "cost", "context"]);
         assert!(!base.notch_left);
+        assert_eq!(base.notch_period, "today");
+        assert!(base.notch_hidden_tools.is_empty());
+        assert_eq!(base.touch_bar_items, vec!["tool", "short", "cost", "context"]);
+        assert!(!base.touch_bar_left);
+        assert_eq!(base.touch_bar_period, "today");
+        assert!(base.touch_bar_hidden_tools.is_empty());
         assert_eq!(base.mini_items, vec!["sub", "limits", "context"]);
         assert!(base.mini_hidden_tools.is_empty());
 
@@ -1789,8 +1835,18 @@ mod tests {
 
         let notch_empty = merge_settings(&base, &json!({ "notchItems": [] }));
         assert_eq!(notch_empty.notch_items, vec!["cost"]);
-        let notch_canon = merge_settings(&base, &json!({ "notchItems": ["tokens", " bogus ", "short", "tokens"] }));
-        assert_eq!(notch_canon.notch_items, vec!["short", "tokens"]);
+        let notch_tool_only = merge_settings(&base, &json!({ "notchItems": ["tool"] }));
+        assert_eq!(notch_tool_only.notch_items, vec!["cost"]);
+        let notch_canon = merge_settings(&base, &json!({ "notchItems": ["tokens", " bogus ", "short", "tool", "tokens"], "notchPeriod": "year", "notchHiddenTools": ["codex", "bad_id", "codex"] }));
+        assert_eq!(notch_canon.notch_items, vec!["tool", "short", "tokens"]);
+        assert_eq!(notch_canon.notch_period, "today");
+        assert_eq!(notch_canon.notch_hidden_tools, vec!["codex"]);
+
+        let tb = merge_settings(&base, &json!({ "touchBarItems": ["tokens", "tool"], "touchBarLeft": true, "touchBarPeriod": "week", "touchBarHiddenTools": ["claude", "nope"] }));
+        assert_eq!(tb.touch_bar_items, vec!["tool", "tokens"]);
+        assert!(tb.touch_bar_left);
+        assert_eq!(tb.touch_bar_period, "week");
+        assert_eq!(tb.touch_bar_hidden_tools, vec!["claude"]);
 
         let mini_empty = merge_settings(&base, &json!({ "miniItems": [] }));
         assert!(mini_empty.mini_items.is_empty());
@@ -1799,6 +1855,24 @@ mod tests {
 
         let hidden = merge_settings(&base, &json!({ "miniHiddenTools": ["codex", "unknown_tool", "codex", "claude"] }));
         assert_eq!(hidden.mini_hidden_tools, vec!["codex", "claude"]);
+    }
+
+    #[test]
+    fn totals_for_excludes_hidden_tools() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Engine::new(dir.path().into(), include_str!("../pricing-defaults.json"), Some(vec![]));
+        let now = now_ms();
+        {
+            let mut snap = e.snapshot.write().unwrap();
+            snap.rows = vec![
+                Row(now - 1_000, "claude".into(), "claude-sonnet-4".into(), 100_000, 10_000, 0, 0, 0, 0, 1, "p".into()),
+                Row(now - 1_000, "codex".into(), "gpt-5".into(), 50_000, 5_000, 0, 0, 0, 0, 1, "p".into()),
+            ];
+        }
+        let (all_tok, _) = e.totals(now - 60_000, now + 60_000);
+        let (only_claude, _) = e.totals_for(now - 60_000, now + 60_000, &["codex".into()]);
+        assert_eq!(all_tok, 165_000);
+        assert_eq!(only_claude, 110_000);
     }
 
     #[test]

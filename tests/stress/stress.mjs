@@ -179,7 +179,7 @@ const CONSISTENCY = `(async () => {
     if (on && Math.abs(parseFloat(th.style.width) - on.offsetWidth) > 1) bad.push('period thumb width out of sync');
   }
   const back = (await tt.getState()).settings, front = state.data.settings;
-  for (const k of ['language', 'theme', 'currency', 'autoCurrency', 'closeAction', 'alerts', 'renewAlerts', 'dailyBudget', 'projectGroups', 'keepHistory', 'useItAlerts', 'spikeAlerts', 'weeklySummary', 'statusAlerts', 'trayRing', 'alertAt', 'plans', 'planCurrencies', 'limitsOff', 'notes', 'touchBar', 'trayText', 'notchBar', 'notchItems', 'notchLeft', 'miniItems', 'miniHiddenTools', 'contextAlerts', 'contextAlertAt', 'profiles', 'tourDone', 'seenVersion'])
+  for (const k of ['language', 'theme', 'currency', 'autoCurrency', 'closeAction', 'alerts', 'renewAlerts', 'dailyBudget', 'projectGroups', 'keepHistory', 'useItAlerts', 'spikeAlerts', 'weeklySummary', 'statusAlerts', 'trayRing', 'alertAt', 'plans', 'planCurrencies', 'limitsOff', 'notes', 'touchBar', 'touchBarItems', 'touchBarLeft', 'touchBarPeriod', 'touchBarHiddenTools', 'trayText', 'notchBar', 'notchItems', 'notchLeft', 'notchPeriod', 'notchHiddenTools', 'miniItems', 'miniHiddenTools', 'contextAlerts', 'contextAlertAt', 'profiles', 'tourDone', 'seenVersion'])
     if (JSON.stringify(back[k]) !== JSON.stringify(front[k])) bad.push('setting ' + k + ': screen ' + JSON.stringify(front[k]) + ' / saved ' + JSON.stringify(back[k]));
   for (const seg of document.querySelectorAll('.seg[data-setting]')) {
     const on = [...seg.querySelectorAll('button[aria-pressed="true"]')].map(b => b.dataset.v);

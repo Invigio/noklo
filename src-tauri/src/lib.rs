@@ -133,6 +133,144 @@ fn month_bounds_ms() -> (i64, i64) {
     (local_day_ms(start), local_day_ms(next))
 }
 
+fn period_bounds(period: &str) -> (i64, i64) {
+    match period {
+        "week" => {
+            use chrono::Datelike;
+            let mon = -(chrono::Local::now().weekday().num_days_from_monday() as i64);
+            (day_bounds_offset(mon).0, day_bounds_offset(mon + 7).0)
+        }
+        "month" => month_bounds_ms(),
+        _ => day_bounds_offset(0),
+    }
+}
+
+fn tool_short_tag(id: &str) -> &'static str {
+    match id {
+        "antigravity" => "AG",
+        "claude" => "CC",
+        "codex" => "CX",
+        "gemini" => "GM",
+        "qwen" => "QW",
+        "opencode" => "OC",
+        "pi" => "PI",
+        "kimi" => "KM",
+        "droid" => "FD",
+        "copilot" => "CP",
+        "grok" => "GK",
+        "amp" => "AM",
+        "cline" => "CL",
+        "roo" => "RO",
+        "kilo" => "KL",
+        "goose" => "GS",
+        "zed" => "ZD",
+        "mux" => "MX",
+        "kiro" => "KR",
+        "cursor" => "CR",
+        "cowork" => "CD",
+        "windsurf" => "WS",
+        _ => "AI",
+    }
+}
+
+fn build_touchbar_content(
+    s: &engine::Settings,
+    lim_map: &std::collections::HashMap<String, limits::ToolLimits>,
+    cost_str: &str,
+    tok_str: &str,
+    period_label: &str,
+    ctx_warn: bool,
+    now: i64,
+) -> (String, Vec<String>) {
+    let allowed: Vec<&'static tools::Tool> = tools::all()
+        .iter()
+        .filter(|t| engine::tool_visible(s, t.id) && !s.touch_bar_hidden_tools.iter().any(|h| h == t.id))
+        .collect();
+    let show_tool = s.touch_bar_items.iter().any(|x| x == "tool");
+    let has = |k: &str| s.touch_bar_items.iter().any(|x| x == k);
+    let fmt_pct = |p: f64| -> String {
+        let v = if s.touch_bar_left { (100.0 - p).clamp(0.0, 100.0) } else { p };
+        format!("{}%", v.round() as i64)
+    };
+
+    let mut short: Option<(f64, &str)> = None;
+    let mut long: Option<(f64, &str, &str)> = None;
+    let mut tb_items: Vec<String> = Vec::new();
+    for t in &allowed {
+        if s.limits_off.iter().any(|x| x == t.id) {
+            continue;
+        }
+        let Some(l2) = lim_map.get(t.id) else { continue };
+        let mut tool_worst: Option<f64> = None;
+        for w in l2.windows.iter().flatten().filter(|w| !w.paused && w.resets_at.is_none_or(|r| r > now)) {
+            tool_worst = Some(tool_worst.map_or(w.used_pct, |m| m.max(w.used_pct)));
+            let is_long = w.kind == "weekly" || w.kind == "monthly" || w.hours.is_some_and(|h| h > 24.0);
+            if is_long {
+                if long.is_none_or(|(p, _, _)| w.used_pct > p) {
+                    long = Some((w.used_pct, t.id, if w.kind == "monthly" { "30d" } else { "7d" }));
+                }
+            } else if short.is_none_or(|(p, _)| w.used_pct > p) {
+                short = Some((w.used_pct, t.id));
+            }
+        }
+        if let Some(wp) = tool_worst {
+            tb_items.push(format!("{} {}", t.name, fmt_pct(wp)));
+        }
+    }
+
+    let mut parts: Vec<String> = Vec::new();
+    let mut tagged_any = false;
+    for k in &s.touch_bar_items {
+        match k.as_str() {
+            "short" => {
+                if let Some((p, tid)) = short {
+                    let prefix = if show_tool { tagged_any = true; format!("{} ", tool_short_tag(tid)) } else { String::new() };
+                    parts.push(format!("{prefix}{}", fmt_pct(p)));
+                }
+            }
+            "long" => {
+                if let Some((p, tid, lbl)) = long {
+                    let prefix = if show_tool { tagged_any = true; format!("{} ", tool_short_tag(tid)) } else { String::new() };
+                    parts.push(format!("{prefix}{lbl} {}", fmt_pct(p)));
+                }
+            }
+            "cost" => {
+                let prefix = if show_tool && !tagged_any && allowed.len() == 1 {
+                    tagged_any = true;
+                    format!("{} ", tool_short_tag(allowed[0].id))
+                } else {
+                    String::new()
+                };
+                parts.push(format!("{prefix}{cost_str}"));
+            }
+            "tokens" => {
+                let prefix = if show_tool && !tagged_any && allowed.len() == 1 {
+                    tagged_any = true;
+                    format!("{} ", tool_short_tag(allowed[0].id))
+                } else {
+                    String::new()
+                };
+                parts.push(format!("{prefix}{tok_str}"));
+            }
+            "context" if ctx_warn => parts.push("⚠ /compact".into()),
+            _ => {}
+        }
+    }
+    let pill = if parts.is_empty() { cost_str.to_string() } else { parts.join(" · ") };
+
+    if has("cost") || !has("tokens") {
+        tb_items.push(format!("{period_label}: {cost_str}"));
+    }
+    if has("tokens") {
+        tb_items.push(format!("{period_label}: {tok_str}"));
+    }
+    if has("context") && ctx_warn {
+        tb_items.push("⚠ /compact".into());
+    }
+    tb_items.truncate(8);
+    (pill, tb_items)
+}
+
 // ---------------------------------------------------------------- tray
 fn build_menu(app: &AppHandle, shell: &Shell) -> tauri::Result<Menu<tauri::Wry>> {
     let l = shell.lang(app);
@@ -179,7 +317,12 @@ fn update_tray(app: &AppHandle) {
     if let Some(tray) = app.tray_by_id("main") {
         let _ = tray.set_tooltip(Some(&text));
         // Compact title beside the icon (macOS menu bar; harmless no-op elsewhere).
-        let (short_p, long_p) = trayicon::tightest_pair(&lim_map.iter().map(|(k, v)| (k.clone(), v.clone())).collect::<Vec<_>>(), &s.limits_off, now);
+        let visible_limits: Vec<(String, limits::ToolLimits)> = lim_map
+            .iter()
+            .filter(|(k, _)| engine::tool_visible(&s, k))
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect();
+        let (short_p, long_p) = trayicon::tightest_pair(&visible_limits, &s.limits_off, now);
         #[cfg(target_os = "macos")]
         {
             let title = if s.tray_text {
@@ -210,24 +353,19 @@ fn update_tray(app: &AppHandle) {
             }
         }
         // MacBook Pro Touch Bar Control Strip update (no-op on Windows/Linux/--features mas).
-        let ctx_warn = !e.high_context_sessions(now).is_empty();
-        let tight = short_p.into_iter().chain(long_p).max_by(f64::total_cmp);
-        let pill = match tight {
-            Some(p) => format!("{}{}% · {}", if ctx_warn { "⚠ " } else { "" }, p.round() as i64, money(e, cost)),
-            None => format!("{}{}", if ctx_warn { "⚠ " } else { "" }, money(e, cost)),
+        let (tb_from, tb_to) = period_bounds(&s.touch_bar_period);
+        let (tb_tok, tb_cost) = e.totals_for(tb_from, tb_to, &s.touch_bar_hidden_tools);
+        let tb_tok_s = if tb_tok >= 1_000_000 { format!("{:.1}M", tb_tok as f64 / 1e6) } else { format!("{}K", tb_tok / 1000) };
+        let tb_period_label = match s.touch_bar_period.as_str() {
+            "week" => "7d",
+            "month" => "30d",
+            _ => i18n::t(&l, "tray.today"),
         };
-        let mut tb_items: Vec<String> = Vec::new();
-        for t in tools::all() {
-            if s.limits_off.iter().any(|x| x == t.id) || !engine::tool_visible(&s, t.id) {
-                continue;
-            }
-            if let Some(l2) = lim_map.get(t.id) {
-                if let Some(w) = l2.windows.iter().flatten().filter(|w| !w.paused && w.resets_at.is_none_or(|r| r > now)).max_by(|a, b| a.used_pct.total_cmp(&b.used_pct)) {
-                    tb_items.push(format!("{} {}%", t.name, w.used_pct.round() as i64));
-                }
-            }
-        }
-        tb_items.push(format!("{}: {}", i18n::t(&l, "tray.today"), money(e, cost)));
+        let ctx_warn = e
+            .high_context_sessions(now)
+            .iter()
+            .any(|(app_id, ..)| engine::tool_visible(&s, app_id) && !s.touch_bar_hidden_tools.iter().any(|h| h == app_id));
+        let (pill, tb_items) = build_touchbar_content(&s, &lim_map, &money(e, tb_cost), &tb_tok_s, tb_period_label, ctx_warn, now);
         touchbar::update(app, s.touch_bar, pill, tb_items);
     }
     check_budgets(app, cost, from);
@@ -744,8 +882,30 @@ fn set_settings(app: AppHandle, shell: State<Shell>, patch: Value) -> Value {
     }
     let v = serde_json::to_value(&s).unwrap_or(Value::Null);
     let _ = app.emit("tt:settings", v.clone());
-    if (s.language, s.currency.as_str(), s.daily_budget, s.monthly_budget, s.alerts, s.tray_ring, s.tray_text, s.touch_bar, s.context_alert_at)
-        != (before.language.clone(), before.currency.as_str(), before.daily_budget, before.monthly_budget, before.alerts, before.tray_ring, before.tray_text, before.touch_bar, before.context_alert_at)
+    let tray_changed = (
+        s.language.as_str(),
+        s.currency.as_str(),
+        s.daily_budget,
+        s.monthly_budget,
+        s.alerts,
+        s.tray_ring,
+        s.tray_text,
+        s.touch_bar,
+        s.context_alert_at,
+    ) != (
+        before.language.as_str(),
+        before.currency.as_str(),
+        before.daily_budget,
+        before.monthly_budget,
+        before.alerts,
+        before.tray_ring,
+        before.tray_text,
+        before.touch_bar,
+        before.context_alert_at,
+    );
+    let tb_changed = (s.touch_bar_items.as_slice(), s.touch_bar_left, s.touch_bar_period.as_str(), s.touch_bar_hidden_tools.as_slice())
+        != (before.touch_bar_items.as_slice(), before.touch_bar_left, before.touch_bar_period.as_str(), before.touch_bar_hidden_tools.as_slice());
+    if tray_changed || tb_changed
     {
         let a = app.clone();
         std::thread::spawn(move || update_tray(&a)); // totals over all rows: not on the caller's time
@@ -1292,5 +1452,40 @@ mod shortcut_tests {
         assert_eq!(super::alert_period_bucket(Some(base)), super::alert_period_bucket(Some(base - 2_000)));
         assert_ne!(super::alert_period_bucket(Some(base)), super::alert_period_bucket(Some(base + 6 * 60_000)));
         assert_eq!(super::alert_period_bucket(None), "");
+    }
+
+    #[test]
+    fn touchbar_formatter_respects_source_period_left_and_items() {
+        let now = 1_800_000_000_000i64;
+        let s = super::engine::Settings {
+            touch_bar_items: vec!["tool".into(), "short".into(), "cost".into(), "tokens".into(), "context".into()],
+            touch_bar_left: true,
+            touch_bar_hidden_tools: vec!["claude".into()],
+            ..Default::default()
+        };
+        let mut lims = std::collections::HashMap::new();
+        lims.insert(
+            "claude".to_string(),
+            super::limits::ToolLimits {
+                status: "ok".into(),
+                windows: Some(vec![super::limits::Window { kind: "5h".into(), used_pct: 95.0, resets_at: Some(now + 60_000), ..Default::default() }]),
+                ..Default::default()
+            },
+        );
+        lims.insert(
+            "antigravity".to_string(),
+            super::limits::ToolLimits {
+                status: "ok".into(),
+                windows: Some(vec![super::limits::Window { kind: "5h".into(), used_pct: 83.0, resets_at: Some(now + 60_000), ..Default::default() }]),
+                ..Default::default()
+            },
+        );
+        let (pill, items) = super::build_touchbar_content(&s, &lims, "$12.50", "4.2M", "7d", true, now);
+        assert_eq!(pill, "AG 17% · $12.50 · 4.2M · ⚠ /compact");
+        assert!(items.contains(&"Antigravity 17%".to_string()));
+        assert!(!items.iter().any(|x| x.contains("Claude")));
+        assert!(items.contains(&"7d: $12.50".to_string()));
+        assert!(items.contains(&"7d: 4.2M".to_string()));
+        assert!(items.contains(&"⚠ /compact".to_string()));
     }
 }

@@ -2382,4 +2382,9 @@
   Object.assign(I.cs, {"set.notchShow":"Zobrazit na pilulce","set.mini":"Mini okno","set.miniNote":"Vyberte prvky a nástroje zobrazované v plovoucím mini okně.","hud.short":"Limit 5h","hud.long":"Limit 7d / 30d","hud.compact":"Alert /compact","hud.pctUsed":"% využito","hud.pctLeft":"% zbývá","hud.hideZero":"Skrýt 0 v období","hud.limits":"Pruhy limitů","hud.subMetric":"Druhá metrika","hud.customize":"Upravit mini"});
   Object.assign(I.hu, {"set.notchShow":"Megjelenítés a sávon","set.mini":"Mini ablak","set.miniNote":"Válaszd ki a lebegő mini ablakban megjelenő elemeket és eszközöket.","hud.short":"5ó limit","hud.long":"7n / 30n limit","hud.compact":"/compact jelzés","hud.pctUsed":"% felhasználva","hud.pctLeft":"% maradt","hud.hideZero":"0 elrejtése","hud.limits":"Limitsávok","hud.subMetric":"Második érték","hud.customize":"Mini testreszabása"});
   Object.assign(I.da, {"set.notchShow":"Vis på pillen","set.mini":"Minivindue","set.miniNote":"Vælg hvilke elementer og værktøjer der vises i det svævende minivindue.","hud.short":"5t-grænse","hud.long":"7d/30d-grænse","hud.compact":"/compact-advarsel","hud.pctUsed":"% brugt","hud.pctLeft":"% tilbage","hud.hideZero":"Skjul 0 i periode","hud.limits":"Grænsebjælker","hud.subMetric":"Andet tal","hud.customize":"Tilpas mini"});
+  Object.assign(I.ro, {"hud.tool":"Pictogramă instrument","hud.source":"Sursă date","hud.preview":"Previzualizare"});
+  Object.assign(I.el, {"hud.tool":"Εικονίδιο εργαλείου","hud.source":"Πηγή δεδομένων","hud.preview":"Προεπισκόπηση"});
+  Object.assign(I.cs, {"hud.tool":"Ikona nástroje","hud.source":"Zdroj dat","hud.preview":"Náhled"});
+  Object.assign(I.hu, {"hud.tool":"Eszköz ikon","hud.source":"Adatforrás","hud.preview":"Előnézet"});
+  Object.assign(I.da, {"hud.tool":"Værktøjsikon","hud.source":"Datakilde","hud.preview":"Forhåndsvisning"});
 })(typeof window !== 'undefined' ? window : globalThis);
