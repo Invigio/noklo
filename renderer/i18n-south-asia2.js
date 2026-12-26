@@ -727,4 +727,9 @@
   Object.assign(I.ml, {"reg.150":"യൂറോപ്പ്","reg.019":"അമേരിക്കകൾ","reg.142":"ഏഷ്യ","reg.145":"പശ്ചിമേഷ്യ","reg.002":"ആഫ്രിക്ക","reg.009":"ഓഷ്യാനിയ"});
   Object.assign(I.ne, {"reg.150":"युरोप","reg.019":"अमेरिकास","reg.142":"एशिया","reg.145":"पश्चिमी एशिया","reg.002":"अफ्रिका","reg.009":"ओसनिया"});
   Object.assign(I.uz, {"reg.150":"Yevropa","reg.019":"Amerika","reg.142":"Osiyo","reg.145":"G‘arbiy Osiyo","reg.002":"Afrika","reg.009":"Okeaniya"});
+  Object.assign(I.gu, {"set.search":"સેટિંગ્સમાં શોધો…"});
+  Object.assign(I.kn, {"set.search":"ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಹುಡುಕಿ…"});
+  Object.assign(I.ml, {"set.search":"ക്രമീകരണങ്ങളിൽ തിരയുക…"});
+  Object.assign(I.ne, {"set.search":"सेटिङमा खोज्नुहोस्…"});
+  Object.assign(I.uz, {"set.search":"Sozlamalardan qidirish…"});
 })(typeof window !== 'undefined' ? window : globalThis);

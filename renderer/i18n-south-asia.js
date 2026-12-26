@@ -727,4 +727,9 @@
   Object.assign(I.te, {"reg.150":"యూరప్","reg.019":"అమెరికాస్","reg.142":"ఆసియా","reg.145":"పశ్చిమ ఆసియా","reg.002":"ఆఫ్రికా","reg.009":"ఓషియానియా"});
   Object.assign(I.ta, {"reg.150":"ஐரோப்பா","reg.019":"அமெரிக்காஸ்","reg.142":"ஆசியா","reg.145":"மேற்கு ஆசியா","reg.002":"ஆப்பிரிக்கா","reg.009":"ஓஷியானியா"});
   Object.assign(I.pa, {"reg.150":"ਯੂਰਪ","reg.019":"ਅਮਰੀਕਾ","reg.142":"ਏਸ਼ੀਆ","reg.145":"ਪੱਛਮੀ ਏਸ਼ੀਆ","reg.002":"ਅਫ਼ਰੀਕਾ","reg.009":"ਓਸ਼ੇਨੀਆ"});
+  Object.assign(I.bn, {"set.search":"সেটিংসে খুঁজুন…"});
+  Object.assign(I.mr, {"set.search":"सेटिंग्जमध्ये शोधा…"});
+  Object.assign(I.te, {"set.search":"సెట్టింగ్‌లలో వెతకండి…"});
+  Object.assign(I.ta, {"set.search":"அமைப்புகளில் தேடு…"});
+  Object.assign(I.pa, {"set.search":"ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਖੋਜੋ…"});
 })(typeof window !== 'undefined' ? window : globalThis);

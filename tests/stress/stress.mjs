@@ -350,8 +350,8 @@ async function main() {
   await scenario('currencies: list with favourites', async () => {
     for (let i = 0; i < N(30); i++) {
       if (i % 10 === 0) {
-        await goto(i % 20 ? 'settings' : 'overview'); // the top-bar list lives on Overview, the other in Settings
-        if (i % 20) await click('.set-tab[data-tab="currency"]');
+        await goto(i % 20 ? 'settings' : 'overview'); // the top-bar list lives on Overview, the other in Settings → General
+        if (i % 20) await click('.set-tab[data-tab="general"]');
       }
       const btn = (await js('state.view')) === 'settings' ? '#curBtn' : '#curSwitch';
       await click(btn);
@@ -378,6 +378,11 @@ async function main() {
       const shown = await js(`!$('set-pane-${tab}').hidden`);
       if (!shown) throw new Error('settings tab did not open: ' + tab);
     }
+    await js(`$('setSearch').value = 'MCP'; $('setSearch').dispatchEvent(new Event('input'));`);
+    const found = await js(`!$('set-pane-integrations').hidden && $('set-pane-general').hidden`);
+    await js(`$('setSearch').value = ''; $('setSearch').dispatchEvent(new Event('input'));`);
+    const restored = await js(`!$('set-pane-general').hidden && $('set-pane-integrations').hidden`);
+    if (!found || !restored) throw new Error('settings search failed: ' + JSON.stringify({ found, restored }));
     await click('.set-tab[data-tab="currency"]');
     for (const reg of ['lang', '150', '019', '142', '145', '002', '009', 'all']) {
       await click(`#curBrowserRegions [data-cb-reg="${reg}"]`);

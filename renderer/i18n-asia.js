@@ -423,4 +423,9 @@
   Object.assign(I.th, {"reg.150":"ยุโรป","reg.019":"อเมริกา","reg.142":"เอเชีย","reg.145":"เอเชียตะวันตก","reg.002":"แอฟริกา","reg.009":"โอเชียเนีย"});
   Object.assign(I.hi, {"reg.150":"यूरोप","reg.019":"अमेरिकाज़","reg.142":"एशिया","reg.145":"पश्चिमी एशिया","reg.002":"अफ़्रीका","reg.009":"ओशिआनिया"});
   Object.assign(I["zh-TW"], {"reg.150":"歐洲","reg.019":"美洲","reg.142":"亞洲","reg.145":"西亞","reg.002":"非洲","reg.009":"大洋洲"});
+  Object.assign(I.id, {"set.search":"Cari pengaturan…"});
+  Object.assign(I.vi, {"set.search":"Tìm trong cài đặt…"});
+  Object.assign(I.th, {"set.search":"ค้นหาการตั้งค่า…"});
+  Object.assign(I.hi, {"set.search":"सेटिंग्स में खोजें…"});
+  Object.assign(I["zh-TW"], {"set.search":"搜尋設定…"});
 })(typeof window !== 'undefined' ? window : globalThis);

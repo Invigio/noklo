@@ -584,4 +584,11 @@
   Object.assign(I.zh, {"reg.150":"欧洲","reg.019":"美洲","reg.142":"亚洲","reg.145":"西亚","reg.002":"非洲","reg.009":"大洋洲"});
   Object.assign(I.ja, {"reg.150":"ヨーロッパ","reg.019":"アメリカ大陸","reg.142":"アジア","reg.145":"西アジア","reg.002":"アフリカ","reg.009":"オセアニア"});
   Object.assign(I.ko, {"reg.150":"유럽","reg.019":"아메리카 대륙","reg.142":"아시아","reg.145":"서아시아","reg.002":"아프리카","reg.009":"오세아니아"});
+  Object.assign(I.de, {"set.search":"Einstellungen suchen…"});
+  Object.assign(I.es, {"set.search":"Buscar en ajustes…"});
+  Object.assign(I.fr, {"set.search":"Rechercher…"});
+  Object.assign(I.pt, {"set.search":"Buscar nas configurações…"});
+  Object.assign(I.zh, {"set.search":"搜索设置…"});
+  Object.assign(I.ja, {"set.search":"設定を検索…"});
+  Object.assign(I.ko, {"set.search":"설정 검색…"});
 })(typeof window !== 'undefined' ? window : globalThis);

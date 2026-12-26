@@ -2367,4 +2367,9 @@
   Object.assign(I.ur, {"reg.150":"یورپ","reg.019":"امیریکاز","reg.142":"ایشیا","reg.145":"مغربی ایشیا","reg.002":"افریقہ","reg.009":"اوشیانیا"});
   Object.assign(I.he, {"reg.150":"אירופה","reg.019":"אמריקה","reg.142":"אסיה","reg.145":"מערב אסיה","reg.002":"אפריקה","reg.009":"אוקיאניה"});
   Object.assign(I.az, {"reg.150":"Avropa","reg.019":"Amerika","reg.142":"Asiya","reg.145":"Qərbi Asiya","reg.002":"Afrika","reg.009":"Okeaniya"});
+  Object.assign(I.ar, {"set.search":"ابحث في الإعدادات…"});
+  Object.assign(I.fa, {"set.search":"جستجو در تنظیمات…"});
+  Object.assign(I.ur, {"set.search":"ترتیبات میں تلاش کریں…"});
+  Object.assign(I.he, {"set.search":"חפש בהגדרות…"});
+  Object.assign(I.az, {"set.search":"Ayarlarda axtar…"});
 })(typeof window !== 'undefined' ? window : globalThis);

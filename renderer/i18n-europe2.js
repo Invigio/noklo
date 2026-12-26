@@ -2372,4 +2372,9 @@
   Object.assign(I.cs, {"reg.150":"Evropa","reg.019":"Amerika","reg.142":"Asie","reg.145":"Západní Asie","reg.002":"Afrika","reg.009":"Oceánie"});
   Object.assign(I.hu, {"reg.150":"Európa","reg.019":"Amerika","reg.142":"Ázsia","reg.145":"Nyugat-Ázsia","reg.002":"Afrika","reg.009":"Óceánia"});
   Object.assign(I.da, {"reg.150":"Europa","reg.019":"Amerika","reg.142":"Asien","reg.145":"Vestasien","reg.002":"Afrika","reg.009":"Oceanien"});
+  Object.assign(I.ro, {"set.search":"Caută în setări…"});
+  Object.assign(I.el, {"set.search":"Αναζήτηση ρυθμίσεων…"});
+  Object.assign(I.cs, {"set.search":"Hledat v nastavení…"});
+  Object.assign(I.hu, {"set.search":"Keresés a beállításokban…"});
+  Object.assign(I.da, {"set.search":"Søg i indstillinger…"});
 })(typeof window !== 'undefined' ? window : globalThis);

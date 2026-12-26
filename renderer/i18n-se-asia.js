@@ -727,4 +727,9 @@
   Object.assign(I.jv, {"reg.150":"Éropah","reg.019":"Amérika","reg.142":"Asia","reg.145":"Asia Kulon","reg.002":"Afrika","reg.009":"Oséania"});
   Object.assign(I.my, {"reg.150":"ဥရောပ","reg.019":"အမေရိကန်","reg.142":"အာရှ","reg.145":"အနောက်အာရှ","reg.002":"အာဖရိက","reg.009":"သမုဒ္ဒရာဒေသ"});
   Object.assign(I.yue, {"reg.150":"歐洲","reg.019":"美洲","reg.142":"亞洲","reg.145":"西亞","reg.002":"非洲","reg.009":"大洋洲"});
+  Object.assign(I.fil, {"set.search":"Maghanap sa settings…"});
+  Object.assign(I.ms, {"set.search":"Cari tetapan…"});
+  Object.assign(I.jv, {"set.search":"Golèk ing setelan…"});
+  Object.assign(I.my, {"set.search":"ဆက်တင်တွင် ရှာရန်…"});
+  Object.assign(I.yue, {"set.search":"搜尋設定…"});
 })(typeof window !== 'undefined' ? window : globalThis);

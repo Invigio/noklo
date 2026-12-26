@@ -727,4 +727,9 @@
   Object.assign(I.yo, {"reg.150":"Yúróòpù","reg.019":"Amẹ́ríkà","reg.142":"Áṣíà","reg.145":"Ìwọ̀ Òòrùn Eṣíà","reg.002":"Áfíríkà","reg.009":"Òsọ́ọ́níà"});
   Object.assign(I.am, {"reg.150":"አውሮፓ","reg.019":"አሜሪካ","reg.142":"እስያ","reg.145":"ምዕራባዊ እስያ","reg.002":"አፍሪካ","reg.009":"ኦሺያንያ"});
   Object.assign(I.kk, {"reg.150":"Еуропа","reg.019":"Америка","reg.142":"Азия","reg.145":"Батыс Азия","reg.002":"Африка","reg.009":"Океания"});
+  Object.assign(I.sw, {"set.search":"Tafuta mipangilio…"});
+  Object.assign(I.ha, {"set.search":"Bincika saituna…"});
+  Object.assign(I.yo, {"set.search":"Wá nínú ètò…"});
+  Object.assign(I.am, {"set.search":"ቅንብሮችን ይፈልጉ…"});
+  Object.assign(I.kk, {"set.search":"Параметрлерден іздеу…"});
 })(typeof window !== 'undefined' ? window : globalThis);

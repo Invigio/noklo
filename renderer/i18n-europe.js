@@ -507,4 +507,10 @@
   Object.assign(I.nl, {"reg.150":"Europa","reg.019":"Amerika","reg.142":"Azië","reg.145":"West-Azië","reg.002":"Afrika","reg.009":"Oceanië"});
   Object.assign(I.sv, {"reg.150":"Europa","reg.019":"Amerika","reg.142":"Asien","reg.145":"Västasien","reg.002":"Afrika","reg.009":"Oceanien"});
   Object.assign(I.tr, {"reg.150":"Avrupa","reg.019":"Amerika","reg.142":"Asya","reg.145":"Batı Asya","reg.002":"Afrika","reg.009":"Okyanusya"});
+  Object.assign(I.ru, {"set.search":"Поиск в настройках…"});
+  Object.assign(I.uk, {"set.search":"Пошук у налаштуваннях…"});
+  Object.assign(I.it, {"set.search":"Cerca nelle impostazioni…"});
+  Object.assign(I.nl, {"set.search":"Zoeken in instellingen…"});
+  Object.assign(I.sv, {"set.search":"Sök i inställningar…"});
+  Object.assign(I.tr, {"set.search":"Ayarlarda ara…"});
 })(typeof window !== 'undefined' ? window : globalThis);

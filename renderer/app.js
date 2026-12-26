@@ -141,6 +141,20 @@ const CUR_FLAG_OVERRIDE = { EUR: 'eu', XCG: 'cw', XPF: 'pf', XOF: 'xof', XAF: 'x
 const curFlag = c => CUR_FLAG_OVERRIDE[c] || String(c || '').slice(0, 2).toLowerCase();
 const langFlag = id => ((LANGS.find(l => l[0] === id) || LANGS[0])[2].split('-')[1] || 'xx').toLowerCase();
 const flagHtml = (code, cls = '') => `<i class="flag${cls ? ' ' + cls : ''}" style="--flag:url(flags/${esc(code || 'xx')}.svg)" aria-hidden="true"></i>`;
+const GLOBE_SVG = '<svg class="globe-ico" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="7.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3 10h14M10 2.8a11.2 11.2 0 0 1 0 14.4M10 2.8a11.2 11.2 0 0 0 0 14.4" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+// Origin-first single or dual [primary, secondary] flags for pluricentric languages.
+const LANG_FLAGS = {
+  pt: ['pt', 'br'], en: ['gb', 'us'], es: ['es', 'mx'], fr: ['fr', 'ca'], de: ['de', 'ch'], nl: ['nl', 'be'],
+  ar: ['sa', 'eg'], 'zh-TW': ['tw', 'hk'], yue: ['hk', 'mo'], bn: ['bd', 'in'], ur: ['pk', 'in'],
+  pa: ['in', 'pk'], ta: ['in', 'lk'], ms: ['my', 'sg'], sw: ['tz', 'ke'], fa: ['ir', 'af'], ro: ['ro', 'md'],
+};
+const EURO_LANG_FLAG = { pt: 'pt', es: 'es', fr: 'fr', de: 'de', it: 'it', nl: 'nl', el: 'gr' };
+function langBadgeHtml(id) {
+  if (id === 'auto') return GLOBE_SVG;
+  const codes = LANG_FLAGS[id] || [langFlag(id)];
+  if (codes.length === 2) return `<span class="flag-pair" aria-hidden="true">${flagHtml(codes[0])}${flagHtml(codes[1], 'sub')}</span>`;
+  return flagHtml(codes[0]);
+}
 // UN M.49 continent codes localized dynamically via Intl.DisplayNames({ type: 'region' }).
 const LANG_REGION = {
   en: '150', es: '150', pt: '150', ru: '150', de: '150', fr: '150', it: '150', pl: '150', uk: '150', nl: '150', sv: '150', ro: '150', el: '150', cs: '150', hu: '150', da: '150',
@@ -575,8 +589,8 @@ function renderSwitch() {
   // render() already runs right before a frame: place the thumb now, not one frame later
   const on = sw.querySelector('[aria-selected="true"]');
   if (on && !sw.hidden && on.offsetWidth) { $('thumb').style.width = on.offsetWidth + 'px'; $('thumb').style.transform = `translateX(${on.offsetLeft}px)`; }
-  // Only views that show converted amounts get the currency switch (Prices are always per 1M tokens in USD).
-  $('curSwitch').hidden = !['overview', 'projects'].includes(state.view);
+  // Show the currency switch across views that display money (Prices are always USD per 1M tokens).
+  $('curSwitch').hidden = state.view === 'prices';
   const c = currency(), html = `${flagHtml(curFlag(c), 'sm')}<b>${esc(curSymbol(c))}</b>${curSymbol(c) === c ? '' : `<span>${c}</span>`}${CHEVRON}`;
   if ($('curSwitch')._html !== html) { $('curSwitch').innerHTML = html; $('curSwitch')._html = html; $('curSwitch').title = curName(c); }
 }
@@ -1921,23 +1935,25 @@ function openPicker(btn, build, cur, onPick, onStar, opts = {}) {
   const cfg = typeof opts === 'string' ? { searchHint: opts } : (opts || {});
   Object.assign(m, { _btn: btn, _pick: onPick, _star: onStar, _build: build, _cur: cur, _q: '', _region: 'all', _cfg: cfg });
   const rows = build(), searchable = rows.filter(x => !x[3]).length > 15;
+  const wide = searchable && innerWidth >= 640;
+  m.classList.toggle('wide', wide);
   const ph = cfg.searchHint ? `${cfg.searchHint}…` : '…';
   const regHtml = cfg.regions?.length ? `<div class="pk-regions">${cfg.regions.map(([id, label]) => `<button type="button" class="pk-reg" data-reg="${esc(id)}" aria-pressed="${id === 'all'}">${esc(label)}</button>`).join('')}</div>` : '';
   const footHtml = cfg.footer ? `<div class="pk-foot"><button type="button" class="link" data-pk-foot="1">${esc(cfg.footer.label)}</button></div>` : '';
-  m.innerHTML = (searchable ? `<div class="pk-find"><input type="search" class="pk-search" placeholder="${esc(ph)}" aria-label="${esc(cfg.searchHint || ph)}" autocomplete="off">${regHtml}</div>` : '') + `<div class="pk-list"></div>` + footHtml;
+  m.innerHTML = (searchable ? `<div class="pk-find"><input type="search" class="pk-search" placeholder="${esc(ph)}" aria-label="${esc(cfg.searchHint || ph)}" autocomplete="off">${regHtml}</div>` : '') + `<div class="pk-list${wide ? ' cols-2' : ''}"></div>` + footHtml;
   fillPicker();
   m.hidden = false;
   btn.setAttribute('aria-expanded', 'true');
   const r = btn.getBoundingClientRect(), below = innerHeight - r.bottom - 12, above = r.top - 12, down = below >= Math.min(m.scrollHeight, above);
   m.style.maxHeight = Math.max(200, Math.min(500, down ? below : above)) + 'px';
-  m.style.minWidth = Math.max(280, Math.min(400, r.width)) + 'px';
+  m.style.minWidth = (wide ? Math.min(540, innerWidth - 16) : Math.max(280, Math.min(400, r.width))) + 'px';
   m.style.left = Math.max(8, Math.min(r.right - m.offsetWidth, innerWidth - m.offsetWidth - 8)) + 'px';
   m.style.top = (down ? r.bottom + 6 : r.top - 6 - m.offsetHeight) + 'px';
   const on = m.querySelector('[aria-checked="true"]');
   on?.focus({ preventScroll: true }); on?.scrollIntoView({ block: 'nearest' });
 }
 function fillPicker() {
-  const m = $('picker'), list = m.querySelector('.pk-list') || m, cur = m._cur, q = (m._q || '').trim().toLowerCase(), reg = m._region || 'all', top = list.scrollTop;
+  const m = $('picker'), list = m.querySelector('.pk-list') || m, cur = m._cur, q = (m._q || '').trim().toLowerCase(), reg = m._region || 'all', top = list.scrollTop, badgeFn = m._cfg?.badgeFn;
   const langPrefSet = reg === 'lang' ? new Set(LANG_CURRENCIES[lang] || []) : null;
   m.querySelectorAll('.pk-reg').forEach(b => b.setAttribute('aria-pressed', b.dataset.reg === reg));
   const raw = m._build();
@@ -1960,11 +1976,15 @@ function fillPicker() {
     seen.add(id);
     return true;
   });
-  list.innerHTML = rows.map(([id, a, b, head, star, flag]) => head
-    ? `<div class="pk-head">${esc(head)}</div>`
-    : `<button role="menuitemradio" data-id="${esc(id)}" aria-checked="${id === cur}" class="${star == null ? '' : 'has-star'}${flag ? ' has-flag' : ''}">${flag ? flagHtml(flag) : ''}<b>${esc(a)}</b><small>${b && b !== a ? esc(b) : ''}</small>` +
+  list.innerHTML = rows.map(([id, a, b, head, star, flag, , isoTag]) => {
+    if (head) return `<div class="pk-head">${esc(head)}</div>`;
+    const badge = badgeFn ? badgeFn(id) : (flag ? flagHtml(flag) : '');
+    const hasBadge = !!badge;
+    const tag = isoTag ? `<span class="pk-iso">${esc(isoTag)}</span>` : '';
+    return `<button role="menuitemradio" data-id="${esc(id)}" aria-checked="${id === cur}" class="${star == null ? '' : 'has-star'}${hasBadge ? ' has-flag' : ''}">${badge}<b>${esc(a)}</b><small>${tag}${b && b !== a ? esc(b) : ''}</small>` +
       (star == null ? '' : `<span class="pk-star ${star ? 'on' : ''}" data-star="${esc(id)}" role="checkbox" aria-checked="${star}" title="${t(star ? 'cur.unstar' : 'cur.star')}" aria-label="${t(star ? 'cur.unstar' : 'cur.star')}">${star ? '★' : '☆'}</span>`) +
-      `<i>${id === cur ? '✓' : ''}</i></button>`).join('') || `<div class="pk-head">${esc(t('projects.noMatch'))}</div>`;
+      `<i>${id === cur ? '✓' : ''}</i></button>`;
+  }).join('') || `<div class="pk-head">${esc(t('projects.noMatch'))}</div>`;
   list.scrollTop = top;
 }
 function closePicker() { const m = $('picker'); m.hidden = true; m._btn?.setAttribute('aria-expanded', 'false'); m._btn = null; }
@@ -1998,13 +2018,12 @@ addEventListener('pointerdown', e => { if (!$('picker').hidden && !e.target.clos
 addEventListener('keydown', e => { if (e.key === 'Escape' && !$('picker').hidden) closePicker(); });
 const CHEVRON = `<svg viewBox="0 0 20 20" aria-hidden="true"><path d="m6 8 4 4 4-4" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 
-// Language: own name, flag, continent filter chips, and the name in the current language next to it; "System" first.
+// Language: own name, origin/dual flags, continent filter chips, ISO code badge, and "System" globe first.
 function renderLangPick() {
   const st = state.data.settings || {}, cur = st.language && st.language !== 'auto' ? st.language : 'auto';
   const sysId = systemLang(), sys = LANGS.find(l => l[0] === sysId);
-  const fId = cur === 'auto' ? sysId : cur;
   const label = cur === 'auto' ? `${t('set.langAuto')} (${sys[1]})` : (LANGS.find(l => l[0] === cur) || LANGS[0])[1];
-  $('langBtn').innerHTML = `<span class="btn-flag">${flagHtml(langFlag(fId))}<span>${esc(label)}</span></span>${CHEVRON}`;
+  $('langBtn').innerHTML = `<span class="btn-flag">${langBadgeHtml(cur)}<span>${esc(label)}</span></span>${CHEVRON}`;
 }
 function curRegionTabs() {
   return [['all', t('sessions.all')], ['lang', t('set.language')], ...CUR_REGION_ORDER.map(r => [r, regionName(r)])];
@@ -2018,13 +2037,13 @@ $('langBtn').addEventListener('click', () => {
   const sysId = systemLang(), sys = LANGS.find(l => l[0] === sysId);
   openPicker($('langBtn'),
     () => [
-      ['auto', t('set.langAuto'), sys[1], null, null, langFlag(sysId), LANG_REGION[sysId]],
-      ...LANGS.map(([id, own]) => [id, own, id === lang ? '' : names?.of(id) || '', null, null, langFlag(id), LANG_REGION[id]]),
+      ['auto', t('set.langAuto'), sys[1], null, null, null, LANG_REGION[sysId], ''],
+      ...LANGS.map(([id, own]) => [id, own, id === lang ? '' : names?.of(id) || '', null, null, null, LANG_REGION[id], id.toUpperCase()]),
     ],
     cur,
     id => { saveSettings({ language: id }); maybeMatchLanguageCurrency(id); },
     null,
-    { searchHint: t('set.language'), regions: langRegionTabs() });
+    { searchHint: t('set.language'), regions: langRegionTabs(), badgeFn: langBadgeHtml });
 });
 
 // Currency: one list, opened from the top bar or from Settings. Your favourites (★) are on top; the star on any
@@ -2102,7 +2121,13 @@ function openCurrencyPrompt(langId, choices) {
   const dlg = $('curPrompt'); if (!dlg) return;
   const langOwn = (LANGS.find(l => l[0] === langId) || [langId, langId])[1];
   const cur = currency();
-  const opts = choices.map(c => `<button type="button" class="cur-opt" data-cur-opt="${esc(c)}">${flagHtml(curFlag(c), 'lg')}<span class="cur-opt-txt"><b><span class="cur-iso">${esc(c)}</span> <span class="cur-sym">${esc(curSymbol(c))}</span></b><small>${esc(curName(c))}</small></span></button>`).join('');
+  const opts = choices.map(c => {
+    const euroSub = c === 'EUR' ? EURO_LANG_FLAG[langId] : null;
+    const badge = euroSub
+      ? `<span class="flag-pair lg" aria-hidden="true">${flagHtml('eu', 'lg')}${flagHtml(euroSub, 'sub')}</span>`
+      : flagHtml(curFlag(c), 'lg');
+    return `<button type="button" class="cur-opt" data-cur-opt="${esc(c)}">${badge}<span class="cur-opt-txt"><b><span class="cur-iso">${esc(c)}</span> <span class="cur-sym">${esc(curSymbol(c))}</span></b><small>${esc(curName(c))}</small></span></button>`;
+  }).join('');
   dlg.innerHTML = `<div class="wn-wrap"><div class="wn-head"><div><h1 id="curPromptTitle">${esc(t('cur.promptTitle', { lang: langOwn }))}</h1><p>${esc(t('cur.promptSub', { cur }))}</p></div><button type="button" class="wn-x" data-cp="close" aria-label="${esc(t('mini.close'))}">×</button></div>` +
     `<div class="cur-opt-grid">${opts}</div>` +
     `<div class="wn-foot"><span></span><button type="button" class="ghost" data-cp="close" autofocus>${esc(t('cur.keep', { cur }))}</button></div></div>`;
@@ -2178,17 +2203,66 @@ async function checkUpdates() {
 }
 $('updCheck').onclick = checkUpdates;
 const SET_TABS = ['general', 'currency', 'tools', 'alerts', 'data', 'integrations'];
-function setSettingsTab(tab) {
+function placeSetThumb() {
+  const th = $('setThumb'), nav = $('setNav');
+  if (!th || !nav) return;
+  const active = nav.querySelector('.set-tab[aria-selected="true"]');
+  if (!active || th.hidden) return;
+  th.style.width = active.offsetWidth + 'px';
+  th.style.transform = `translateX(${active.offsetLeft}px)`;
+}
+function applySettingsSearch(q) {
+  const query = (q || '').trim().toLowerCase();
+  const th = $('setThumb');
+  if (!query) {
+    if (th) th.hidden = false;
+    document.querySelectorAll('.set-pane .srch-hide').forEach(el => el.classList.remove('srch-hide'));
+    document.querySelectorAll('.set-pane').forEach(p => { p.hidden = p.dataset.pane !== state.settingsTab; });
+    if (state.settingsTab === 'currency' && state.data) renderCurrencyBrowser();
+    requestAnimationFrame(placeSetThumb);
+    return;
+  }
+  if (th) th.hidden = true;
+  document.querySelectorAll('.set-pane').forEach(pane => {
+    let anyCard = false;
+    pane.querySelectorAll('.set-card').forEach(card => {
+      const cardHead = (card.querySelector('h2')?.textContent || '').toLowerCase();
+      const rows = [...card.querySelectorAll('.set-row, .budget-item')];
+      let anyRow = false;
+      rows.forEach(r => {
+        const hit = !r.hidden && (cardHead.includes(query) || r.textContent.toLowerCase().includes(query));
+        r.classList.toggle('srch-hide', !hit);
+        if (hit) anyRow = true;
+      });
+      const showCard = anyRow || (rows.length === 0 && card.textContent.toLowerCase().includes(query));
+      card.classList.toggle('srch-hide', !showCard);
+      if (showCard) anyCard = true;
+    });
+    pane.hidden = !anyCard;
+  });
+}
+function setSettingsTab(tab, clearSearch = false) {
   if (!SET_TABS.includes(tab)) tab = 'general';
   state.settingsTab = tab;
+  if (clearSearch && $('setSearch') && $('setSearch').value) {
+    $('setSearch').value = '';
+    document.querySelectorAll('.set-pane .srch-hide').forEach(el => el.classList.remove('srch-hide'));
+    if ($('setThumb')) $('setThumb').hidden = false;
+  }
   document.querySelectorAll('#setNav .set-tab').forEach(b => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
-  document.querySelectorAll('.set-pane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
-  if (tab === 'currency' && state.data) renderCurrencyBrowser();
+  const searching = !!($('setSearch')?.value || '').trim();
+  if (!searching) {
+    document.querySelectorAll('.set-pane').forEach(p => { p.hidden = p.dataset.pane !== tab; });
+    if (tab === 'currency' && state.data) renderCurrencyBrowser();
+  }
+  requestAnimationFrame(placeSetThumb);
 }
 $('setNav')?.addEventListener('click', e => {
   const b = e.target.closest('.set-tab');
-  if (b) setSettingsTab(b.dataset.tab);
+  if (b) setSettingsTab(b.dataset.tab, true);
 });
+$('goCurTab')?.addEventListener('click', () => setSettingsTab('currency', true));
+$('setSearch')?.addEventListener('input', e => applySettingsSearch(e.target.value));
 $('setNav')?.addEventListener('keydown', e => {
   if (!['ArrowDown', 'ArrowUp', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
   const tabs = [...document.querySelectorAll('#setNav .set-tab')], i = tabs.indexOf(document.activeElement);
@@ -2197,7 +2271,7 @@ $('setNav')?.addEventListener('keydown', e => {
   const dir = ['ArrowDown', 'ArrowRight'].includes(e.key) ? 1 : -1;
   const next = tabs[(i + dir + tabs.length) % tabs.length];
   next.focus();
-  setSettingsTab(next.dataset.tab);
+  setSettingsTab(next.dataset.tab, true);
 });
 function renderCurrencyBrowser() {
   const c = currency(), avail = availCurrencies(), fav = favCurrencies(), favSet = new Set(fav);
@@ -2798,7 +2872,7 @@ const WN_ICONS = {
   shield: '<path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>',
 };
 const WN_CARDS = [
-  { id: 1, icon: 'update', jump: () => { setSettingsTab('integrations'); go('#settings'); setTimeout(() => $('updCheck')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
+  { id: 1, icon: 'update', jump: () => { setSettingsTab('general', true); go('#settings'); setTimeout(() => $('updCheck')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
   { id: 2, icon: 'coins', jump: () => { setSettingsTab('currency'); go('#settings'); setTimeout(() => $('plansList')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
   { id: 3, icon: 'gauge', jump: () => { go('#overview'); setTimeout(() => ($('ov-optimize')?.hidden ? go('#sessions') : $('ov-optimize').scrollIntoView({ block: 'center', behavior: 'smooth' })), 60); } },
   { id: 4, icon: 'ring', jump: () => { setSettingsTab('alerts'); go('#settings'); setTimeout(() => $('setTrayRing')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 60); } },
@@ -2953,6 +3027,7 @@ $('openTour')?.addEventListener('click', () => startTour(0, $('openTour')));
 let rz, lastW = 0;
 new ResizeObserver(() => {
   syncMaxIcon();
+  if (state.view === 'settings') placeSetThumb();
   if (tourIdx >= 0) placeTour();
   const w = innerWidth; if (w === lastW) return; lastW = w; clearTimeout(rz); rz = setTimeout(render, 60);
 }).observe(document.body);
