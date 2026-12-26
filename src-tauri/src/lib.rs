@@ -744,8 +744,8 @@ fn set_settings(app: AppHandle, shell: State<Shell>, patch: Value) -> Value {
     }
     let v = serde_json::to_value(&s).unwrap_or(Value::Null);
     let _ = app.emit("tt:settings", v.clone());
-    if (s.language, s.currency.as_str(), s.daily_budget, s.monthly_budget, s.alerts, s.tray_ring, s.tray_text, s.touch_bar)
-        != (before.language.clone(), before.currency.as_str(), before.daily_budget, before.monthly_budget, before.alerts, before.tray_ring, before.tray_text, before.touch_bar)
+    if (s.language, s.currency.as_str(), s.daily_budget, s.monthly_budget, s.alerts, s.tray_ring, s.tray_text, s.touch_bar, s.context_alert_at)
+        != (before.language.clone(), before.currency.as_str(), before.daily_budget, before.monthly_budget, before.alerts, before.tray_ring, before.tray_text, before.touch_bar, before.context_alert_at)
     {
         let a = app.clone();
         std::thread::spawn(move || update_tray(&a)); // totals over all rows: not on the caller's time
@@ -961,6 +961,26 @@ fn resize_mini(app: AppHandle, height: f64) {
     }
 }
 #[tauri::command]
+fn resize_notch(app: AppHandle, width: f64) {
+    let Some(n) = app.get_webview_window("notch") else { return };
+    if !width.is_finite() {
+        return;
+    }
+    let mon = n.current_monitor().ok().flatten().or_else(|| n.primary_monitor().ok().flatten());
+    let max_w = mon
+        .as_ref()
+        .map(|mo| (mo.size().to_logical::<f64>(mo.scale_factor()).width - 32.0).clamp(200.0, 680.0))
+        .unwrap_or(620.0);
+    let w = width.ceil().clamp(96.0, max_w);
+    let _ = n.set_size(tauri::LogicalSize::new(w, 32.0));
+    if let Some(mo) = mon {
+        let sf = mo.scale_factor();
+        let mpos = mo.position().to_logical::<f64>(sf);
+        let msize = mo.size().to_logical::<f64>(sf);
+        let _ = n.set_position(tauri::LogicalPosition::new(mpos.x + (msize.width - w) / 2.0, mpos.y));
+    }
+}
+#[tauri::command]
 fn win_maximized(window: tauri::WebviewWindow) -> bool {
     window.is_maximized().unwrap_or(false)
 }
@@ -1167,7 +1187,7 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, tool_login, check_update, install_update, clear_archive, pick_sync_dir, pick_profile_dir, statusline_status, statusline_set, export_csv, save_png, save_csv, open_data_dir, get_autostart, set_autostart, mini, resize_mini, app_info, win_action, win_maximized])
+        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, tool_login, check_update, install_update, clear_archive, pick_sync_dir, pick_profile_dir, statusline_status, statusline_set, export_csv, save_png, save_csv, open_data_dir, get_autostart, set_autostart, mini, resize_mini, resize_notch, app_info, win_action, win_maximized])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() != "main" {

@@ -1746,10 +1746,11 @@ function renderSessions(el, project, max) {
     }
   }
   if (!list.length) { el.innerHTML = `<p class="note">${t('sessions.none')}</p>`; return; }
+  const ctxAt = ctxThreshold();
   el.innerHTML = list.map(s => {
     const a = APPS[s.app] || { name: s.app, color: 'var(--graphite)' }, live = Date.now() - s.lastTs < 10 * 60e3;
     const pct = s.contextWindow ? Math.min(100, s.context / s.contextWindow * 100) : null;
-    const ctx = pct != null ? meter(pct, pct >= 90 ? 'full' : pct >= 70 ? 'hi' : '', 'ses-' + s.app + s.id) + `<span class="note">${t('sessions.ctx', { a: fmtTok(s.context), b: fmtTok(s.contextWindow) })}${pct >= 82 ? `<span class="ctx-warn">${esc(t('sessions.ctxWarn'))}</span>` : ''}</span>`
+    const ctx = pct != null ? meter(pct, pct >= Math.min(99, ctxAt + 8) ? 'full' : pct >= Math.max(30, ctxAt - 12) ? 'hi' : '', 'ses-' + s.app + s.id) + `<span class="note">${t('sessions.ctx', { a: fmtTok(s.context), b: fmtTok(s.contextWindow) })}${pct >= ctxAt ? `<span class="ctx-warn">${esc(t('sessions.ctxWarn'))}</span>` : ''}</span>`
       : `<span class="note">${t('sessions.ctxOnly', { a: fmtTok(s.context) })}</span>`;
     const branchTag = s.branch ? `<span class="branch-pill">⎇ ${esc(s.branch)}</span>` : '';
     return `<div class="sess ${live ? 'live' : ''}" style="--c:${a.color}">
@@ -2382,6 +2383,27 @@ function renderSettings() {
   if ($('touchBarRow')) { $('touchBarRow').hidden = !(tt.platform === 'darwin' && state.data.touchBarSupported); $('setTouchBar').checked = st.touchBar !== false; }
   if ($('setNotch')) $('setNotch').checked = st.notchBar === true;
   if ($('setContext')) $('setContext').checked = st.contextAlerts !== false;
+  const ctxAt = ctxThreshold();
+  if ($('setContextAt') && focus !== $('setContextAt')) $('setContextAt').value = ctxAt;
+  $('setContextAt')?.closest('.pct-input')?.classList.toggle('is-off', st.contextAlerts === false);
+  if ($('setContextNote')) $('setContextNote').textContent = t('set.contextNote', { pct: nf(0).format(ctxAt) });
+  if ($('setNotchMode')) {
+    const mode = st.notchLeft === true ? 'left' : 'used';
+    $('setNotchMode').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.v === mode)));
+  }
+  if ($('setNotchItems')) {
+    const active = new Set(notchItemList(st));
+    $('setNotchItems').innerHTML = NOTCH_ITEM_DEFS().map(([k, label]) => `<button type="button" class="hud-chip" data-nitem="${k}" aria-pressed="${active.has(k)}">${esc(label)}</button>`).join('');
+  }
+  if ($('setMiniItems')) {
+    const active = new Set(miniItemList(st));
+    $('setMiniItems').innerHTML = MINI_ITEM_DEFS().map(([k, label]) => `<button type="button" class="hud-chip" data-mitem="${k}" aria-pressed="${active.has(k)}">${esc(label)}</button>`).join('');
+  }
+  if ($('setMiniToolsWrap') && $('setMiniTools')) {
+    const apps = appList(), hidden = new Set(st.miniHiddenTools || []);
+    $('setMiniToolsWrap').hidden = apps.length <= 1;
+    $('setMiniTools').innerHTML = apps.map(([k, a]) => `<button type="button" class="hud-chip" style="--c:${a.color}" data-mtool="${esc(k)}" aria-pressed="${!hidden.has(k)}">${toolMark(k)}${esc(a.name)}</button>`).join('');
+  }
   renderProfiles();
   const per = fx?.perUsd || {};
   $('fxNote').textContent = fx ? t('fx.note', { date: fx.date, src: fx.source || '', rates: favCurrencies().filter(c => c !== 'USD' && per[c]).map(c => `${nf(per[c] >= 100 ? 2 : 4).format(per[c])} ${c}`).join(', ') }) : t('fx.none');
@@ -2449,6 +2471,28 @@ if ($('setTrayText')) $('setTrayText').onchange = e => saveSettings({ trayText: 
 if ($('setTouchBar')) $('setTouchBar').onchange = e => saveSettings({ touchBar: e.target.checked });
 if ($('setNotch')) $('setNotch').onchange = e => saveSettings({ notchBar: e.target.checked });
 if ($('setContext')) $('setContext').onchange = e => saveSettings({ contextAlerts: e.target.checked });
+if ($('setContextAt')) $('setContextAt').onchange = e => {
+  const n = Math.min(99, Math.max(30, Math.round(Number(e.target.value) || 82)));
+  e.target.value = n;
+  saveSettings({ contextAlertAt: n });
+};
+$('setNotchMode')?.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  saveSettings({ notchLeft: b.dataset.v === 'left' });
+});
+$('setNotchItems')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-nitem]'); if (!b) return;
+  toggleNotchItem(b.dataset.nitem);
+});
+$('setMiniItems')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-mitem]'); if (!b) return;
+  toggleMiniItem(b.dataset.mitem);
+});
+$('setMiniTools')?.addEventListener('click', e => {
+  const b = e.target.closest('[data-mtool]'); if (!b) return;
+  toggleMiniTool(b.dataset.mtool);
+});
+$('setOpenMini')?.addEventListener('click', () => tt.openMini());
 function renderProfiles() {
   const el = $('profList'); if (!el) return;
   const list = state.data?.settings?.profiles || [];
@@ -2768,7 +2812,58 @@ if (tt.getAutostart) {
   $('setAuto').onchange = e => tt.setAutostart(e.target.checked);
 }
 
-// ---------------------------------------------------------------- mini window
+// ---------------------------------------------------------------- mini window & Notch HUD
+const NOTCH_ORDER = ['short', 'long', 'cost', 'tokens', 'context'];
+const NOTCH_DEFAULT = ['short', 'long', 'cost', 'context'];
+const MINI_ORDER = ['sub', 'limits', 'context', 'hideZero'];
+const MINI_DEFAULT = ['sub', 'limits', 'context'];
+const NOTCH_ITEM_DEFS = () => [
+  ['short', t('hud.short')],
+  ['long', t('hud.long')],
+  ['cost', t('metric.cost')],
+  ['tokens', t('metric.tokens')],
+  ['context', t('hud.compact')],
+];
+const MINI_ITEM_DEFS = () => [
+  ['hideZero', t('hud.hideZero')],
+  ['limits', t('hud.limits')],
+  ['sub', t('hud.subMetric')],
+  ['context', t('hud.compact')],
+];
+const ctxThreshold = () => Math.min(99, Math.max(30, Number(state.data?.settings?.contextAlertAt) || 82));
+const notchItemList = st => {
+  const raw = Array.isArray(st?.notchItems) ? st.notchItems : NOTCH_DEFAULT;
+  const out = NOTCH_ORDER.filter(k => raw.includes(k));
+  return out.length ? out : ['cost'];
+};
+const miniItemList = st => {
+  const raw = Array.isArray(st?.miniItems) ? st.miniItems : MINI_DEFAULT;
+  return MINI_ORDER.filter(k => raw.includes(k));
+};
+function toggleNotchItem(k) {
+  const cur = notchItemList(state.data?.settings);
+  const next = cur.includes(k) ? cur.filter(x => x !== k) : NOTCH_ORDER.filter(x => x === k || cur.includes(x));
+  if (!next.length) return; // keep at least one item visible on the pill
+  saveSettings({ notchItems: next });
+}
+function toggleMiniItem(k) {
+  const cur = miniItemList(state.data?.settings);
+  const next = cur.includes(k) ? cur.filter(x => x !== k) : MINI_ORDER.filter(x => x === k || cur.includes(x));
+  saveSettings({ miniItems: next });
+}
+function toggleMiniTool(id) {
+  const apps = appList().map(([k]) => k);
+  const hidden = new Set(state.data?.settings?.miniHiddenTools || []);
+  if (hidden.has(id)) {
+    hidden.delete(id);
+  } else {
+    const visibleLeft = apps.filter(k => !hidden.has(k) && k !== id).length;
+    if (apps.length > 1 && visibleLeft === 0) return; // keep at least one tool visible
+    hidden.add(id);
+  }
+  saveSettings({ miniHiddenTools: [...hidden] });
+}
+const SVG_SLIDERS = '<svg viewBox="0 0 16 16" aria-hidden="true"><path d="M2 4h7M12 4h2M9 2.5v3M2 8h3M8 8h6M5 6.5v3M2 12h8M13 12h1M10 10.5v3"/></svg>';
 // The mini window remembers what it shows: cost or tokens, and for which period.
 const MINI_PERIODS = ['today', 'week', 'month'];
 const miniPrefs = () => ({
@@ -2777,46 +2872,80 @@ const miniPrefs = () => ({
 });
 function renderNotch() {
   const el = $('notch'); if (!el) return;
+  const st = state.data.settings || {}, items = notchItemList(st), showLeft = st.notchLeft === true, ctxAt = ctxThreshold();
   const rg = range('today', minTs), s = summarize(rg.from, rg.to, null), L = state.data.limits || {}, now = Date.now();
-  let short = null, long = null;
+  let short = null, long = null, longKind = 'weekly';
   for (const k of appIds()) {
     for (const w of (L[k]?.windows || [])) {
       if (w.paused || (w.resetsAt && w.resetsAt < now)) continue;
-      if (w.kind === 'weekly' || w.kind === 'monthly') long = Math.max(long ?? 0, w.usedPct);
-      else short = Math.max(short ?? 0, w.usedPct);
+      if (w.kind === 'weekly' || w.kind === 'monthly') {
+        if (long === null || w.usedPct > long) { long = w.usedPct; longKind = w.kind; }
+      } else {
+        short = Math.max(short ?? 0, w.usedPct);
+      }
     }
   }
-  const hotCtx = (state.data.sessions || []).some(se => now - se.lastTs < 15 * 60e3 && se.contextWindow >= 32000 && se.context / se.contextWindow >= 0.82);
+  const hotCtx = (state.data.sessions || []).some(se => now - se.lastTs < 15 * 60e3 && se.contextWindow >= 32000 && Math.round(se.context / se.contextWindow * 100) >= ctxAt);
+  const pctTxt = v => `${Math.round(showLeft ? Math.max(0, 100 - v) : v)}%`;
   const parts = [];
-  if (short !== null) parts.push(`5h ${Math.round(short)}%`);
-  if (long !== null) parts.push(`7d ${Math.round(long)}%`);
-  parts.push(fmtMoney(s.total.cost));
-  if (hotCtx) parts.push(`<span class="n-warn">⚠ /compact</span>`);
-  el.innerHTML = parts.join(`<span class="n-sep">·</span>`);
+  for (const k of items) {
+    if (k === 'short' && short !== null) parts.push(`5h ${pctTxt(short)}`);
+    else if (k === 'long' && long !== null) parts.push(`${longKind === 'monthly' ? '30d' : '7d'} ${pctTxt(long)}`);
+    else if (k === 'cost') parts.push(fmtMoney(s.total.cost));
+    else if (k === 'tokens') parts.push(fmtTok(s.total.tokens));
+    else if (k === 'context' && hotCtx) parts.push(`<span class="n-warn">⚠ /compact</span>`);
+  }
+  if (!parts.length) parts.push(items.includes('tokens') ? fmtTok(s.total.tokens) : fmtMoney(s.total.cost));
+  el.innerHTML = `<span class="notch-in">${parts.join(`<span class="n-sep">·</span>`)}</span>`;
   el.onclick = () => tt.openMini();
+  const inEl = el.querySelector('.notch-in');
+  if (inEl) {
+    const wantW = Math.min(660, Math.max(96, Math.ceil(inEl.scrollWidth + 28)));
+    if (Math.abs(wantW - (renderNotch._w || 0)) > 2) { renderNotch._w = wantW; tt.resizeNotch?.(wantW); }
+  }
 }
 function renderMini() {
   const mp = miniPrefs(), tokens = mp.metric === 'tokens';
+  const st = state.data.settings || {}, mItems = new Set(miniItemList(st)), hiddenTools = new Set(st.miniHiddenTools || []), ctxAt = ctxThreshold(), now = Date.now();
   const rg = range(mp.period, minTs), s = summarize(rg.from, rg.to, null), L = state.data.limits || {};
   // the most used limit right now (one whose renewal time has passed counts as fresh, 0 %)
-  const used = w => w.resetsAt && w.resetsAt < Date.now() ? 0 : w.usedPct;
+  const used = w => w.resetsAt && w.resetsAt < now ? 0 : w.usedPct;
   const worst = k => (L[k]?.windows || []).filter(w => !w.paused && pinned(k, w)).sort((a, b) => used(b) - used(a))[0];
   const seg = (name, opts, cur) => `<div class="mini-seg" data-mini="${name}">` + opts.map(([v, label]) => `<button data-v="${v}" aria-pressed="${v === cur}">${label}</button>`).join('') + '</div>';
   const big = tokens ? num('mini-big-tok', s.total.tokens, 'tokbig', 'b') : num('mini-big-cost', toCur(s.total.cost), 'curbig', 'b');
   const small = tokens ? fmtMoney(s.total.cost) : fmtTok(s.total.tokens);
+  const allApps = appList();
+  const tools = allApps.filter(([k]) => !hiddenTools.has(k) && (!mItems.has('hideZero') || (s.apps[k]?.tokens || 0) > 0 || (s.apps[k]?.cost || 0) > 0));
+  let hot = null, hotPct = 0;
+  if (mItems.has('context')) {
+    for (const se of (state.data.sessions || [])) {
+      if (now - se.lastTs >= 15 * 60e3 || !(se.contextWindow >= 32000)) continue;
+      const pct = Math.min(100, Math.round(se.context / se.contextWindow * 100));
+      if (pct >= ctxAt && pct > hotPct) { hot = se; hotPct = pct; }
+    }
+  }
+  const warnHtml = hot ? `<div class="mini-ctx-warn">⚠ ${esc(APPS[hot.app]?.name || hot.app)} · ${nf(0).format(hotPct)}% · ${esc(t('sessions.ctxWarn'))}</div>` : '';
+  const cfgHtml = state.miniCfgOpen ? `<div class="mini-cfg">
+    <div class="hud-chips">${MINI_ITEM_DEFS().map(([k, label]) => `<button type="button" class="hud-chip" data-mitem="${k}" aria-pressed="${mItems.has(k)}">${esc(label)}</button>`).join('')}</div>
+    ${allApps.length > 1 ? `<div class="hud-chips">${allApps.map(([k, a]) => `<button type="button" class="hud-chip" style="--c:${a.color}" data-mtool="${esc(k)}" aria-pressed="${!hiddenTools.has(k)}">${toolMark(k)}${esc(a.name)}</button>`).join('')}</div>` : ''}
+  </div>` : '';
+  const rowsHtml = tools.length ? tools.map(([k, a]) => {
+    const w = worst(k), rawPct = w ? (w.resetsAt && w.resetsAt < now ? 0 : w.usedPct) : null, pct = rawPct === null ? null : Math.max(0, Math.min(100, rawPct));
+    const lim = !mItems.has('limits') ? ''
+      : w ? meter(pct, pct >= 95 ? 'full' : pct >= 75 ? 'hi' : '', 'mini-' + k) + `<span class="note">${esc(windowName(w))}: ${t('limit.left', { pct: nf(0).format(100 - pct) })}${w.resetsAt ? ', ' + untilText(w.resetsAt) : ''}</span>`
+      : !showsLimits(k) || L[k]?.status === 'ok' || (!OLD_VAR[k] && L[k]) ? '' : `<span class="note">${esc(L[k] ? limitMsg(k, { ...L[k], detail: '' }) : t('limit.loading'))}</span>`;
+    const fig = tokens ? num('mini-tok-' + k, s.apps[k]?.tokens || 0, 'tok') : money('mini-' + k, s.apps[k]?.cost || 0);
+    return `<div class="mini-row" style="--c:${a.color}"><span class="who">${toolMark(k)}${esc(a.name)}</span><b>${fig}</b>${lim}</div>`;
+  }).join('') : `<p class="note mini-empty">${esc(t('empty.period'))}</p>`;
   $('mini').innerHTML = `<div class="mini-top"><div class="mini-head" data-tauri-drag-region>
       ${seg('period', MINI_PERIODS.map(p => [p, t('period.' + p)]), mp.period)}
       ${seg('metric', [['cost', t('metric.cost')], ['tokens', t('metric.tokens')]], mp.metric)}
-      <button class="ghost" id="miniClose" aria-label="${t('mini.close')}">×</button></div>
-    <div class="mini-fig">${big}<span>${small}</span></div></div><div class="mini-list">` +
-    appList().map(([k, a]) => {
-      const w = worst(k), rawPct = w ? (w.resetsAt && w.resetsAt < Date.now() ? 0 : w.usedPct) : null, pct = rawPct === null ? null : Math.max(0, Math.min(100, rawPct));
-      const lim = w ? meter(pct, pct >= 95 ? 'full' : pct >= 75 ? 'hi' : '', 'mini-' + k) + `<span class="note">${esc(windowName(w))}: ${t('limit.left', { pct: nf(0).format(100 - pct) })}${w.resetsAt ? ', ' + untilText(w.resetsAt) : ''}</span>`
-        : !showsLimits(k) || L[k]?.status === 'ok' || (!OLD_VAR[k] && L[k]) ? '' : `<span class="note">${esc(L[k] ? limitMsg(k, { ...L[k], detail: '' }) : t('limit.loading'))}</span>`;
-      const fig = tokens ? num('mini-tok-' + k, s.apps[k]?.tokens || 0, 'tok') : money('mini-' + k, s.apps[k]?.cost || 0);
-      return `<div class="mini-row" style="--c:${a.color}"><span class="who">${toolMark(k)}${esc(a.name)}</span><b>${fig}</b>${lim}</div>`;
-    }).join('') + `</div>`;
+      <span class="mini-actions"><button type="button" class="ghost" id="miniCfgBtn" aria-label="${esc(t('hud.customize'))}" title="${esc(t('hud.customize'))}" aria-expanded="${!!state.miniCfgOpen}">${SVG_SLIDERS}</button><button type="button" class="ghost" id="miniClose" aria-label="${esc(t('mini.close'))}">×</button></span></div>
+    <div class="mini-fig">${big}${mItems.has('sub') ? `<span>${small}</span>` : ''}</div>${warnHtml}${cfgHtml}</div><div class="mini-list">${rowsHtml}</div>`;
   $('miniClose').onclick = () => tt.closeMini();
+  $('miniCfgBtn').onclick = () => { state.miniCfgOpen = !state.miniCfgOpen; renderMini(); };
+  $('mini').querySelectorAll('.mini-cfg [data-mitem]').forEach(b => { b.onclick = () => toggleMiniItem(b.dataset.mitem); });
+  $('mini').querySelectorAll('.mini-cfg [data-mtool]').forEach(b => { b.onclick = () => toggleMiniTool(b.dataset.mtool); });
   $('mini').querySelectorAll('.mini-seg').forEach(g => { g.onclick = e => {
     const v = e.target.closest('button')?.dataset.v; if (!v) return;
     localStorage[g.dataset.mini === 'metric' ? 'miniMetric' : 'miniPeriod'] = v; renderMini();

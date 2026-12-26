@@ -424,7 +424,7 @@
     'set.notch': 'شارة الحافة العلوية (Notch HUD)',
     'set.notchNote': 'شريط مدمج يبقى في المقدمة أعلى وسط الشاشة.',
     'set.context': 'تحذير قبل امتلاء السياق',
-    'set.contextNote': 'ينبّه عندما تتجاوز جلسة نشطة 82% من نافذة السياق.',
+    'set.contextNote': 'ينبّه عندما تتجاوز جلسة نشطة {pct}% من نافذة السياق.',
     'set.guard': 'حارس الوكلاء (CLI & MCP)',
     'set.guardTitle': 'دع الوكلاء يرون حدودك',
     'set.guardNote': 'استخدم رموز الخروج في الخطّافات أو اربط خادم stdio MCP:',
@@ -895,7 +895,7 @@
     'set.notch': 'نوار لبهٔ بالایی (Notch HUD)',
     'set.notchNote': 'نوار فشرده و همیشه در بالا در مرکز بالایی صفحه.',
     'set.context': 'هشدار پیش از پر شدن زمینه',
-    'set.contextNote': 'وقتی یک نشست فعال از ۸۲% پنجرهٔ زمینه بگذرد هشدار می‌دهد.',
+    'set.contextNote': 'وقتی یک نشست فعال از {pct}% پنجرهٔ زمینه بگذرد هشدار می‌دهد.',
     'set.guard': 'محافظ عامل‌ها (CLI & MCP)',
     'set.guardTitle': 'بگذارید عامل‌ها محدودیت‌هایتان را ببینند',
     'set.guardNote': 'از کدهای خروج در هوک‌ها استفاده کنید یا سرور stdio MCP را وصل کنید:',
@@ -1366,7 +1366,7 @@
     'set.notch': 'اوپری کنارے کی پٹی (Notch HUD)',
     'set.notchNote': 'اسکرین کے اوپری وسط میں ہمیشہ اوپر رہنے والی مختصر پٹی۔',
     'set.context': 'سیاق و سباق بھرنے سے پہلے خبردار کریں',
-    'set.contextNote': 'جب کوئی فعال سیشن اپنی سیاق و سباق ونڈو کے 82% کو عبور کرے تو الرٹ دیتا ہے۔',
+    'set.contextNote': 'جب کوئی فعال سیشن اپنی سیاق و سباق ونڈو کے {pct}% کو عبور کرے تو الرٹ دیتا ہے۔',
     'set.guard': 'ایجنٹ گارڈ (CLI & MCP)',
     'set.guardTitle': 'ایجنٹس کو اپنی حدود دیکھنے دیں',
     'set.guardNote': 'ہکس میں ایگزٹ کوڈز استعمال کریں یا stdio MCP سرور منسلک کریں:',
@@ -1837,7 +1837,7 @@
     'set.notch': 'גלולת קצה עליון (Notch HUD)',
     'set.notchNote': 'רצועה קומפקטית תמיד למעלה במרכז החלק העליון של המסך.',
     'set.context': 'אזהרה לפני שההקשר מתמלא',
-    'set.contextNote': 'מתריע כשסשן פעיל עובר 82% מחלון ההקשר שלו.',
+    'set.contextNote': 'מתריע כשסשן פעיל עובר {pct}% מחלון ההקשר שלו.',
     'set.guard': 'שומר סוכנים (CLI & MCP)',
     'set.guardTitle': 'אפשרו לסוכנים לראות את המגבלות שלכם',
     'set.guardNote': 'השתמשו בקודי יציאה ב-hooks או חברו את שרת stdio MCP:',
@@ -2308,7 +2308,7 @@
     'set.notch': 'Üst kənar zolağı (Notch HUD)',
     'set.notchNote': 'Ekranın yuxarı mərkəzində həmişə üstdə qalan yığcam zolaq.',
     'set.context': 'Kontekst dolmazdan əvvəl xəbərdar et',
-    'set.contextNote': 'Aktiv sessiya kontekst pəncərəsinin 82%-ni keçdikdə xəbərdarlıq edir.',
+    'set.contextNote': 'Aktiv sessiya kontekst pəncərəsinin {pct}%-ni keçdikdə xəbərdarlıq edir.',
     'set.guard': 'Agent qoruyucusu (CLI & MCP)',
     'set.guardTitle': 'Agentlərə limitlərinizi görməyə imkan verin',
     'set.guardNote': 'Hook-larda çıxış kodlarından istifadə edin və ya stdio MCP serverini qoşun:',
@@ -2372,4 +2372,9 @@
   Object.assign(I.ur, {"set.search":"ترتیبات میں تلاش کریں…"});
   Object.assign(I.he, {"set.search":"חפש בהגדרות…"});
   Object.assign(I.az, {"set.search":"Ayarlarda axtar…"});
+  Object.assign(I.ar, {"set.notchShow":"إظهار في الشريط","set.mini":"نافذة مصغرة","set.miniNote":"اختر العناصر والأدوات التي تظهر في النافذة المصغرة العائمة.","hud.short":"حد 5س","hud.long":"حد 7 / 30 يوم","hud.compact":"تنبيه /compact","hud.pctUsed":"% مستخدم","hud.pctLeft":"% متبقٍ","hud.hideZero":"إخفاء 0 في الفترة","hud.limits":"أشرطة الحدود","hud.subMetric":"المقياس الثاني","hud.customize":"تخصيص المصغرة"});
+  Object.assign(I.fa, {"set.notchShow":"نمایش روی نوار","set.mini":"پنجره کوچک","set.miniNote":"عناصر و ابزارهای نمایش‌داده‌شده در پنجره کوچک شناور را انتخاب کنید.","hud.short":"حد ۵س","hud.long":"حد ۷ / ۳۰ روز","hud.compact":"هشدار /compact","hud.pctUsed":"٪ مصرف","hud.pctLeft":"٪ باقیمانده","hud.hideZero":"مخفی کردن ۰ در دوره","hud.limits":"نوارهای حد","hud.subMetric":"مقدار دوم","hud.customize":"شخصی‌سازی مینی"});
+  Object.assign(I.ur, {"set.notchShow":"پٹی پر دکھائیں","set.mini":"منی ونڈو","set.miniNote":"منتخب کریں کہ فلوٹنگ منی ونڈو میں کون سے اجزاء اور ٹولز دکھیں۔","hud.short":"5گھ حد","hud.long":"7د / 30د حد","hud.compact":"/compact الرٹ","hud.pctUsed":"% استعمال","hud.pctLeft":"% باقی","hud.hideZero":"مدت میں 0 چھپائیں","hud.limits":"حد کی پٹیاں","hud.subMetric":"دوسری قدر","hud.customize":"منی حسب ضرورت"});
+  Object.assign(I.he, {"set.notchShow":"הצג בגלולה","set.mini":"חלון מיני","set.miniNote":"בחר אילו פריטים וכלים יופיעו בחלון המיני הצף.","hud.short":"מגבלת 5ש","hud.long":"מגבלת 7/30 ימים","hud.compact":"התראת /compact","hud.pctUsed":"% בשימוש","hud.pctLeft":"% נותר","hud.hideZero":"הסתר 0 בתקופה","hud.limits":"פסי מגבלה","hud.subMetric":"מדד שני","hud.customize":"התאמת מיני"});
+  Object.assign(I.az, {"set.notchShow":"Zolaqda göstər","set.mini":"Mini pəncərə","set.miniNote":"Üzən mini pəncərədə görünəcək elementləri və alətləri seçin.","hud.short":"5s limit","hud.long":"7g / 30g limit","hud.compact":"/compact xəbərdarlığı","hud.pctUsed":"% istifadə","hud.pctLeft":"% qalıb","hud.hideZero":"Dövrdə 0 gizlət","hud.limits":"Limit zolaqları","hud.subMetric":"İkinci göstərici","hud.customize":"Mini-ni fərdiləşdir"});
 })(typeof window !== 'undefined' ? window : globalThis);

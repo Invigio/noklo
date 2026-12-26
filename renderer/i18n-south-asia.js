@@ -124,7 +124,7 @@
     'set.trayText': 'মেনু বার আইকনের পাশে কোটা দেখান', 'set.trayTextNote': 'macOS মেনু বারে সবচেয়ে আঁটসাঁট % এবং আজকের খরচ দেখায়।',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'সব অ্যাপে Control Strip-এ লাইভ কোটা পিল দেখায় (MacBook Pro)।',
     'set.notch': 'উপরের কিনারার পিল (Notch HUD)', 'set.notchNote': 'স্ক্রিনের উপরের মাঝখানে সবসময় উপরে থাকা ছোট স্ট্রিপ।',
-    'set.context': 'কনটেক্সট পূর্ণ হওয়ার আগে সতর্ক করুন', 'set.contextNote': 'কোনো সক্রিয় সেশন কনটেক্সট উইন্ডোর ৮২% অতিক্রম করলে সতর্ক করে।',
+    'set.context': 'কনটেক্সট পূর্ণ হওয়ার আগে সতর্ক করুন', 'set.contextNote': 'কোনো সক্রিয় সেশন কনটেক্সট উইন্ডোর {pct}% অতিক্রম করলে সতর্ক করে।',
     'set.guard': 'এজেন্ট গার্ড (CLI ও MCP)', 'set.guardTitle': 'এজেন্টদের আপনার সীমা দেখতে দিন', 'set.guardNote': 'হুকে এক্সিট কোড ব্যবহার করুন অথবা stdio MCP সার্ভার যুক্ত করুন:', 'set.mcpCopy': 'MCP কনফিগ কপি করুন', 'set.mcpCopied': 'MCP JSON ক্লিপবোর্ডে কপি হয়েছে।',
     'help.title': 'অ্যাপ ট্যুর এবং রিলিজের মূল দিকগুলো',
     'tour.btn': 'অ্যাপ ট্যুর', 'tour.menu': 'অ্যাপ ট্যুর (৬ ধাপ)', 'tour.menuSub': 'ইন্টারঅ্যাক্টিভ পরিচিতি',
@@ -267,7 +267,7 @@
     'set.trayText': 'मेनू बार आयकॉनजवळ कोटा दाखवा', 'set.trayTextNote': 'सर्वात घट्ट % आणि आजचा खर्च दर्शवणारा macOS मेनू बार मजकूर.',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'सर्व अ‍ॅप्समधील Control Strip मध्ये थेट कोटा पिल दाखवते (MacBook Pro).',
     'set.notch': 'वरच्या कडेचा पिल (Notch HUD)', 'set.notchNote': 'स्क्रीनच्या वरच्या मध्यभागी नेहमी वर राहणारी कॉम्पॅक्ट पट्टी.',
-    'set.context': 'कॉन्टेक्स्ट भरण्यापूर्वी सावध करा', 'set.contextNote': 'सक्रिय सत्र त्याच्या कॉन्टेक्स्ट विंडोच्या ८२% ओलांडते तेव्हा इशारा देते.',
+    'set.context': 'कॉन्टेक्स्ट भरण्यापूर्वी सावध करा', 'set.contextNote': 'सक्रिय सत्र त्याच्या कॉन्टेक्स्ट विंडोच्या {pct}% ओलांडते तेव्हा इशारा देते.',
     'set.guard': 'एजंट गार्ड (CLI आणि MCP)', 'set.guardTitle': 'एजंटना तुमच्या मर्यादा पाहू द्या', 'set.guardNote': 'हूक्समध्ये एक्झिट कोड वापरा किंवा stdio MCP सर्व्हर जोडा:', 'set.mcpCopy': 'MCP कॉन्फिग कॉपी करा', 'set.mcpCopied': 'MCP JSON क्लिपबोर्डवर कॉपी झाले.',
     'help.title': 'अ‍ॅप टूर आणि रिलीझची ठळक वैशिष्ट्ये',
     'tour.btn': 'अ‍ॅप टूर', 'tour.menu': 'अ‍ॅप टूर (६ पायऱ्या)', 'tour.menuSub': 'परस्परसंवादी मार्गदर्शक',
@@ -410,7 +410,7 @@
     'set.trayText': 'మెనూ బార్ ఐకాన్ పక్కన కోటా చూపించు', 'set.trayTextNote': 'అత్యంత కఠినమైన % మరియు ఈరోజు ఖర్చును చూపే macOS మెనూ బార్ టెక్స్ట్.',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'అన్ని యాప్‌లలో Control Stripలో లైవ్ కోటా పిల్‌ను చూపిస్తుంది (MacBook Pro).',
     'set.notch': 'పై అంచు పిల్ (Notch HUD)', 'set.notchNote': 'స్క్రీన్ పైభాగ మధ్యలో ఎప్పుడూ పైన ఉండే చిన్న స్ట్రిప్.',
-    'set.context': 'సందర్భం నిండకముందే హెచ్చరించు', 'set.contextNote': 'సక్రియ సెషన్ దాని సందర్భ విండోలో 82% దాటినప్పుడు హెచ్చరిస్తుంది.',
+    'set.context': 'సందర్భం నిండకముందే హెచ్చరించు', 'set.contextNote': 'సక్రియ సెషన్ దాని సందర్భ విండోలో {pct}% దాటినప్పుడు హెచ్చరిస్తుంది.',
     'set.guard': 'ఏజెంట్ గార్డ్ (CLI & MCP)', 'set.guardTitle': 'ఏజెంట్లను మీ పరిమితులు చూడనివ్వండి', 'set.guardNote': 'హుక్స్‌లో ఎగ్జిట్ కోడ్‌లను వాడండి లేదా stdio MCP సర్వర్‌ను కనెక్ట్ చేయండి:', 'set.mcpCopy': 'MCP కాన్ఫిగ్ కాపీ చేయండి', 'set.mcpCopied': 'MCP JSON క్లిప్‌బోర్డ్‌కు కాపీ చేయబడింది.',
     'help.title': 'యాప్ టూర్ మరియు విడుదల ముఖ్యాంశాలు',
     'tour.btn': 'యాప్ టూర్', 'tour.menu': 'యాప్ టూర్ (6 దశలు)', 'tour.menuSub': 'ఇంటరాక్టివ్ పరిచయం',
@@ -553,7 +553,7 @@
     'set.trayText': 'மெனு பார் ஐகானுக்கு அருகில் ஒதுக்கீட்டைக் காட்டு', 'set.trayTextNote': 'மிக நெருக்கமான % மற்றும் இன்றைய செலவைக் காட்டும் macOS மெனு பார் உரை.',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'எல்லா செயலிகளிலும் Control Strip இல் நேரலை ஒதுக்கீட்டு பில்லைக் காட்டும் (MacBook Pro).',
     'set.notch': 'மேல் விளிம்பு பில் (Notch HUD)', 'set.notchNote': 'திரையின் மேல் மையத்தில் எப்போதும் மேலே இருக்கும் சிறிய பட்டை.',
-    'set.context': 'சூழல் நிரம்புவதற்கு முன் எச்சரி', 'set.contextNote': 'செயலில் உள்ள அமர்வு அதன் சூழல் சாளரத்தின் 82% ஐத் தாண்டும்போது எச்சரிக்கும்.',
+    'set.context': 'சூழல் நிரம்புவதற்கு முன் எச்சரி', 'set.contextNote': 'செயலில் உள்ள அமர்வு அதன் சூழல் சாளரத்தின் {pct}% ஐத் தாண்டும்போது எச்சரிக்கும்.',
     'set.guard': 'ஏஜெண்ட் கார்டு (CLI & MCP)', 'set.guardTitle': 'ஏஜெண்டுகள் உங்கள் வரம்புகளைப் பார்க்கட்டும்', 'set.guardNote': 'ஹூக்குகளில் எக்சிட் கோடுகளைப் பயன்படுத்தவும் அல்லது stdio MCP சேவையகத்தை இணைக்கவும்:', 'set.mcpCopy': 'MCP உள்ளமைவை நகலெடு', 'set.mcpCopied': 'MCP JSON கிளிப்போர்டுக்கு நகலெடுக்கப்பட்டது.',
     'help.title': 'செயலி சுற்றுலா மற்றும் வெளியீட்டு சிறப்பம்சங்கள்',
     'tour.btn': 'செயலி சுற்றுலா', 'tour.menu': 'செயலி சுற்றுலா (6 படிகள்)', 'tour.menuSub': 'ஊடாடும் வழிகாட்டி',
@@ -696,7 +696,7 @@
     'set.trayText': 'ਮੀਨੂ ਬਾਰ ਆਈਕਨ ਦੇ ਨਾਲ ਕੋਟਾ ਦਿਖਾਓ', 'set.trayTextNote': 'ਸਭ ਤੋਂ ਤੰਗ % ਅਤੇ ਅੱਜ ਦਾ ਖ਼ਰਚ ਦਿਖਾਉਣ ਵਾਲਾ macOS ਮੀਨੂ ਬਾਰ ਟੈਕਸਟ।',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'ਸਾਰੀਆਂ ਐਪਾਂ ਵਿੱਚ Control Strip ਉੱਤੇ ਲਾਈਵ ਕੋਟਾ ਪਿੱਲ ਦਿਖਾਉਂਦਾ ਹੈ (MacBook Pro)।',
     'set.notch': 'ਉੱਪਰਲੇ ਕਿਨਾਰੇ ਵਾਲੀ ਪਿੱਲ (Notch HUD)', 'set.notchNote': 'ਸਕ੍ਰੀਨ ਦੇ ਉੱਪਰ ਵਿਚਕਾਰ ਹਮੇਸ਼ਾ ਉੱਪਰ ਰਹਿਣ ਵਾਲੀ ਛੋਟੀ ਪੱਟੀ।',
-    'set.context': 'ਸੰਦਰਭ ਭਰਨ ਤੋਂ ਪਹਿਲਾਂ ਚੇਤਾਵਨੀ ਦਿਓ', 'set.contextNote': 'ਜਦੋਂ ਕੋਈ ਸਰਗਰਮ ਸੈਸ਼ਨ ਆਪਣੀ ਸੰਦਰਭ ਵਿੰਡੋ ਦਾ 82% ਪਾਰ ਕਰਦਾ ਹੈ ਤਾਂ ਚੇਤਾਵਨੀ ਦਿੰਦਾ ਹੈ।',
+    'set.context': 'ਸੰਦਰਭ ਭਰਨ ਤੋਂ ਪਹਿਲਾਂ ਚੇਤਾਵਨੀ ਦਿਓ', 'set.contextNote': 'ਜਦੋਂ ਕੋਈ ਸਰਗਰਮ ਸੈਸ਼ਨ ਆਪਣੀ ਸੰਦਰਭ ਵਿੰਡੋ ਦਾ {pct}% ਪਾਰ ਕਰਦਾ ਹੈ ਤਾਂ ਚੇਤਾਵਨੀ ਦਿੰਦਾ ਹੈ।',
     'set.guard': 'ਏਜੰਟ ਗਾਰਡ (CLI ਅਤੇ MCP)', 'set.guardTitle': 'ਏਜੰਟਾਂ ਨੂੰ ਤੁਹਾਡੀਆਂ ਸੀਮਾਵਾਂ ਦੇਖਣ ਦਿਓ', 'set.guardNote': 'ਹੂਕਾਂ ਵਿੱਚ ਐਗਜ਼ਿਟ ਕੋਡ ਵਰਤੋ ਜਾਂ stdio MCP ਸਰਵਰ ਜੋੜੋ:', 'set.mcpCopy': 'MCP ਕੌਨਫਿਗ ਕਾਪੀ ਕਰੋ', 'set.mcpCopied': 'MCP JSON ਕਲਿੱਪਬੋਰਡ ਵਿੱਚ ਕਾਪੀ ਹੋ ਗਿਆ।',
     'help.title': 'ਐਪ ਟੂਰ ਅਤੇ ਰੀਲੀਜ਼ ਦੀਆਂ ਖ਼ਾਸ ਗੱਲਾਂ',
     'tour.btn': 'ਐਪ ਟੂਰ', 'tour.menu': 'ਐਪ ਟੂਰ (6 ਕਦਮ)', 'tour.menuSub': 'ਇੰਟਰਐਕਟਿਵ ਜਾਣ-ਪਛਾਣ',
@@ -732,4 +732,9 @@
   Object.assign(I.te, {"set.search":"సెట్టింగ్‌లలో వెతకండి…"});
   Object.assign(I.ta, {"set.search":"அமைப்புகளில் தேடு…"});
   Object.assign(I.pa, {"set.search":"ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਖੋਜੋ…"});
+  Object.assign(I.bn, {"set.notchShow":"পিলে দেখান","set.mini":"মিনি উইন্ডো","set.miniNote":"ভাসমান মিনি উইন্ডোতে কোন উপাদান ও টুল দেখাবে তা বেছে নিন।","hud.short":"৫ঘ সীমা","hud.long":"৭/৩০ দিন সীমা","hud.compact":"/compact সতর্কতা","hud.pctUsed":"% ব্যবহৃত","hud.pctLeft":"% বাকি","hud.hideZero":"মেয়াদে 0 লুকান","hud.limits":"সীমা বার","hud.subMetric":"দ্বিতীয় মান","hud.customize":"মিনি সাজান"});
+  Object.assign(I.mr, {"set.notchShow":"पिलवर दाखवा","set.mini":"मिनी विंडो","set.miniNote":"तरंगत्या मिनी विंडोमध्ये कोणते घटक व साधने दिसतील ते निवडा.","hud.short":"5ता मर्यादा","hud.long":"7/30 दि मर्यादा","hud.compact":"/compact इशारा","hud.pctUsed":"% वापर","hud.pctLeft":"% शिल्लक","hud.hideZero":"कालावधीत 0 लपवा","hud.limits":"मर्यादा पट्ट्या","hud.subMetric":"दुसरे मूल्य","hud.customize":"मिनी सानुकूल करा"});
+  Object.assign(I.te, {"set.notchShow":"పిల్‌పై చూపు","set.mini":"మినీ విండో","set.miniNote":"ఫ్లోటింగ్ మినీ విండోలో కనిపించే అంశాలు మరియు టూల్స్ ఎంచుకోండి.","hud.short":"5గం పరిమితి","hud.long":"7/30 రో పరిమితి","hud.compact":"/compact హెచ్చరిక","hud.pctUsed":"% వాడారు","hud.pctLeft":"% మిగిలింది","hud.hideZero":"వ్యవధిలో 0 దాచు","hud.limits":"పరిమితి బార్లు","hud.subMetric":"రెండవ విలువ","hud.customize":"మినీ అనుకూలీకరించు"});
+  Object.assign(I.ta, {"set.notchShow":"பில்லியில் காட்டு","set.mini":"மினி சாளரம்","set.miniNote":"மிதக்கும் மினி சாளரத்தில் தோன்றும் உருப்படிகள் மற்றும் கருவிகளைத் தேர்ந்தெடுக்கவும்.","hud.short":"5ம வரம்பு","hud.long":"7/30 நா வரம்பு","hud.compact":"/compact எச்சரிக்கை","hud.pctUsed":"% பயன்பாடு","hud.pctLeft":"% மீதம்","hud.hideZero":"காலத்தில் 0 மறை","hud.limits":"வரம்பு பட்டைகள்","hud.subMetric":"இரண்டாம் அளவு","hud.customize":"மினியை அமை"});
+  Object.assign(I.pa, {"set.notchShow":"ਪਿੱਲ ਉੱਤੇ ਦਿਖਾਓ","set.mini":"ਮਿੰਨੀ ਵਿੰਡੋ","set.miniNote":"ਫਲੋਟਿੰਗ ਮਿੰਨੀ ਵਿੰਡੋ ਵਿੱਚ ਦਿਖਣ ਵਾਲੇ ਤੱਤ ਅਤੇ ਟੂਲ ਚੁਣੋ।","hud.short":"5ਘੰ ਸੀਮਾ","hud.long":"7/30 ਦਿਨ ਸੀਮਾ","hud.compact":"/compact ਚੇਤਾਵਨੀ","hud.pctUsed":"% ਵਰਤਿਆ","hud.pctLeft":"% ਬਾਕੀ","hud.hideZero":"ਮਿਆਦ ਵਿੱਚ 0 ਲੁਕਾਓ","hud.limits":"ਸੀਮਾ ਪੱਟੀਆਂ","hud.subMetric":"ਦੂਜਾ ਮਾਪ","hud.customize":"ਮਿੰਨੀ ਅਨੁਕੂਲਿਤ ਕਰੋ"});
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -124,7 +124,7 @@
     'set.trayText': 'Ipakita ang quota sa tabi ng menu bar icon', 'set.trayTextNote': 'Teksto sa menu bar ng macOS na nagpapakita ng pinakamahigpit na % at gastos ngayong araw.',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'Nagpapakita ng live na pill ng quota sa Control Strip sa lahat ng app (MacBook Pro).',
     'set.notch': 'Pill sa itaas na gilid (Notch HUD)', 'set.notchNote': 'Maliit na strip na laging nasa ibabaw sa gitna ng itaas ng screen.',
-    'set.context': 'Babala bago mapuno ang konteksto', 'set.contextNote': 'Nag-aabiso kapag lumampas sa 82% ng context window ang isang aktibong sesyon.',
+    'set.context': 'Babala bago mapuno ang konteksto', 'set.contextNote': 'Nag-aabiso kapag lumampas sa {pct}% ng context window ang isang aktibong sesyon.',
     'set.guard': 'Agent guard (CLI at MCP)', 'set.guardTitle': 'Hayaang makita ng mga agent ang mga limitasyon mo', 'set.guardNote': 'Gumamit ng exit codes sa hooks o ikonekta ang stdio MCP server:', 'set.mcpCopy': 'Kopyahin ang MCP config', 'set.mcpCopied': 'Nakopya sa clipboard ang MCP JSON.',
     'help.title': 'Paglilibot sa app at mga bagong tampok',
     'tour.btn': 'Paglilibot sa app', 'tour.menu': 'Paglilibot sa app (6 na hakbang)', 'tour.menuSub': 'Interactive na gabay',
@@ -267,7 +267,7 @@
     'set.trayText': 'Papar kuota di sebelah ikon bar menu', 'set.trayTextNote': 'Teks bar menu macOS yang memaparkan % paling ketat dan perbelanjaan hari ini.',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'Memaparkan pil kuota langsung dalam Control Strip merentas semua aplikasi (MacBook Pro).',
     'set.notch': 'Pil pinggir atas (Notch HUD)', 'set.notchNote': 'Jalur padat sentiasa di atas di bahagian tengah atas skrin.',
-    'set.context': 'Beri amaran sebelum konteks penuh', 'set.contextNote': 'Amaran apabila sesi aktif melepasi 82% tetingkap konteksnya.',
+    'set.context': 'Beri amaran sebelum konteks penuh', 'set.contextNote': 'Amaran apabila sesi aktif melepasi {pct}% tetingkap konteksnya.',
     'set.guard': 'Pengawal agen (CLI & MCP)', 'set.guardTitle': 'Benarkan agen melihat had anda', 'set.guardNote': 'Gunakan kod keluar dalam hook atau sambungkan pelayan MCP stdio:', 'set.mcpCopy': 'Salin konfigurasi MCP', 'set.mcpCopied': 'JSON MCP disalin ke papan keratan.',
     'help.title': 'Panduan aplikasi dan sorotan keluaran',
     'tour.btn': 'Panduan aplikasi', 'tour.menu': 'Panduan aplikasi (6 langkah)', 'tour.menuSub': 'Panduan interaktif',
@@ -410,7 +410,7 @@
     'set.trayText': 'Tampilke kuota ing sandhinge ikon bar menu', 'set.trayTextNote': 'Teks bar menu macOS sing nuduhke % paling caket lan biaya dina iki.',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'Nampilke pil kuota langsung ing Control Strip ing kabeh aplikasi (MacBook Pro).',
     'set.notch': 'Pil pinggir ndhuwur (Notch HUD)', 'set.notchNote': 'Pita cilik mesthi ing ndhuwur ing tengah ndhuwur layar.',
-    'set.context': 'Pangeling sadurunge konteks kebak', 'set.contextNote': 'Kabar nalika sesi aktif ngliwati 82% jendhela kontekse.',
+    'set.context': 'Pangeling sadurunge konteks kebak', 'set.contextNote': 'Kabar nalika sesi aktif ngliwati {pct}% jendhela kontekse.',
     'set.guard': 'Penjaga agen (CLI & MCP)', 'set.guardTitle': 'Ben agen bisa ndeleng watesmu', 'set.guardNote': 'Anggo kode metu ing hook utawa sambungke server MCP stdio:', 'set.mcpCopy': 'Salin konfigurasi MCP', 'set.mcpCopied': 'JSON MCP disalin menyang clipboard.',
     'help.title': 'Pandhuan aplikasi lan sorotan rilis',
     'tour.btn': 'Pandhuan aplikasi', 'tour.menu': 'Pandhuan aplikasi (6 langkah)', 'tour.menuSub': 'Pandhuan interaktif',
@@ -553,7 +553,7 @@
     'set.trayText': 'မီနူးဘားအိုင်ကွန်ဘေးတွင် quota ပြသရန်', 'set.trayTextNote': 'အတင်းကျပ်ဆုံး % နှင့် ယနေ့ကုန်ကျစရိတ်ကို ပြသသည့် macOS မီနူးဘားစာသား။',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'အက်ပ်အားလုံးရှိ Control Strip တွင် တိုက်ရိုက် quota pill ကို ပြသသည် (MacBook Pro)။',
     'set.notch': 'အပေါ်အစွန်း pill (Notch HUD)', 'set.notchNote': 'မျက်နှာပြင်အပေါ်အလယ်တွင် အမြဲအပေါ်၌ရှိနေသော ကျစ်လစ်သည့်ဘား။',
-    'set.context': 'ကွန်တက်စ်မပြည့်မီ သတိပေးရန်', 'set.contextNote': 'တက်ကြွနေသောစက်ရှင်က ကွန်တက်စ်ဝင်းဒိုး၏ 82% ကျော်သွားသည့်အခါ သတိပေးသည်။',
+    'set.context': 'ကွန်တက်စ်မပြည့်မီ သတိပေးရန်', 'set.contextNote': 'တက်ကြွနေသောစက်ရှင်က ကွန်တက်စ်ဝင်းဒိုး၏ {pct}% ကျော်သွားသည့်အခါ သတိပေးသည်။',
     'set.guard': 'အေးဂျင့်ကာကွယ်စနစ် (CLI & MCP)', 'set.guardTitle': 'အေးဂျင့်များကို သင့်ကန့်သတ်ချက်များ မြင်ခွင့်ပေးရန်', 'set.guardNote': 'Hook များတွင် exit code များသုံးပါ သို့မဟုတ် stdio MCP server ကို ချိတ်ဆက်ပါ:', 'set.mcpCopy': 'MCP config ကူးယူရန်', 'set.mcpCopied': 'MCP JSON ကို clipboard သို့ ကူးယူပြီးပါပြီ။',
     'help.title': 'အက်ပ်လမ်းညွှန်နှင့် အထူးပြောင်းလဲမှုများ',
     'tour.btn': 'အက်ပ်လမ်းညွှန်', 'tour.menu': 'အက်ပ်လမ်းညွှန် (အဆင့် 6 ဆင့်)', 'tour.menuSub': 'အပြန်အလှန်လမ်းညွှန်',
@@ -696,7 +696,7 @@
     'set.trayText': '喺選單列圖示隔籬顯示配額', 'set.trayTextNote': 'macOS 選單列文字，顯示最緊嗰個 % 同今日使咗幾多。',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': '喺所有 App 嘅 Control Strip 顯示實時配額膠囊（MacBook Pro）。',
     'set.notch': '頂邊膠囊（Notch HUD）', 'set.notchNote': '喺螢幕頂部正中永遠置頂嘅精簡條。',
-    'set.context': '上下文就爆之前提醒', 'set.contextNote': '當進行中嘅對話超過上下文視窗 82% 嗰陣彈警告。',
+    'set.context': '上下文就爆之前提醒', 'set.contextNote': '當進行中嘅對話超過上下文視窗 {pct}% 嗰陣彈警告。',
     'set.guard': '代理守護（CLI & MCP）', 'set.guardTitle': '畀代理睇到你嘅限額', 'set.guardNote': '喺 hook 用 exit code，或者駁落 stdio MCP 伺服器：', 'set.mcpCopy': '複製 MCP 設定', 'set.mcpCopied': '已將 MCP JSON 複製到剪貼簿。',
     'help.title': 'App 導覽同更新重點',
     'tour.btn': 'App 導覽', 'tour.menu': 'App 導覽（6 步）', 'tour.menuSub': '互動教學',
@@ -732,4 +732,9 @@
   Object.assign(I.jv, {"set.search":"Golèk ing setelan…"});
   Object.assign(I.my, {"set.search":"ဆက်တင်တွင် ရှာရန်…"});
   Object.assign(I.yue, {"set.search":"搜尋設定…"});
+  Object.assign(I.fil, {"set.notchShow":"Ipakita sa pill","set.mini":"Mini window","set.miniNote":"Piliin ang mga elemento at tool na lalabas sa lumulutang na Mini window.","hud.short":"Limit sa 5o","hud.long":"Limit sa 7a / 30a","hud.compact":"Babala /compact","hud.pctUsed":"% nagamit","hud.pctLeft":"% natira","hud.hideZero":"Itago ang 0 sa panahon","hud.limits":"Mga bar ng limit","hud.subMetric":"Ikalawang sukat","hud.customize":"I-customize ang Mini"});
+  Object.assign(I.ms, {"set.notchShow":"Papar pada pil","set.mini":"Tetingkap mini","set.miniNote":"Pilih elemen dan alat yang dipaparkan dalam tetingkap mini terapung.","hud.short":"Had 5j","hud.long":"Had 7h / 30h","hud.compact":"Amaran /compact","hud.pctUsed":"% digunakan","hud.pctLeft":"% baki","hud.hideZero":"Sembunyi 0 tempoh ini","hud.limits":"Bar had","hud.subMetric":"Metrik kedua","hud.customize":"Sesuaikan mini"});
+  Object.assign(I.jv, {"set.notchShow":"Tampilake ing pil","set.mini":"Jendhela mini","set.miniNote":"Pilih unsur lan alat sing katon ing jendhela mini ngambang.","hud.short":"Wates 5j","hud.long":"Wates 7d / 30d","hud.compact":"Pènget /compact","hud.pctUsed":"% kepakai","hud.pctLeft":"% turah","hud.hideZero":"Singidake 0 wektu iki","hud.limits":"Garis wates","hud.subMetric":"Nilai kapindho","hud.customize":"Atur mini"});
+  Object.assign(I.my, {"set.notchShow":"ဘားပေါ်တွင် ပြရန်","set.mini":"မီနီဝင်းဒိုး","set.miniNote":"ပေါ်လွင်မီနီဝင်းဒိုးတွင် ပြသမည့် အရာများနှင့် ကိရိယာများကို ရွေးပါ။","hud.short":"5နာရီ ကန့်သတ်","hud.long":"7/30ရက် ကန့်သတ်","hud.compact":"/compact သတိပေးချက်","hud.pctUsed":"သုံးပြီး %","hud.pctLeft":"ကျန် %","hud.hideZero":"ကာလအတွင်း 0 ဖျောက်ရန်","hud.limits":"ကန့်သတ်ဘားများ","hud.subMetric":"ဒုတိယတန်ဖိုး","hud.customize":"မီနီ စိတ်ကြိုက်ပြင်ရန်"});
+  Object.assign(I.yue, {"set.notchShow":"喺膠囊顯示","set.mini":"迷你視窗","set.miniNote":"揀選浮動迷你視窗要顯示嘅項目同工具。","hud.short":"5小時限額","hud.long":"7日/30日限額","hud.compact":"/compact 提醒","hud.pctUsed":"已用 %","hud.pctLeft":"淨低 %","hud.hideZero":"隱藏本期 0","hud.limits":"限額條","hud.subMetric":"第二項數值","hud.customize":"自訂迷你視窗"});
 })(typeof window !== 'undefined' ? window : globalThis);

@@ -425,7 +425,7 @@
     'set.notch': 'Pastilă în marginea de sus (Notch HUD)',
     'set.notchNote': 'Bandă compactă mereu deasupra în centrul superior al ecranului.',
     'set.context': 'Avertizează înainte ca contextul să se umple',
-    'set.contextNote': 'Alertează când o sesiune activă depășește 82% din fereastra sa de context.',
+    'set.contextNote': 'Alertează când o sesiune activă depășește {pct}% din fereastra sa de context.',
     'set.guard': 'Protecție agent (CLI și MCP)',
     'set.guardTitle': 'Lasă agenții să-ți vadă limitele',
     'set.guardNote': 'Folosește codurile de ieșire în hook-uri sau conectează serverul stdio MCP:',
@@ -897,7 +897,7 @@
     'set.notch': 'Κάψουλα άνω άκρου (Notch HUD)',
     'set.notchNote': 'Συμπαγής λωρίδα πάντα σε πρώτο πλάνο στο επάνω κέντρο της οθόνης.',
     'set.context': 'Προειδοποίηση πριν γεμίσει το πλαίσιο',
-    'set.contextNote': 'Ειδοποιεί όταν μια ενεργή συνεδρία ξεπεράσει το 82% του παραθύρου πλαισίου της.',
+    'set.contextNote': 'Ειδοποιεί όταν μια ενεργή συνεδρία ξεπεράσει το {pct}% του παραθύρου πλαισίου της.',
     'set.guard': 'Φύλακας πράκτορα (CLI & MCP)',
     'set.guardTitle': 'Επιτρέψτε στους πράκτορες να βλέπουν τα όριά σας',
     'set.guardNote': 'Χρησιμοποιήστε κωδικούς εξόδου σε hooks ή συνδέστε τον διακομιστή stdio MCP:',
@@ -1369,7 +1369,7 @@
     'set.notch': 'Horní pilulka (Notch HUD)',
     'set.notchNote': 'Kompaktní proužek vždy navrchu uprostřed horního okraje obrazovky.',
     'set.context': 'Varovat před zaplněním kontextu',
-    'set.contextNote': 'Upozorní, když aktivní relace překročí 82 % okna kontextu.',
+    'set.contextNote': 'Upozorní, když aktivní relace překročí {pct} % okna kontextu.',
     'set.guard': 'Hlídač agentů (CLI a MCP)',
     'set.guardTitle': 'Umožněte agentům vidět vaše limity',
     'set.guardNote': 'Použijte návratové kódy v hookách nebo připojte stdio MCP server:',
@@ -1841,7 +1841,7 @@
     'set.notch': 'Felső sáv (Notch HUD)',
     'set.notchNote': 'Kompakt, mindig felül lévő sáv a képernyő felső közepén.',
     'set.context': 'Figyelmeztetés a kontextus megtelése előtt',
-    'set.contextNote': 'Riaszt, ha egy aktív munkamenet túllépi a kontextusablak 82%-át.',
+    'set.contextNote': 'Riaszt, ha egy aktív munkamenet túllépi a kontextusablak {pct}%-át.',
     'set.guard': 'Ügynökvédelem (CLI és MCP)',
     'set.guardTitle': 'Engedd az ügynököknek látni a korlátaidat',
     'set.guardNote': 'Használj kilépési kódokat hookokban, vagy csatlakoztasd a stdio MCP szervert:',
@@ -2313,7 +2313,7 @@
     'set.notch': 'Top-pille (Notch HUD)',
     'set.notchNote': 'Kompakt stribe altid øverst i midten af skærmens top.',
     'set.context': 'Advar før konteksten bliver fuld',
-    'set.contextNote': 'Advarer når en aktiv session krydser 82% af sit kontekstvindue.',
+    'set.contextNote': 'Advarer når en aktiv session krydser {pct}% af sit kontekstvindue.',
     'set.guard': 'Agentvagt (CLI & MCP)',
     'set.guardTitle': 'Lad agenter se dine grænser',
     'set.guardNote': 'Brug exitkoder i hooks eller forbind stdio MCP-serveren:',
@@ -2377,4 +2377,9 @@
   Object.assign(I.cs, {"set.search":"Hledat v nastavení…"});
   Object.assign(I.hu, {"set.search":"Keresés a beállításokban…"});
   Object.assign(I.da, {"set.search":"Søg i indstillinger…"});
+  Object.assign(I.ro, {"set.notchShow":"Arată pe pastilă","set.mini":"Fereastră mini","set.miniNote":"Alege ce elemente și instrumente apar în fereastra mini plutitoare.","hud.short":"Limită 5h","hud.long":"Limită 7z / 30z","hud.compact":"Alertă /compact","hud.pctUsed":"% folosit","hud.pctLeft":"% rămas","hud.hideZero":"Ascunde 0 în perioadă","hud.limits":"Bare de limită","hud.subMetric":"A doua metrică","hud.customize":"Personalizează mini"});
+  Object.assign(I.el, {"set.notchShow":"Εμφάνιση στη μπάρα","set.mini":"Μίνι παράθυρο","set.miniNote":"Επιλέξτε ποια στοιχεία και εργαλεία εμφανίζονται στο αιωρούμενο μίνι παράθυρο.","hud.short":"Όριο 5ω","hud.long":"Όριο 7η / 30η","hud.compact":"Ειδοπ. /compact","hud.pctUsed":"% χρήση","hud.pctLeft":"% υπόλοιπο","hud.hideZero":"Απόκρυψη 0 περιόδου","hud.limits":"Μπάρες ορίου","hud.subMetric":"Δεύτερη τιμή","hud.customize":"Προσαρμογή μίνι"});
+  Object.assign(I.cs, {"set.notchShow":"Zobrazit na pilulce","set.mini":"Mini okno","set.miniNote":"Vyberte prvky a nástroje zobrazované v plovoucím mini okně.","hud.short":"Limit 5h","hud.long":"Limit 7d / 30d","hud.compact":"Alert /compact","hud.pctUsed":"% využito","hud.pctLeft":"% zbývá","hud.hideZero":"Skrýt 0 v období","hud.limits":"Pruhy limitů","hud.subMetric":"Druhá metrika","hud.customize":"Upravit mini"});
+  Object.assign(I.hu, {"set.notchShow":"Megjelenítés a sávon","set.mini":"Mini ablak","set.miniNote":"Válaszd ki a lebegő mini ablakban megjelenő elemeket és eszközöket.","hud.short":"5ó limit","hud.long":"7n / 30n limit","hud.compact":"/compact jelzés","hud.pctUsed":"% felhasználva","hud.pctLeft":"% maradt","hud.hideZero":"0 elrejtése","hud.limits":"Limitsávok","hud.subMetric":"Második érték","hud.customize":"Mini testreszabása"});
+  Object.assign(I.da, {"set.notchShow":"Vis på pillen","set.mini":"Minivindue","set.miniNote":"Vælg hvilke elementer og værktøjer der vises i det svævende minivindue.","hud.short":"5t-grænse","hud.long":"7d/30d-grænse","hud.compact":"/compact-advarsel","hud.pctUsed":"% brugt","hud.pctLeft":"% tilbage","hud.hideZero":"Skjul 0 i periode","hud.limits":"Grænsebjælker","hud.subMetric":"Andet tal","hud.customize":"Tilpas mini"});
 })(typeof window !== 'undefined' ? window : globalThis);

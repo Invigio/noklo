@@ -117,8 +117,18 @@ pub struct Settings {
     pub tray_text: bool,
     /// Show always-on-top compact pill at the top center of the screen (near the MacBook notch).
     pub notch_bar: bool,
-    /// Notify when an active session crosses 82% of its context window.
+    /// Items shown in the Notch HUD pill (canonical subset of short, long, cost, tokens, context).
+    pub notch_items: Vec<String>,
+    /// Show remaining % instead of used % on the Notch HUD pill.
+    pub notch_left: bool,
+    /// Optional elements shown in the Mini window (subset of sub, limits, context, hideZero).
+    pub mini_items: Vec<String>,
+    /// Tools hidden only in the Mini window.
+    pub mini_hidden_tools: Vec<String>,
+    /// Notify when an active session crosses `context_alert_at`% of its context window.
     pub context_alerts: bool,
+    /// Context window warning threshold percentage (30..=99, default 82).
+    pub context_alert_at: u32,
     /// Extra account config folders for Claude Code and Codex (e.g. Work vs Personal).
     pub profiles: Vec<ToolProfile>,
     /// Automatically match currency to language (silent + undo for single-currency languages, prompt for multi-currency).
@@ -255,7 +265,12 @@ impl Default for Settings {
             touch_bar: true,
             tray_text: false,
             notch_bar: false,
+            notch_items: ["short", "long", "cost", "context"].iter().map(|s| s.to_string()).collect(),
+            notch_left: false,
+            mini_items: ["sub", "limits", "context"].iter().map(|s| s.to_string()).collect(),
+            mini_hidden_tools: Vec::new(),
             context_alerts: true,
+            context_alert_at: 82,
             profiles: Vec::new(),
             auto_currency: true,
             tour_done: false,
@@ -751,9 +766,10 @@ impl Engine {
     }
 
     /// Tokens and USD cost in [from, to).
-    /// Sessions active in the last 15 minutes whose context window is >= 82% full.
+    /// Sessions active in the last 15 minutes whose context window is >= `context_alert_at`% full.
     /// Returns `(app, id, title, context, context_window, pct)`.
     pub fn high_context_sessions(&self, now: i64) -> Vec<(String, String, String, u64, u64, u32)> {
+        let min_pct = self.settings().context_alert_at.clamp(30, 99);
         let snap = self.snapshot.read().unwrap();
         snap.sessions
             .iter()
@@ -768,7 +784,7 @@ impl Engine {
                     return None;
                 }
                 let pct = ((ctx as f64 / win as f64) * 100.0).round() as u32;
-                if pct < 82 {
+                if pct < min_pct {
                     return None;
                 }
                 let app = s.get("app").and_then(Value::as_str).unwrap_or("").to_string();
@@ -1003,6 +1019,24 @@ fn merge_settings(base: &Settings, patch: &Value) -> Settings {
     if s.alert_at.is_empty() {
         s.alert_at = Settings::default().alert_at;
     }
+    s.context_alert_at = s.context_alert_at.clamp(30, 99);
+    const NOTCH_ITEMS: &[&str] = &["short", "long", "cost", "tokens", "context"];
+    s.notch_items = NOTCH_ITEMS
+        .iter()
+        .filter(|&&k| s.notch_items.iter().any(|x| x == k))
+        .map(|&k| k.to_string())
+        .collect();
+    if s.notch_items.is_empty() {
+        s.notch_items = vec!["cost".into()];
+    }
+    const MINI_ITEMS: &[&str] = &["sub", "limits", "context", "hideZero"];
+    s.mini_items = MINI_ITEMS
+        .iter()
+        .filter(|&&k| s.mini_items.iter().any(|x| x == k))
+        .map(|&k| k.to_string())
+        .collect();
+    let mut seen = HashSet::new();
+    s.mini_hidden_tools.retain(|id| crate::tools::get(id).is_some() && seen.insert(id.clone()));
     s
 }
 
@@ -1735,6 +1769,59 @@ mod tests {
         e.cache.lock().unwrap().get_mut("db").unwrap().parsed_at -= 31_000;
         e.scan_with(&[("claude", list_sql, parse_sql)]);
         assert_eq!(SQL_PARSES.load(SeqCst), 2);
+    }
+
+    #[test]
+    fn settings_custom_hud_and_context_threshold_sanitize() {
+        let base = Settings::default();
+        assert_eq!(base.context_alert_at, 82);
+        assert_eq!(base.notch_items, vec!["short", "long", "cost", "context"]);
+        assert!(!base.notch_left);
+        assert_eq!(base.mini_items, vec!["sub", "limits", "context"]);
+        assert!(base.mini_hidden_tools.is_empty());
+
+        let low = merge_settings(&base, &json!({ "contextAlertAt": 10 }));
+        assert_eq!(low.context_alert_at, 30);
+        let high = merge_settings(&base, &json!({ "contextAlertAt": 120 }));
+        assert_eq!(high.context_alert_at, 99);
+        let ok = merge_settings(&base, &json!({ "contextAlertAt": 75 }));
+        assert_eq!(ok.context_alert_at, 75);
+
+        let notch_empty = merge_settings(&base, &json!({ "notchItems": [] }));
+        assert_eq!(notch_empty.notch_items, vec!["cost"]);
+        let notch_canon = merge_settings(&base, &json!({ "notchItems": ["tokens", " bogus ", "short", "tokens"] }));
+        assert_eq!(notch_canon.notch_items, vec!["short", "tokens"]);
+
+        let mini_empty = merge_settings(&base, &json!({ "miniItems": [] }));
+        assert!(mini_empty.mini_items.is_empty());
+        let mini_canon = merge_settings(&base, &json!({ "miniItems": ["hideZero", "bad", "sub"] }));
+        assert_eq!(mini_canon.mini_items, vec!["sub", "hideZero"]);
+
+        let hidden = merge_settings(&base, &json!({ "miniHiddenTools": ["codex", "unknown_tool", "codex", "claude"] }));
+        assert_eq!(hidden.mini_hidden_tools, vec!["codex", "claude"]);
+    }
+
+    #[test]
+    fn high_context_sessions_respects_custom_threshold() {
+        let dir = tempfile::tempdir().unwrap();
+        let e = Engine::new(dir.path().into(), include_str!("../pricing-defaults.json"), Some(vec![]));
+        let now = now_ms();
+        {
+            let mut snap = e.snapshot.write().unwrap();
+            snap.sessions = vec![json!({
+                "app": "claude",
+                "id": "s1",
+                "title": "Test",
+                "lastTs": now - 60_000,
+                "context": 152_000u64,
+                "contextWindow": 200_000u64
+            })];
+        }
+        assert!(e.high_context_sessions(now).is_empty(), "76% ignored at default 82%");
+        e.set_settings(&json!({ "contextAlertAt": 75 }));
+        let hits = e.high_context_sessions(now);
+        assert_eq!(hits.len(), 1);
+        assert_eq!(hits[0].5, 76);
     }
 
     /// The price of the registry on this computer's real logs: a steady-state scan (nothing changed) with every

@@ -122,7 +122,7 @@
     'set.trayText': 'Show quota next to menu bar icon', 'set.trayTextNote': 'macOS menu bar text showing tightest % and today’s spend.',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'Shows a live quota pill in the Control Strip across all apps (MacBook Pro).',
     'set.notch': 'Top-edge pill (Notch HUD)', 'set.notchNote': 'Compact always-on-top strip at the top center of the screen.',
-    'set.context': 'Warn before context fills up', 'set.contextNote': 'Alerts when an active session crosses 82% of its context window.',
+    'set.context': 'Warn before context fills up', 'set.contextNote': 'Alerts when an active session crosses {pct}% of its context window.',
     'set.guard': 'Agent guard (CLI & MCP)', 'set.guardTitle': 'Let agents see your limits', 'set.guardNote': 'Use exit codes in hooks or connect the stdio MCP server:', 'set.mcpCopy': 'Copy MCP config', 'set.mcpCopied': 'MCP JSON copied to clipboard.',
     'help.title': 'App tour and release highlights',
     'tour.btn': 'App tour', 'tour.menu': 'App tour (6 steps)', 'tour.menuSub': 'Interactive walkthrough',
@@ -265,7 +265,7 @@
     'set.trayText': 'Tekst limitu obok ikony w menu', 'set.trayTextNote': 'Pasek menu macOS: najciaśniejszy % i dzisiejszy koszt.',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'Pokazuje pigułkę limitu w Control Strip w każdym programie (MacBook Pro).',
     'set.notch': 'Pigułka na górze ekranu (Notch HUD)', 'set.notchNote': 'Mały pasek zawsze na wierzchu na środku górnej krawędzi ekranu.',
-    'set.context': 'Ostrzegaj przed pełnym kontekstem', 'set.contextNote': 'Alert, gdy aktywna sesja przekroczy 82% okna kontekstu.',
+    'set.context': 'Ostrzegaj przed pełnym kontekstem', 'set.contextNote': 'Alert, gdy aktywna sesja przekroczy {pct}% okna kontekstu.',
     'set.guard': 'Strażnik dla agentów (CLI i MCP)', 'set.guardTitle': 'Pozwól agentom widzieć limity', 'set.guardNote': 'Użyj kodów wyjścia w hookach lub podłącz serwer MCP przez stdio:', 'set.mcpCopy': 'Kopiuj konfigurację MCP', 'set.mcpCopied': 'Skopiowano JSON konfiguracji MCP.',
     'help.title': 'Przewodnik i nowości w aplikacji',
     'tour.btn': 'Przewodnik', 'tour.menu': 'Przewodnik (6 kroków)', 'tour.menuSub': 'Interaktywne oprowadzenie',
@@ -292,6 +292,8 @@
   Object.assign(pl, {"reg.150":"Europa","reg.019":"Ameryka","reg.142":"Azja","reg.145":"Azja Zachodnia","reg.002":"Afryka","reg.009":"Oceania"});
   Object.assign(en, {"set.search":"Search settings…"});
   Object.assign(pl, {"set.search":"Szukaj w ustawieniach…"});
+  Object.assign(en, {"set.notchShow":"Show on pill","set.mini":"Mini window","set.miniNote":"Choose which elements and tools appear in the floating Mini window.","hud.short":"5h limit","hud.long":"7d / 30d limit","hud.compact":"/compact alert","hud.pctUsed":"% used","hud.pctLeft":"% left","hud.hideZero":"Hide 0 in period","hud.limits":"Limit bars","hud.subMetric":"Second metric","hud.customize":"Customize Mini"});
+  Object.assign(pl, {"set.notchShow":"Pokazuj na pasku","set.mini":"Okno Mini","set.miniNote":"Wybierz elementy i narzędzia widoczne w pływającym oknie Mini.","hud.short":"Limit 5h","hud.long":"Limit 7d / 30d","hud.compact":"Alert /compact","hud.pctUsed":"% zużyte","hud.pctLeft":"% zostało","hud.hideZero":"Ukryj 0 w okresie","hud.limits":"Paski limitów","hud.subMetric":"Druga wartość","hud.customize":"Dostosuj Mini"});
   const I18N = { en, pl };
   if (typeof module !== 'undefined' && module.exports) module.exports = I18N; else root.I18N = I18N;
 })(typeof window !== 'undefined' ? window : globalThis);

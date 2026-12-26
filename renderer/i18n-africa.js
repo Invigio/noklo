@@ -124,7 +124,7 @@
     'set.trayText': 'Onyesha mgawo kando ya aikoni ya upau wa menyu', 'set.trayTextNote': 'Maandishi ya upau wa menyu ya macOS yanayoonyesha % iliyo karibu zaidi na matumizi ya leo.',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'Huonyesha kidonge cha mgawo mubashara kwenye Control Strip katika programu zote (MacBook Pro).',
     'set.notch': 'Kidonge cha ukingo wa juu (Notch HUD)', 'set.notchNote': 'Ukanda mdogo unaobaki juu katikati ya ukingo wa juu wa skrini.',
-    'set.context': 'Onya kabla muktadha haujajaa', 'set.contextNote': 'Huarifu wakati kipindi kinachotumika kinapovuka 82% ya dirisha lake la muktadha.',
+    'set.context': 'Onya kabla muktadha haujajaa', 'set.contextNote': 'Huarifu wakati kipindi kinachotumika kinapovuka {pct}% ya dirisha lake la muktadha.',
     'set.guard': 'Mlinzi wa wakala (CLI na MCP)', 'set.guardTitle': 'Ruhusu mawakala kuona vikomo vyako', 'set.guardNote': 'Tumia misimbo ya kutoka kwenye ndoano (hooks) au unganisha seva ya stdio MCP:', 'set.mcpCopy': 'Nakili usanidi wa MCP', 'set.mcpCopied': 'JSON ya MCP imenakiliwa kwenye ubao wa kunakili.',
     'help.title': 'Ziara ya programu na vivutio vya toleo',
     'tour.btn': 'Ziara ya programu', 'tour.menu': 'Ziara ya programu (hatua 6)', 'tour.menuSub': 'Mwongozo shirikishi',
@@ -267,7 +267,7 @@
     'set.trayText': 'Nuna rabo kusa da alamar sandar menu', 'set.trayTextNote': 'Rubutun sandar menu na macOS mai nuna % mafi kusa da kashewar yau.',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'Yana nuna kwayar rabo kai tsaye a Control Strip a duk manhajoji (MacBook Pro).',
     'set.notch': 'Kwayar gefen sama (Notch HUD)', 'set.notchNote': 'Ƙaramin yanki mai zama a sama a tsakiyar gefen saman allo.',
-    'set.context': 'Yi gargaɗi kafin mahallin ya cika', 'set.contextNote': 'Yana sanarwa idan zama mai aiki ya wuce 82% na tagar mahallinsa.',
+    'set.context': 'Yi gargaɗi kafin mahallin ya cika', 'set.contextNote': 'Yana sanarwa idan zama mai aiki ya wuce {pct}% na tagar mahallinsa.',
     'set.guard': 'Mai gadin wakili (CLI da MCP)', 'set.guardTitle': 'Bari wakilai su ga iyakokinka', 'set.guardNote': 'Yi amfani da lambobin fita a cikin ƙugiyoyi (hooks) ko haɗa sabar stdio MCP:', 'set.mcpCopy': 'Kwafi saitunan MCP', 'set.mcpCopied': 'An kwafi JSON na MCP zuwa allon kwafi.',
     'help.title': 'Ziyarar manhaja da abubuwan sabon saki',
     'tour.btn': 'Ziyarar manhaja', 'tour.menu': 'Ziyarar manhaja (matakai 6)', 'tour.menuSub': 'Jagora mai ma\'amala',
@@ -410,7 +410,7 @@
     'set.trayText': 'Fi ààlà hàn lẹ́gbẹ̀ẹ́ ààmì ọ̀pá àtòjọ', 'set.trayTextNote': 'Ọ̀rọ̀ ọ̀pá àtòjọ macOS tó ń fi % tó sunmọ́ jù àti ìnáwó òní hàn.',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'Ó ń fi bọ́bọ̀ ààlà láàyè hàn nínú Control Strip ní gbogbo àpù (MacBook Pro).',
     'set.notch': 'Bọ́bọ̀ etí òkè (Notch HUD)', 'set.notchNote': 'Ọ̀pá kékeré tó máa ń wà lókè ní àárín etí òkè ìbòjú.',
-    'set.context': 'Kìlọ̀ ṣáájú kí àyíká tó kún', 'set.contextNote': 'Ó ń kìlọ̀ nígbà tí ìpàdé tó ń lọ lọ́wọ́ bá kọjá 82% fèrèsé àyíká rẹ̀.',
+    'set.context': 'Kìlọ̀ ṣáájú kí àyíká tó kún', 'set.contextNote': 'Ó ń kìlọ̀ nígbà tí ìpàdé tó ń lọ lọ́wọ́ bá kọjá {pct}% fèrèsé àyíká rẹ̀.',
     'set.guard': 'Olùṣọ́ aṣojú (CLI & MCP)', 'set.guardTitle': 'Jẹ́ kí àwọn aṣojú rí àwọn ààlà rẹ', 'set.guardNote': 'Lo àwọn kóòdù ìjade nínú àwọn ìkọ́ (hooks) tàbí so sáfà stdio MCP pọ̀:', 'set.mcpCopy': 'Da ètò MCP', 'set.mcpCopied': 'A da JSON MCP sí páìpù àdàkọ.',
     'help.title': 'Ìrìn àjò àpù àti àwọn kókó ìtújáde',
     'tour.btn': 'Ìrìn àjò àpù', 'tour.menu': 'Ìrìn àjò àpù (ìgbésẹ̀ 6)', 'tour.menuSub': 'Ìfihàn alábàáṣepọ̀',
@@ -553,7 +553,7 @@
     'set.trayText': 'ከምናሌ አሞሌ አዶ አጠገብ ኮታ አሳይ', 'set.trayTextNote': 'ጠባቡን % እና የዛሬ ወጪ የሚያሳይ የmacOS ምናሌ አሞሌ ጽሑፍ።',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'በሁሉም መተግበሪያዎች ላይ በControl Strip ውስጥ ቀጥታ የኮታ ክኒን ያሳያል (MacBook Pro)።',
     'set.notch': 'የላይኛው ጠርዝ ክኒን (Notch HUD)', 'set.notchNote': 'በስክሪኑ የላይኛው መሃል ላይ ሁልጊዜ ከላይ የሚቆይ ትንሽ ሰረዝ።',
-    'set.context': 'አውዱ ከመሙላቱ በፊት አስጠንቅቅ', 'set.contextNote': 'ንቁ ክፍለ-ጊዜ የአውድ መስኮቱን 82% ሲያልፍ ያሳውቃል።',
+    'set.context': 'አውዱ ከመሙላቱ በፊት አስጠንቅቅ', 'set.contextNote': 'ንቁ ክፍለ-ጊዜ የአውድ መስኮቱን {pct}% ሲያልፍ ያሳውቃል።',
     'set.guard': 'የወኪል ጠባቂ (CLI እና MCP)', 'set.guardTitle': 'ወኪሎች ገደቦችዎን እንዲያዩ ያድርጉ', 'set.guardNote': 'በhookዎች ውስጥ የመውጫ ኮዶችን ይጠቀሙ ወይም የstdio MCP አገልጋይን ያገናኙ፦', 'set.mcpCopy': 'የMCP ውቅር ቅዳ', 'set.mcpCopied': 'MCP JSON ወደ ክሊፕቦርድ ተቀድቷል።',
     'help.title': 'የመተግበሪያ ጉብኝት እና የልቀት ዋና ዋና ነጥቦች',
     'tour.btn': 'የመተግበሪያ ጉብኝት', 'tour.menu': 'የመተግበሪያ ጉብኝት (6 እርምጃዎች)', 'tour.menuSub': 'በይነተገናኝ መመሪያ',
@@ -696,7 +696,7 @@
     'set.trayText': 'Мәзір жолағы белгішесінің жанында квотаны көрсету', 'set.trayTextNote': 'Ең тығыз % мен бүгінгі шығынды көрсететін macOS мәзір жолағының мәтіні.',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'Барлық қолданбаларда Control Strip ішінде нақты уақыттағы квота белгісін көрсетеді (MacBook Pro).',
     'set.notch': 'Жоғарғы жиек жолағы (Notch HUD)', 'set.notchNote': 'Экранның жоғарғы ортасында әрқашан үстінде тұратын ықшам жолақ.',
-    'set.context': 'Контекст толмай тұрып ескерту', 'set.contextNote': 'Белсенді сеанс контекст терезесінің 82%-нан асқанда ескертеді.',
+    'set.context': 'Контекст толмай тұрып ескерту', 'set.contextNote': 'Белсенді сеанс контекст терезесінің {pct}%-нан асқанда ескертеді.',
     'set.guard': 'Агент қорғаушысы (CLI және MCP)', 'set.guardTitle': 'Агенттер шектеулеріңізді көрсін', 'set.guardNote': 'Hook-тарда шығу кодтарын пайдаланыңыз немесе stdio MCP серверін қосыңыз:', 'set.mcpCopy': 'MCP баптауын көшіру', 'set.mcpCopied': 'MCP JSON алмасу буферіне көшірілді.',
     'help.title': 'Қолданба бойынша тур және жаңалықтар',
     'tour.btn': 'Қолданба туры', 'tour.menu': 'Қолданба туры (6 қадам)', 'tour.menuSub': 'Интерактивті нұсқаулық',
@@ -732,4 +732,9 @@
   Object.assign(I.yo, {"set.search":"Wá nínú ètò…"});
   Object.assign(I.am, {"set.search":"ቅንብሮችን ይፈልጉ…"});
   Object.assign(I.kk, {"set.search":"Параметрлерден іздеу…"});
+  Object.assign(I.sw, {"set.notchShow":"Onyesha kwenye kidonge","set.mini":"Dirisha dogo","set.miniNote":"Chagua vipengele na zana zinazoonekana kwenye dirisha dogo linaloelea.","hud.short":"Kikomo 5s","hud.long":"Kikomo 7/30 sk","hud.compact":"Tahadhari /compact","hud.pctUsed":"% iliyotumika","hud.pctLeft":"% iliyobaki","hud.hideZero":"Ficha 0 katika kipindi","hud.limits":"Mistari ya kikomo","hud.subMetric":"Kipimo cha pili","hud.customize":"Geuza dirisha dogo"});
+  Object.assign(I.ha, {"set.notchShow":"Nuna a sanda","set.mini":"Ƙaramin taga","set.miniNote":"Zaɓi abubuwa da kayan aikin da za su bayyana a ƙaramin taga.","hud.short":"Iyakar 5h","hud.long":"Iyakar 7/30 kw","hud.compact":"Gargaɗin /compact","hud.pctUsed":"% an yi amfani","hud.pctLeft":"% ya rage","hud.hideZero":"Ɓoye 0 a lokaci","hud.limits":"Sandunan iyaka","hud.subMetric":"Ma’auni na biyu","hud.customize":"Keɓance mini"});
+  Object.assign(I.yo, {"set.notchShow":"Fihàn lórí bọ́bọ̀","set.mini":"Fèrèsé kékeré","set.miniNote":"Yan ohun àti irinṣẹ́ tí yóò hàn nínú fèrèsé kékeré.","hud.short":"Ààlà 5w","hud.long":"Ààlà 7/30 ọj","hud.compact":"Ìkìlọ̀ /compact","hud.pctUsed":"% tí a lò","hud.pctLeft":"% tó kù","hud.hideZero":"Pa 0 mọ́ nínú àkókò","hud.limits":"Ìlà ààlà","hud.subMetric":"Ìwọ̀n kejì","hud.customize":"Ṣètò mini"});
+  Object.assign(I.am, {"set.notchShow":"በክኒኑ ላይ አሳይ","set.mini":"ትንሽ መስኮት","set.miniNote":"በተንሳፋፊው ትንሽ መስኮት ውስጥ የሚታዩትን ነገሮችና መሳሪያዎች ይምረጡ።","hud.short":"5ሰ ገደብ","hud.long":"7/30ቀ ገደብ","hud.compact":"/compact ማስጠንቀቂያ","hud.pctUsed":"% ተጠቅሟል","hud.pctLeft":"% ቀርቷል","hud.hideZero":"በጊዜው 0 ደብቅ","hud.limits":"የገደብ አሞሌዎች","hud.subMetric":"ሁለተኛ መለኪያ","hud.customize":"ሚኒን አብጅ"});
+  Object.assign(I.kk, {"set.notchShow":"Жолақта көрсету","set.mini":"Шағын терезе","set.miniNote":"Қалқымалы шағын терезеде көрінетін элементтер мен құралдарды таңдаңыз.","hud.short":"5с лимит","hud.long":"7к / 30к лимит","hud.compact":"/compact ескерту","hud.pctUsed":"% жұмсалды","hud.pctLeft":"% қалды","hud.hideZero":"Кезеңдегі 0 жасыру","hud.limits":"Лимит жолақтары","hud.subMetric":"Екінші көрсеткіш","hud.customize":"Шағын терезені баптау"});
 })(typeof window !== 'undefined' ? window : globalThis);

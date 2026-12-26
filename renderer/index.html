@@ -323,10 +323,13 @@
                   <div class="set-label"><b data-i18n="set.status">Warn about provider outages</b><span class="note" data-i18n="set.statusNote"></span></div>
                   <input type="checkbox" class="toggle-sw" id="setStatus">
                 </label>
-                <label class="set-row switch-row">
-                  <div class="set-label"><b data-i18n="set.context">Warn before context fills up</b><span class="note" data-i18n="set.contextNote"></span></div>
-                  <input type="checkbox" class="toggle-sw" id="setContext">
-                </label>
+                <div class="set-row">
+                  <div class="set-label"><b id="setContextLbl" data-i18n="set.context">Warn before context fills up</b><span class="note" id="setContextNote"></span></div>
+                  <div class="row-end">
+                    <div class="money-input pct-input"><input type="number" id="setContextAt" min="30" max="99" step="1" inputmode="numeric" aria-labelledby="setContextLbl" aria-describedby="ctxAtUnit"><span id="ctxAtUnit">%</span></div>
+                    <input type="checkbox" class="toggle-sw" id="setContext" aria-labelledby="setContextLbl">
+                  </div>
+                </div>
               </div>
 
               <div class="set-card">
@@ -343,10 +346,35 @@
                   <div class="set-label"><b data-i18n="set.touchBar">MacBook Touch Bar</b><span class="note" data-i18n="set.touchBarNote"></span></div>
                   <input type="checkbox" class="toggle-sw" id="setTouchBar">
                 </label>
-                <label class="set-row switch-row">
-                  <div class="set-label"><b data-i18n="set.notch">Top-edge pill (Notch HUD)</b><span class="note" data-i18n="set.notchNote"></span></div>
-                  <input type="checkbox" class="toggle-sw" id="setNotch">
-                </label>
+                <div class="set-row col">
+                  <label class="set-row-head switch-row">
+                    <div class="set-label"><b data-i18n="set.notch">Top-edge pill (Notch HUD)</b><span class="note" data-i18n="set.notchNote"></span></div>
+                    <input type="checkbox" class="toggle-sw" id="setNotch">
+                  </label>
+                  <div class="set-sub" id="notchCust">
+                    <div class="sub-head">
+                      <span class="sub-lbl" data-i18n="set.notchShow">Show on pill</span>
+                      <div class="seg seg-sm" id="setNotchMode">
+                        <button type="button" data-v="used" data-i18n="hud.pctUsed">% used</button>
+                        <button type="button" data-v="left" data-i18n="hud.pctLeft">% left</button>
+                      </div>
+                    </div>
+                    <div class="hud-chips" id="setNotchItems"></div>
+                  </div>
+                </div>
+                <div class="set-row col">
+                  <div class="set-row-head">
+                    <div class="set-label"><b data-i18n="set.mini">Mini window</b><span class="note" data-i18n="set.miniNote"></span></div>
+                    <button type="button" class="ghost" id="setOpenMini" data-i18n="mini.open">Mini</button>
+                  </div>
+                  <div class="set-sub" id="miniCust">
+                    <div class="hud-chips" id="setMiniItems"></div>
+                    <div class="sub-tools" id="setMiniToolsWrap">
+                      <span class="sub-lbl" data-i18n="set.tools">Tools</span>
+                      <div class="hud-chips" id="setMiniTools"></div>
+                    </div>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

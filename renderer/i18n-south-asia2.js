@@ -124,7 +124,7 @@
     'set.trayText': 'મેનુ બાર આઇકનની બાજુમાં ક્વોટા બતાવો', 'set.trayTextNote': 'macOS મેનુ બાર ટેક્સ્ટ જે સૌથી કડક % અને આજનો ખર્ચ બતાવે છે.',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'બધી એપ્સમાં Control Strip માં લાઇવ ક્વોટા પિલ બતાવે છે (MacBook Pro).',
     'set.notch': 'ઉપરની ધારની પિલ (Notch HUD)', 'set.notchNote': 'સ્ક્રીનના ઉપરના કેન્દ્રમાં હંમેશા ઉપર રહેતી કોમ્પેક્ટ પટ્ટી.',
-    'set.context': 'સંદર્ભ ભરાય તે પહેલાં ચેતવો', 'set.contextNote': 'જ્યારે સક્રિય સત્ર તેની સંદર્ભ વિન્ડોના 82% પાર કરે ત્યારે ચેતવે છે.',
+    'set.context': 'સંદર્ભ ભરાય તે પહેલાં ચેતવો', 'set.contextNote': 'જ્યારે સક્રિય સત્ર તેની સંદર્ભ વિન્ડોના {pct}% પાર કરે ત્યારે ચેતવે છે.',
     'set.guard': 'એજન્ટ ગાર્ડ (CLI અને MCP)', 'set.guardTitle': 'એજન્ટોને તમારી મર્યાદાઓ જોવા દો', 'set.guardNote': 'હુક્સમાં એક્ઝિટ કોડ વાપરો અથવા stdio MCP સર્વર જોડો:', 'set.mcpCopy': 'MCP કન્ફિગ કૉપિ કરો', 'set.mcpCopied': 'MCP JSON ક્લિપબોર્ડ પર કૉપિ થયું.',
     'help.title': 'એપ્લિકેશન ટૂર અને રિલીઝ હાઇલાઇટ્સ',
     'tour.btn': 'એપ ટૂર', 'tour.menu': 'એપ ટૂર (6 પગલાં)', 'tour.menuSub': 'ઇન્ટરેક્ટિવ માર્ગદર્શિકા',
@@ -267,7 +267,7 @@
     'set.trayText': 'ಮೆನು ಬಾರ್ ಐಕಾನ್ ಪಕ್ಕ ಕೋಟಾ ತೋರಿಸಿ', 'set.trayTextNote': 'ಅತ್ಯಂತ ಬಿಗಿಯಾದ % ಮತ್ತು ಇಂದಿನ ವೆಚ್ಚವನ್ನು ತೋರಿಸುವ macOS ಮೆನು ಬಾರ್ ಪಠ್ಯ.',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'ಎಲ್ಲಾ ಅಪ್ಲಿಕೇಶನ್‌ಗಳಲ್ಲಿ Control Strip ನಲ್ಲಿ ಲೈವ್ ಕೋಟಾ ಪಿಲ್ ತೋರಿಸುತ್ತದೆ (MacBook Pro).',
     'set.notch': 'ಮೇಲ್ಭಾಗದ ಅಂಚಿನ ಪಿಲ್ (Notch HUD)', 'set.notchNote': 'ಪರದೆಯ ಮೇಲಿನ ಮಧ್ಯಭಾಗದಲ್ಲಿ ಯಾವಾಗಲೂ ಮೇಲೆ ಇರುವ ಕಾಂಪ್ಯಾಕ್ಟ್ ಪಟ್ಟಿ.',
-    'set.context': 'ಸಂದರ್ಭ ತುಂಬುವ ಮೊದಲು ಎಚ್ಚರಿಸಿ', 'set.contextNote': 'ಸಕ್ರಿಯ ಸೆಷನ್ ಅದರ ಸಂದರ್ಭ ವಿಂಡೋದ 82% ದಾಟಿದಾಗ ಎಚ್ಚರಿಸುತ್ತದೆ.',
+    'set.context': 'ಸಂದರ್ಭ ತುಂಬುವ ಮೊದಲು ಎಚ್ಚರಿಸಿ', 'set.contextNote': 'ಸಕ್ರಿಯ ಸೆಷನ್ ಅದರ ಸಂದರ್ಭ ವಿಂಡೋದ {pct}% ದಾಟಿದಾಗ ಎಚ್ಚರಿಸುತ್ತದೆ.',
     'set.guard': 'ಏಜೆಂಟ್ ಗಾರ್ಡ್ (CLI ಮತ್ತು MCP)', 'set.guardTitle': 'ಏಜೆಂಟ್‌ಗಳು ನಿಮ್ಮ ಮಿತಿಗಳನ್ನು ನೋಡಲಿ', 'set.guardNote': 'ಹುಕ್‌ಗಳಲ್ಲಿ ಎಕ್ಸಿಟ್ ಕೋಡ್‌ಗಳನ್ನು ಬಳಸಿ ಅಥವಾ stdio MCP ಸರ್ವರ್ ಸಂಪರ್ಕಿಸಿ:', 'set.mcpCopy': 'MCP ಕಾನ್ಫಿಗ್ ನಕಲಿಸಿ', 'set.mcpCopied': 'MCP JSON ಕ್ಲಿಪ್‌ಬೋರ್ಡ್‌ಗೆ ನಕಲಿಸಲಾಗಿದೆ.',
     'help.title': 'ಅಪ್ಲಿಕೇಶನ್ ಪ್ರವಾಸ ಮತ್ತು ಬಿಡುಗಡೆ ಮುಖ್ಯಾಂಶಗಳು',
     'tour.btn': 'ಅಪ್ಲಿಕೇಶನ್ ಪ್ರವಾಸ', 'tour.menu': 'ಅಪ್ಲಿಕೇಶನ್ ಪ್ರವಾಸ (6 ಹಂತಗಳು)', 'tour.menuSub': 'ಸಂವಾದಾತ್ಮಕ ಮಾರ್ಗದರ್ಶಿ',
@@ -410,7 +410,7 @@
     'set.trayText': 'മെനു ബാർ ഐക്കണിന് സമീപം ക്വോട്ട കാണിക്കുക', 'set.trayTextNote': 'ഏറ്റവും കടുപ്പമേറിയ % ഉം ഇന്നത്തെ ചെലവും കാണിക്കുന്ന macOS മെനു ബാർ ടെക്സ്റ്റ്.',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'എല്ലാ ആപ്പുകളിലും Control Strip-ൽ ലൈവ് ക്വോട്ട പിൽ കാണിക്കുന്നു (MacBook Pro).',
     'set.notch': 'മുകളിലെ അറ്റത്തെ പിൽ (Notch HUD)', 'set.notchNote': 'സ്ക്രീനിന്റെ മുകൾ മധ്യഭാഗത്ത് എപ്പോഴും മുകളിൽ നിൽക്കുന്ന ചെറിയ സ്ട്രിപ്പ്.',
-    'set.context': 'സന്ദർഭം നിറയുന്നതിന് മുമ്പ് മുന്നറിയിപ്പ് നൽകുക', 'set.contextNote': 'ഒരു സജീവ സെഷൻ അതിന്റെ സന്ദർഭ വിൻഡോയുടെ 82% കടക്കുമ്പോൾ അറിയിക്കുന്നു.',
+    'set.context': 'സന്ദർഭം നിറയുന്നതിന് മുമ്പ് മുന്നറിയിപ്പ് നൽകുക', 'set.contextNote': 'ഒരു സജീവ സെഷൻ അതിന്റെ സന്ദർഭ വിൻഡോയുടെ {pct}% കടക്കുമ്പോൾ അറിയിക്കുന്നു.',
     'set.guard': 'ഏജന്റ് ഗാർഡ് (CLI & MCP)', 'set.guardTitle': 'ഏജന്റുകൾ നിങ്ങളുടെ പരിധികൾ കാണട്ടെ', 'set.guardNote': 'ഹുക്കുകളിൽ എക്സിറ്റ് കോഡുകൾ ഉപയോഗിക്കുക അല്ലെങ്കിൽ stdio MCP സെർവർ കണക്റ്റുചെയ്യുക:', 'set.mcpCopy': 'MCP കോൺഫിഗ് പകർത്തുക', 'set.mcpCopied': 'MCP JSON ക്ലിപ്പ്ബോർഡിലേക്ക് പകർത്തി.',
     'help.title': 'ആപ്പ് ടൂറും റിലീസ് ഹൈലൈറ്റുകളും',
     'tour.btn': 'ആപ്പ് ടൂർ', 'tour.menu': 'ആപ്പ് ടൂർ (6 ഘട്ടങ്ങൾ)', 'tour.menuSub': 'ഇന്ററാക്ടീവ് വഴികാട്ടി',
@@ -553,7 +553,7 @@
     'set.trayText': 'मेनु बार आइकन नजिकै कोटा देखाउनुहोस्', 'set.trayTextNote': 'सबैभन्दा कडा % र आजको खर्च देखाउने macOS मेनु बार पाठ।',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'सबै एपहरूमा Control Strip मा लाइभ कोटा पिल देखाउँछ (MacBook Pro)।',
     'set.notch': 'माथिल्लो किनाराको पिल (Notch HUD)', 'set.notchNote': 'स्क्रिनको माथिल्लो केन्द्रमा सधैं माथि रहने सानो पट्टी।',
-    'set.context': 'सन्दर्भ भरिनुअघि चेतावनी दिनुहोस्', 'set.contextNote': 'सक्रिय सत्र आफ्नो सन्दर्भ विन्डोको 82% नाघ्दा सूचित गर्छ।',
+    'set.context': 'सन्दर्भ भरिनुअघि चेतावनी दिनुहोस्', 'set.contextNote': 'सक्रिय सत्र आफ्नो सन्दर्भ विन्डोको {pct}% नाघ्दा सूचित गर्छ।',
     'set.guard': 'एजेन्ट गार्ड (CLI र MCP)', 'set.guardTitle': 'एजेन्टहरूलाई आफ्ना सीमाहरू हेर्न दिनुहोस्', 'set.guardNote': 'हुकहरूमा एक्जिट कोड प्रयोग गर्नुहोस् वा stdio MCP सर्भर जडान गर्नुहोस्:', 'set.mcpCopy': 'MCP कन्फिग कपी गर्नुहोस्', 'set.mcpCopied': 'MCP JSON क्लिपबोर्डमा कपी भयो।',
     'help.title': 'एप टुर र रिलिज मुख्य बुँदाहरू',
     'tour.btn': 'एप टुर', 'tour.menu': 'एप टुर (6 चरण)', 'tour.menuSub': 'अन्तर्क्रियात्मक मार्गदर्शिका',
@@ -696,7 +696,7 @@
     'set.trayText': 'Menyu paneli belgisi yonida kvotani koʻrsatish', 'set.trayTextNote': 'Eng qatʼiy % va bugungi sarfni koʻrsatuvchi macOS menyu paneli matni.',
     'set.touchBar': 'MacBook Touch Bar', 'set.touchBarNote': 'Barcha ilovalarda Control Strip da jonli kvota belgisini koʻrsatadi (MacBook Pro).',
     'set.notch': 'Yuqori chetdagi belgi (Notch HUD)', 'set.notchNote': 'Ekranning yuqori markazida doim ustida turadigan ixcham tasma.',
-    'set.context': 'Kontekst toʻlishidan oldin ogohlantirish', 'set.contextNote': 'Faol sessiya kontekst oynasining 82% idan oshganda ogohlantiradi.',
+    'set.context': 'Kontekst toʻlishidan oldin ogohlantirish', 'set.contextNote': 'Faol sessiya kontekst oynasining {pct}% idan oshganda ogohlantiradi.',
     'set.guard': 'Agent himoyasi (CLI va MCP)', 'set.guardTitle': 'Agentlar limitlaringizni koʻrsin', 'set.guardNote': 'Hooklarda exit kodlardan foydalaning yoki stdio MCP serverini ulang:', 'set.mcpCopy': 'MCP konfiguratsiyasini nusxalash', 'set.mcpCopied': 'MCP JSON vaqtinchalik xotiraga nusxalandi.',
     'help.title': 'Ilova boʻylab sayohat va yangiliklar',
     'tour.btn': 'Ilova bilan tanishish', 'tour.menu': 'Ilova bilan tanishish (6 qadam)', 'tour.menuSub': 'Interaktiv yoʻriqnoma',
@@ -732,4 +732,9 @@
   Object.assign(I.ml, {"set.search":"ക്രമീകരണങ്ങളിൽ തിരയുക…"});
   Object.assign(I.ne, {"set.search":"सेटिङमा खोज्नुहोस्…"});
   Object.assign(I.uz, {"set.search":"Sozlamalardan qidirish…"});
+  Object.assign(I.gu, {"set.notchShow":"પિલ પર બતાવો","set.mini":"મિની વિન્ડો","set.miniNote":"ફ્લોટિંગ મિની વિન્ડોમાં દેખાતા તત્વો અને સાધનો પસંદ કરો.","hud.short":"5ક મર્યાદા","hud.long":"7/30 દિ મર્યાદા","hud.compact":"/compact ચેતવણી","hud.pctUsed":"% વપરાશ","hud.pctLeft":"% બાકી","hud.hideZero":"અવધિમાં 0 છુપાવો","hud.limits":"મર્યાદા બાર","hud.subMetric":"બીજું મૂલ્ય","hud.customize":"મિની કસ્ટમાઇઝ કરો"});
+  Object.assign(I.kn, {"set.notchShow":"ಪಿಲ್‌ನಲ್ಲಿ ತೋರಿಸು","set.mini":"ಮಿನಿ ವಿಂಡೋ","set.miniNote":"ತೇಲುವ ಮಿನಿ ವಿಂಡೋದಲ್ಲಿ ಕಾಣಿಸುವ ಅಂಶಗಳು ಮತ್ತು ಪರಿಕರಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ.","hud.short":"5ಗಂ ಮಿತಿ","hud.long":"7/30 ದಿ ಮಿತಿ","hud.compact":"/compact ಎಚ್ಚರಿಕೆ","hud.pctUsed":"% ಬಳಸಿದೆ","hud.pctLeft":"% ಉಳಿದಿದೆ","hud.hideZero":"ಅವಧಿಯಲ್ಲಿ 0 ಮರೆಮಾಡಿ","hud.limits":"ಮಿತಿ ಪಟ್ಟಿಗಳು","hud.subMetric":"ಎರಡನೇ ಮೌಲ್ಯ","hud.customize":"ಮಿನಿ ಹೊಂದಿಸಿ"});
+  Object.assign(I.ml, {"set.notchShow":"പില്ലിൽ കാണിക്കുക","set.mini":"മിനി വിൻഡോ","set.miniNote":"ഫ്ലോട്ടിംഗ് മിനി വിൻഡോയിൽ കാണേണ്ട ഘടകങ്ങളും ടൂളുകളും തിരഞ്ഞെടുക്കുക.","hud.short":"5മ പരിധി","hud.long":"7/30 ദി പരിധി","hud.compact":"/compact മുന്നറിയിപ്പ്","hud.pctUsed":"% ഉപയോഗിച്ചു","hud.pctLeft":"% ബാക്കി","hud.hideZero":"കാലയളവിൽ 0 മറയ്ക്കുക","hud.limits":"പരിധി ബാറുകൾ","hud.subMetric":"രണ്ടാമത്തെ മൂല്യം","hud.customize":"മിനി ക്രമീകരിക്കുക"});
+  Object.assign(I.ne, {"set.notchShow":"पिलमा देखाउनुहोस्","set.mini":"मिनी विन्डो","set.miniNote":"फ्लोटिङ मिनी विन्डोमा देखिने तत्त्व र टुलहरू छान्नुहोस्।","hud.short":"5घ सीमा","hud.long":"7/30 दि सीमा","hud.compact":"/compact चेतावनी","hud.pctUsed":"% प्रयोग","hud.pctLeft":"% बाँकी","hud.hideZero":"अवधिमा 0 लुकाउनुहोस्","hud.limits":"सीमा बार","hud.subMetric":"दोस्रो मान","hud.customize":"मिनी अनुकूलन"});
+  Object.assign(I.uz, {"set.notchShow":"Panelda koʻrsatish","set.mini":"Mini oyna","set.miniNote":"Suzuvchi mini oynada koʻrinadigan qismlar va vositalarni tanlang.","hud.short":"5s limit","hud.long":"7k / 30k limit","hud.compact":"/compact ogohlantirish","hud.pctUsed":"% ishlatildi","hud.pctLeft":"% qoldi","hud.hideZero":"Davrda 0 ni yashirish","hud.limits":"Limit chiziqlari","hud.subMetric":"Ikkinchi koʻrsatkich","hud.customize":"Minini moslash"});
 })(typeof window !== 'undefined' ? window : globalThis);
