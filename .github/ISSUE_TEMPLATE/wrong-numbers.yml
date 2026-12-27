@@ -1,5 +1,5 @@
 name: A tool counts wrong
-description: Tallyo shows wrong or missing tokens, cost or limits for a tool (most useful for the beta tools).
+description: Noklo shows wrong or missing tokens, cost or limits for a tool (most useful for the beta tools).
 title: "[wrong numbers] <tool>: "
 labels: ["wrong numbers"]
 body:
@@ -43,9 +43,9 @@ body:
     validations:
       required: true
   - type: input
-    id: tallyo-version
+    id: noklo-version
     attributes:
-      label: Tallyo version
+      label: Noklo version
       description: Settings → Updates.
       placeholder: "0.3.0"
     validations:
@@ -66,14 +66,14 @@ body:
     id: what
     attributes:
       label: What is wrong
-      description: What Tallyo shows, and what you expected (for example the tool's own `/stats` or usage command). Wrong tokens, wrong model, missing sessions, counted twice, wrong project, wrong limits?
+      description: What Noklo shows, and what you expected (for example the tool's own `/stats` or usage command). Wrong tokens, wrong model, missing sessions, counted twice, wrong project, wrong limits?
     validations:
       required: true
   - type: textarea
     id: path
     attributes:
       label: Where the tool keeps its logs on your computer
-      description: The folder or file, with your user name replaced by `<me>`. The table in the README lists where Tallyo looks.
+      description: The folder or file, with your user name replaced by `<me>`. The table in the README lists where Noklo looks.
       placeholder: 'C:\Users\<me>\.qwen\projects\my-app\chats\'
   - type: textarea
     id: excerpt

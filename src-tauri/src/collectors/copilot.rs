@@ -11,7 +11,7 @@
 //!   - `session.usage_record`: one call. `data.usage {model, inputTokens, outputTokens, cacheReadTokens, cacheWriteTokens,
 //!     reasoningTokens, apiCallId, accounting{sourceSessionId, sequence}}`. `inputTokens` includes the cache reads and writes (ccusage,
 //!     #1858), so input = input - read - write; `reasoningTokens` is part of `outputTokens` (ccusage never adds it): output stays whole and reasoning is
-//!     the informational subset (Tallyo prices and totals output, not the reasoning field). `copilotUsage` credits are ignored.
+//!     the informational subset (Noklo prices and totals output, not the reasoning field). `copilotUsage` credits are ignored.
 //!   - `session.shutdown`: per-model totals for the stretch since the session started or resumed, `data.modelMetrics.<model>.usage
 //!     {same fields}` and `.requests.count`. Used only when the file has no usage records at all and the shutdown carries no
 //!     `usageAccountingWatermarks` above zero (those totals repeat records, in this or another file: ccusage, #2108). `session.usage_checkpoint`
@@ -107,7 +107,7 @@ fn model_name(m: &str) -> String {
     m.strip_suffix("-1m-internal").or_else(|| m.strip_suffix("-1m")).unwrap_or(m).to_string()
 }
 
-/// Input without the cache it includes; output stays whole (Tallyo prices `output`, reasoning is an informational subset of it):
+/// Input without the cache it includes; output stays whole (Noklo prices `output`, reasoning is an informational subset of it):
 /// (input, output, cache read, cache write, reasoning).
 fn split(input: u64, output: u64, read: u64, write: u64, reasoning: u64) -> (u64, u64, u64, u64, u64) {
     (input.saturating_sub(read.saturating_add(write)), output, read, write, reasoning.min(output))

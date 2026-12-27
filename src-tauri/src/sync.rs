@@ -1,7 +1,7 @@
 //! Usage from several computers, through a folder they share (OneDrive, Dropbox, Syncthing…).
 //!
-//! Each computer writes its own hourly rows to `<folder>/tallyo-<machine id>.json` (whole file, then renamed) and
-//! reads the other computers' files. Only the summed rows travel: no prompts, no file paths, no sign-ins. Rows from
+//! Each computer writes its own hourly rows to `<folder>/noklo-<machine id>.json` (whole file, then renamed) and
+//! reads the other computers' files (including legacy `tallyo-*.json`). Only the summed rows travel: no prompts, no file paths, no sign-ins. Rows from
 //! other computers are added to the totals; sessions, limits and the archive stay per computer.
 
 use crate::engine::Row;
@@ -9,7 +9,8 @@ use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
-pub const PREFIX: &str = "tallyo-";
+pub const PREFIX: &str = "noklo-";
+const LEGACY_PREFIX: &str = "tallyo-";
 const MAX_SYNC_BYTES: u64 = 32 * 1024 * 1024;
 const MAX_SYNC_ROWS: usize = 500_000;
 
@@ -56,7 +57,7 @@ impl Remotes {
         for e in std::fs::read_dir(dir).into_iter().flatten().flatten() {
             let p = e.path();
             let name = e.file_name().to_string_lossy().to_string();
-            if p == own || !name.starts_with(PREFIX) || !name.ends_with(".json") {
+            if p == own || (!name.starts_with(PREFIX) && !name.starts_with(LEGACY_PREFIX)) || !name.ends_with(".json") {
                 continue;
             }
             let Ok(ft) = e.file_type() else { continue };
@@ -170,17 +171,20 @@ mod tests {
         let old = MachineFile { v: 1, id: "aaaa000000000001".into(), name: "Laptop".into(), updated_at: 100, rows: vec![r1.clone()] };
         let new = MachineFile { v: 1, id: "aaaa000000000001".into(), name: "Laptop".into(), updated_at: 200, rows: vec![r2.clone()] };
         let bad_v = MachineFile { v: 2, id: "bbbb000000000002".into(), name: "Future".into(), updated_at: 300, rows: vec![r1] };
-        std::fs::write(dir.path().join("tallyo-aaaa000000000001 (conflicted copy).json"), serde_json::to_vec(&old).unwrap()).unwrap();
-        std::fs::write(dir.path().join("tallyo-aaaa000000000001.json"), serde_json::to_vec(&new).unwrap()).unwrap();
+        std::fs::write(dir.path().join("noklo-aaaa000000000001 (conflicted copy).json"), serde_json::to_vec(&old).unwrap()).unwrap();
+        std::fs::write(dir.path().join("noklo-aaaa000000000001.json"), serde_json::to_vec(&new).unwrap()).unwrap();
         std::fs::write(dir.path().join("tallyo-bbbb000000000002.json"), serde_json::to_vec(&bad_v).unwrap()).unwrap();
+        let legacy_peer = MachineFile { v: 1, id: "dddd000000000004".into(), name: "LegacyPeer".into(), updated_at: 250, rows: vec![Row(2_000, "claude".into(), "m".into(), 12, 3, 0, 0, 0, 0, 1, String::new())] };
+        std::fs::write(dir.path().join("tallyo-dddd000000000004.json"), serde_json::to_vec(&legacy_peer).unwrap()).unwrap();
 
         let mut remotes = Remotes::default();
         assert!(remotes.refresh(Some(dir.path()), "own0000000000000"));
         let ms = remotes.machines();
-        assert_eq!(ms.len(), 1, "conflict copy deduplicated and v!=1 rejected");
-        assert_eq!(ms[0].updated_at, 200);
+        assert_eq!(ms.len(), 2, "conflict copy deduplicated, v!=1 rejected, legacy tallyo peer loaded");
+        assert!(ms.iter().any(|m| m.id == "aaaa000000000001" && m.updated_at == 200));
+        assert!(ms.iter().any(|m| m.id == "dddd000000000004"));
         let merged = merge(vec![], &remotes);
-        assert_eq!(tokens(&merged), 30);
+        assert_eq!(tokens(&merged), 45);
     }
 
     #[test]
@@ -196,6 +200,6 @@ mod tests {
     }
 
     fn dir_dummy() -> PathBuf {
-        PathBuf::from("tallyo-cccc000000000003.json")
+        PathBuf::from("noklo-cccc000000000003.json")
     }
 }

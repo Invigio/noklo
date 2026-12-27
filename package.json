@@ -1,11 +1,11 @@
 {
-  "name": "tallyo",
-  "productName": "Tallyo",
+  "name": "noklo",
+  "productName": "Noklo",
   "version": "0.3.0",
   "description": "See how many tokens you burn and what they would cost in Claude Code, Codex, Antigravity, Gemini CLI, Copilot CLI and 14 more AI coding tools, with live plan limits. Local, private, cross-platform.",
   "author": {
-    "name": "Tallyo contributors",
-    "email": "tallyo@users.noreply.github.com"
+    "name": "Noklo contributors",
+    "email": "noklo@users.noreply.github.com"
   },
   "license": "MIT",
   "keywords": [
@@ -24,7 +24,7 @@
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
-    "build:exe": "tauri build --no-bundle && cargo build --release --manifest-path src-tauri/Cargo.toml --bin tallyo-cli && node scripts/copy-build.mjs",
+    "build:exe": "tauri build --no-bundle && cargo build --release --manifest-path src-tauri/Cargo.toml --bin noklo-cli && node scripts/copy-build.mjs",
     "copy-build": "node scripts/copy-build.mjs",
     "demo": "node scripts/demo.mjs",
     "test": "cargo test --manifest-path src-tauri/Cargo.toml",

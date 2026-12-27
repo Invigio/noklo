@@ -51,8 +51,8 @@ impl Drop for SqliteCopy {
     }
 }
 
-/// Deletes one copy's folder, then the copies folder and `tallyo` above it if they are now empty (remove_dir
-/// refuses a folder with anything in it), so no empty folder is left behind, e.g. by a portable copy.
+/// Deletes one copy's folder, then the copies folder and `Noklo` above it if they are now empty (remove_dir
+/// refuses a folder with anything in it), so no empty folder is left behind.
 fn remove_copy_dir(d: &Path) {
     let _ = fs::remove_dir_all(d);
     for up in d.ancestors().skip(1).take(2) {
@@ -73,17 +73,17 @@ impl Drop for DirGuard {
     }
 }
 
-/// Per-user Tallyo cache folder (`<cache dir>/tallyo`), falling back to a per-user temp directory when no cache dir exists.
-pub fn tallyo_cache_dir() -> PathBuf {
+/// Per-user Noklo cache folder (`<cache dir>/Noklo`), falling back to a per-user temp directory when no cache dir exists.
+pub fn app_cache_dir() -> PathBuf {
     match dirs::cache_dir() {
-        Some(c) => c.join("tallyo"),
-        None => std::env::temp_dir().join(format!("tallyo-{}", whoami_hash())),
+        Some(c) => c.join("Noklo"),
+        None => std::env::temp_dir().join(format!("noklo-{}", whoami_hash())),
     }
 }
 
-/// `<cache dir>/tallyo/sqlite` (`~/.cache`, `~/Library/Caches`, `%LOCALAPPDATA%`), else a per-user temp folder.
+/// `<cache dir>/Noklo/sqlite` (`~/.cache`, `~/Library/Caches`, `%LOCALAPPDATA%`), else a per-user temp folder.
 fn copies_root() -> PathBuf {
-    tallyo_cache_dir().join("sqlite")
+    app_cache_dir().join("sqlite")
 }
 
 /// Something per user for the rare system without a cache folder (the temp folder may be shared).
@@ -93,7 +93,7 @@ fn whoami_hash() -> String {
     format!("{:016x}", h.finish())
 }
 
-/// Creates `dir` and its parents; on Unix tightens permissions to `0700` on `dir` (and its parent when owned by Tallyo).
+/// Creates `dir` and its parents; on Unix tightens permissions to `0700` on `dir` (and its parent when owned by Noklo).
 pub fn ensure_private_dir(dir: &Path) -> std::io::Result<()> {
     #[cfg(unix)]
     {
@@ -101,7 +101,7 @@ pub fn ensure_private_dir(dir: &Path) -> std::io::Result<()> {
         fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
         let _ = fs::set_permissions(dir, fs::Permissions::from_mode(0o700));
         if let Some(p) = dir.parent() {
-            if p.file_name().is_some_and(|n| n == "tallyo") {
+            if p.file_name().is_some_and(|n| n == "Noklo" || n == "noklo") {
                 let _ = fs::set_permissions(p, fs::Permissions::from_mode(0o700));
             }
         }
@@ -124,7 +124,7 @@ pub fn write_private_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     let existing_perms = fs::symlink_metadata(path).ok().map(|m| m.permissions());
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file");
     let seq = SEQ.fetch_add(1, Ordering::Relaxed);
-    let tmp = path.with_file_name(format!(".{name}.{}.{seq}.tallyo-tmp", std::process::id()));
+    let tmp = path.with_file_name(format!(".{name}.{}.{seq}.noklo-tmp", std::process::id()));
     let write_res = (|| -> std::io::Result<()> {
         let mut opts = fs::OpenOptions::new();
         opts.write(true).create_new(true);
@@ -161,6 +161,7 @@ fn sweep_stale(root: &Path) {
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         let _ = fs::remove_dir_all(std::env::temp_dir().join("tallyo-sqlite"));
+        let _ = fs::remove_dir_all(std::env::temp_dir().join("noklo-sqlite"));
         let Ok(rd) = fs::read_dir(root) else { return };
         let hour_ago = std::time::SystemTime::now() - std::time::Duration::from_secs(3600);
         for e in rd.flatten() {
@@ -172,7 +173,7 @@ fn sweep_stale(root: &Path) {
 }
 
 /// Opens a private copy of a SQLite database (with its -wal and -shm) so a tool that has it open is never
-/// blocked or touched. The copy lives in `<cache dir>/tallyo/sqlite/<pid>-<n>-<hash of path>/` (private to the
+/// blocked or touched. The copy lives in `<cache dir>/Noklo/sqlite/<pid>-<n>-<hash of path>/` (private to the
 /// user, 0700 on Unix) and is deleted when the returned `SqliteCopy` is dropped.
 /// If the db or -wal changes while being copied it tries again, and after `COPY_TRIES` returns Err (the engine
 /// then keeps the previous data). No locks are taken on the original.
@@ -426,7 +427,7 @@ mod tests {
 
     #[test]
     fn env_dir_and_roots() {
-        assert_eq!(env_dir("TALLYO_TEST_UNSET_VAR_X", PathBuf::from("d")), PathBuf::from("d"));
+        assert_eq!(env_dir("NOKLO_TEST_UNSET_VAR_X", PathBuf::from("d")), PathBuf::from("d"));
         let roots = vscode_storage_roots("publisher.ext");
         assert!(roots.len() >= 6);
         assert!(roots.iter().all(|r| r.ends_with("publisher.ext")));

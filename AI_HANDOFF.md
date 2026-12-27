@@ -1,7 +1,7 @@
-# AI Handoff: Tallyo (formerly Token Tracker)
+# AI Handoff: Noklo (formerly Tallyo / Token Tracker)
 
 ## 1. Task Goal & Scope
-Tallyo v0.3.0 beta (branch `feat/more-tools`): 22 AI coding tools read locally, **6-section Settings redesign** with a dedicated **global Currency hub**, **156 offline MIT SVG flags** (`renderer/flags/` + `xof`/`xaf`/`xcd` emblems), **continent grouping** across **50 world languages** (incl. RTL `ar`, `fa`, `ur`, `he`) and **149 ISO 4217 currencies** (CLDR `reg.*` names in all 50 langs), **smart language→currency auto-matching** (`autoCurrency`, silent + Undo toast for single-currency langs, flag dialog for multi-currency langs), per-plan currency selection, interactive 6-step spotlight tour + post-update What's New dialog, one-click self-updater (installers + Windows Portable ZIP), MacBook Pro Touch Bar Control Strip + Notch HUD + dual concentric tray rings + macOS menu bar text, extra account profiles (Claude/Codex), `git branch` tracking, in-memory Gemini OAuth refresh, alert `resets_at` jitter bucketing, `/compact` context warnings, 30-day "Where tokens leak" (`optimize.rs`) + cheaper-plan advisor, and `tallyo-cli check` / `mcp` agent guard. Core anti-goal preserved: Antigravity, Claude Code, and Codex totals unchanged.
+Noklo v0.3.0 beta (branch `feat/more-tools`): full rebrand from Tallyo → **Noklo** (`io.github.noklo`, `Noklo.exe`, `noklo-cli.exe`) with the user's geometric owl logo (`src-tauri/icons/icon.png` + transparent `src-tauri/icons/tray-mark.png`), clean OS AppData storage (`%APPDATA%\Noklo`) with safe **Migrate-Verify-Delete** of legacy folders (`Tallyo-data`, `TokenTracker-data`, `io.github.tokentracker`, `portable` marker, legacy `tallyo` cache) and custom folder picker (`location.json` shared with `noklo-cli`). 22 AI coding tools, 50 languages, 149 currencies, 6-section Settings redesign, Touch Bar / Notch / Mini customization, one-click updater (`Invigio/noklo`). Core anti-goal preserved: Antigravity, Claude Code, and Codex totals unchanged.
 
 ## 2. Current Status & Progress
 - All requested features, Settings redesign, offline SVG flags, continent grouping, smart auto-currency matching, and UI polish fixes are implemented, verified, built (`Tallyo.exe` + `tallyo-cli.exe` in repo root, gitignored), and committed locally on `feat/more-tools` (**not pushed, not tagged, not merged**).
@@ -38,18 +38,19 @@ Tauri 2.13 (Rust 1.89 MSRV) + zero-build vanilla HTML/CSS/JS frontend (`renderer
 - 6 parallel-batched (max 2 concurrent) `i18n-translator` subagents for the 30 new languages.
 
 ## 7. Empirical Verification & Test Results
-- `cargo test --locked --manifest-path src-tauri/Cargo.toml`: **221 passed + 4 (`tallyo-cli`), 0 failed, 1 ignored** (`scan_cost_without_new_tools`).
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml`: **224 passed + 5 (`noklo-cli`), 0 failed, 1 ignored** (`scan_cost_without_new_tools`).
 - `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`: **0 errors, 0 warnings**.
-- `node scripts/check-i18n.mjs`: **`i18n OK: 50 languages, 501 en keys`**.
+- `node scripts/check-i18n.mjs`: **`i18n OK: 50 languages, 504 en keys`**.
 - `node --check renderer/app.js` & `renderer/bridge.js`: **exit 0**; `oxlint renderer/app.js`: **0 errors, 3 pre-existing warnings**.
-- `tauri build --no-bundle && node scripts/copy-build.mjs`: **exit 0** (2m53s; `Tallyo.exe` & `tallyo-cli.exe` copied to repo root).
-- `verify-hud-source.mjs` (final binary): **exit 0** — switching `notchPeriod` to `month` + keeping only `Antigravity` scoped preview and live Notch window to `5h 42% · 7d 18% · 363,87 USD` (matching `agMonthCost`, 2 tool logos, `Amp` `/compact` warning filtered out, auto-shrunk `innerW: 254`), **`ERRORS: {"main":[],"notch":[]}`**; screenshots inspected (`hud-source-settings.png`, `hud-source-notch.png`).
-- `stress.mjs --exe Tallyo.exe --quick --only "settings|currencies|resize"`: **4/5 passed** (settings segments `14.1 ms`, tabs/regions `29.9 ms`, switches `13.4 ms`, resize storm `53.9 ms`; `currencies` `72.9 ms` jitter spike), **0 JS errors, 0 inconsistencies**.
+- `npm run build:exe`: **exit 0** (`noklo.exe` 3m36s + `noklo-cli.exe` 1m49s → `Noklo.exe` & `noklo-cli.exe` in repo root).
+- `verify-noklo.mjs` (CDP live audit on `Noklo.exe`): **exit 0**, `title: "Noklo"`, `brand: "Noklo"`, `openBtn: "Otwórz folder"`, `changeBtn: "Zmień folder"`, `resetHidden: true`, `overflowX: false`, **`errors: []`**; screenshots inspected (`noklo-overview.png`, `noklo-settings-data.png`).
+- `stress.mjs --exe Noklo.exe --quick --only "settings|period|view"`: **15/16 passed** (`period` 43 ms, `settings segments` 12.4 ms, `switches` 11.7 ms, `tabs & currency regions` 28.9 ms; 1 cold-start long task spike on `view click -> visible`: p50 19 ms / max 311 ms), **0 JS errors, 0 inconsistencies**.
 - `gitleaks`: **0 leaks**.
 
 ## 8. Known Blockers & Remaining Items
+- Rename GitHub repository `Invigio/tallyo` → `Invigio/noklo` before pushing so the self-updater (`REPO = "Invigio/noklo"`) and release links point to the right place.
 - `touchbar.rs` compiles conditionally on macOS (`#[cfg(all(target_os = "macos", not(feature = "mas")))]`) — verify compilation & live Control Strip behavior on a MacBook Pro via macOS CI / friend's Mac.
-- Optional future signing key (`TALLYO_UPDATER_PUBKEY`) to enable Ed25519 signature checks alongside `SHA256SUMS`.
+- Optional future signing key (`NOKLO_UPDATER_PUBKEY`) to enable Ed25519 signature checks alongside `SHA256SUMS`.
 - Beta readers (`cursor`, `cowork`, `windsurf`) verified against synthetic fixtures matching published schemas.
 
 ## 9. Security & Guardrail Notes

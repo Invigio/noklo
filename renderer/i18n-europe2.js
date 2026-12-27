@@ -200,11 +200,11 @@
     'tools.notFound': 'Negăsit pe acest calculator',
     'tools.showAll': 'Afișează toate instrumentele acceptate',
     'tools.fetchLimits': 'Preia limitele',
-    'tools.fetchLimitsNote': 'Cu „Preia limitele” dezactivat, Tallyo nu mai solicită limitele acelui instrument și le șterge pe cele salvate la următoarea verificare.',
+    'tools.fetchLimitsNote': 'Cu „Preia limitele” dezactivat, Noklo nu mai solicită limitele acelui instrument și le șterge pe cele salvate la următoarea verificare.',
     'tools.betaNote': 'Citit din formatul publicat de alte instrumente open-source, neverificat încă pe date reale. Cifrele par greșite? Deschide un issue.',
     'sync.title': 'Alte calculatoare',
     'sync.folder': 'Dosar partajat',
-    'sync.note': 'Alege un dosar partajat între calculatoarele tale (OneDrive, Dropbox, Syncthing sau un disc de rețea). Fiecare instanță Tallyo își scrie acolo propriul consum și îl adună pe al celorlalte. Nimic nu se trimite în altă parte.',
+    'sync.note': 'Alege un dosar partajat între calculatoarele tale (OneDrive, Dropbox, Syncthing sau un disc de rețea). Fiecare instanță Noklo își scrie acolo propriul consum și îl adună pe al celorlalte. Nimic nu se trimite în altă parte.',
     'sync.pick': 'Alege dosar',
     'sync.off': 'Oprește partajarea',
     'sync.name': 'Numele acestui calculator',
@@ -222,25 +222,25 @@
     'advice.switch': '{from}: {pct}% folosit, se reînnoiește {when}. {to} este la {pct2}%: un moment bun să treci pe el.',
     'set.sl': 'Linia de stare Claude Code',
     'set.slTitle': 'Limite din linia de stare',
-    'set.slNote': 'După fiecare răspuns, Claude Code transmite limitele pe 5 ore și săptămânale către linia de stare (Pro, Max și Ultra). Cu linia de stare Tallyo activă, aceste limite continuă să sosească chiar și când autentificarea a expirat. Modifică ~/.claude/settings.json (se păstrează o copie de rezervă alături); linia ta de stare existentă continuă să apară.',
+    'set.slNote': 'După fiecare răspuns, Claude Code transmite limitele pe 5 ore și săptămânale către linia de stare (Pro, Max și Ultra). Cu linia de stare Noklo activă, aceste limite continuă să sosească chiar și când autentificarea a expirat. Modifică ~/.claude/settings.json (se păstrează o copie de rezervă alături); linia ta de stare existentă continuă să apară.',
     'set.slOn': 'Adaugă la Claude Code',
     'set.slOff': 'Elimină',
     'set.slLast': 'Instalat. Ultima citire: {t}.',
     'set.slWaiting': 'Instalat. Limitele vin odată cu următorul răspuns din Claude Code.',
     'set.slKeeps': 'Linia ta de stare continuă să afișeze: {cmd}',
-    'set.slCopy': 'Instalat pentru o altă copie de Tallyo. Adaugă din nou pentru a o folosi pe aceasta.',
+    'set.slCopy': 'Instalat pentru o altă copie de Noklo. Adaugă din nou pentru a o folosi pe aceasta.',
     'set.alertsNote2': 'Când o limită de plan atinge un prag de mai jos și când un buget este depășit.',
     'set.alertAt': 'Avertizează la',
     'set.alertAtNote': '% din limita planului, până la 4 praguri, separate prin virgulă.',
     'set.keep': 'Păstrează consumul din jurnalele șterse',
-    'set.keepNote': 'Claude Code își șterge jurnalele după 30 de zile. Tallyo păstrează consumul din ele, astfel încât „An” și „Tot” rămân complete. Dezactivat: acel consum este eliminat la următoarea scanare.',
+    'set.keepNote': 'Claude Code își șterge jurnalele după 30 de zile. Noklo păstrează consumul din ele, astfel încât „An” și „Tot” rămân complete. Dezactivat: acel consum este eliminat la următoarea scanare.',
     'set.archived': 'Jurnale șterse păstrate: {n}',
     'set.archClear': 'Golește arhiva',
     'set.archSure': 'Apasă din nou pentru a goli',
     'limits.loginRun': 'Autentificarea a expirat. Rulează {cmd} pentru a o reîmprospăta.',
     'limits.unsupported': 'Google nu mai oferă cote Gemini CLI pentru conturile personale, AI Pro și Ultra. Folosește Antigravity în schimb.',
     'limits.expired': 'Autentificarea {tool} nu mai este acceptată. Conectează-te din nou.',
-    'limits.noLogin': 'Nu a fost găsită nicio autentificare {tool} pe care Tallyo să o poată citi.',
+    'limits.noLogin': 'Nu a fost găsită nicio autentificare {tool} pe care Noklo să o poată citi.',
     'limits.busy': 'Serviciul limitează temporar cererile; se încearcă din nou în câteva minute.',
     'limits.error': 'Serviciul nu a răspuns ({detail}).',
     'limit.loginNote': 'Terminalul s-a deschis. După ce pornește {tool}, limitele revin aici într-un minut.',
@@ -387,7 +387,7 @@
     'set.dataNote': 'Totul rămâne pe acest calculator. Setările și cache-ul sunt aici:',
     'set.openData': 'Deschide dosar',
     'set.about': 'Despre',
-    'about.version': 'Tallyo {v} (beta)',
+    'about.version': 'Noklo {v} (beta)',
     'about.license': 'Open source, licență MIT.',
     'fx.note': 'Cursuri per 1 USD ({src}, {date}): {rates}',
     'fx.none': 'Cursurile de schimb nu au fost încă descărcate; sumele sunt afișate în USD.',
@@ -441,7 +441,7 @@
     'tour.next': 'Înainte',
     'tour.done': 'Gata',
     'tour.s1.t': 'Consum live și valoare API',
-    'tour.s1.b': 'Tallyo citește jurnalele locale din 22 de instrumente AI de programare. Vezi tokenii, costul echivalent API, economiile din cache și schimbă moneda oricând.',
+    'tour.s1.b': 'Noklo citește jurnalele locale din 22 de instrumente AI de programare. Vezi tokenii, costul echivalent API, economiile din cache și schimbă moneda oricând.',
     'tour.s2.t': 'Limite plan și prognoză de ritm',
     'tour.s2.b': 'Urmărește cotele pe 5 ore, săptămânale și lunare cu numărători inverse de reînnoire și avertismente când se vor epuiza devreme. Fixează limitele favorite din fila Limite.',
     'tour.s3.t': 'Perioade, comparație și scurtături',
@@ -455,14 +455,14 @@
     'wn.btn': 'Ce e nou',
     'wn.menu': 'Ce e nou în {v}',
     'wn.menuSub': 'Schimbări principale din această actualizare',
-    'wn.title': 'Ce e nou în Tallyo {v}',
+    'wn.title': 'Ce e nou în Noklo {v}',
     'wn.sub': 'Noutăți adăugate în această versiune. Totul rămâne local pe calculatorul tău.',
     'wn.try': 'Arată-mi →',
     'wn.tour': 'Parcurge turul de 6 pași',
     'wn.changelog': 'Jurnal complet de modificări',
     'wn.close': 'Am înțeles',
     'wn.c1.t': 'Actualizator automat dintr-un clic',
-    'wn.c1.b': 'Descarcă, verifică SHA-256 și instalează actualizări direct din GitHub — inclusiv Windows Portable ZIP păstrând Tallyo-data.',
+    'wn.c1.b': 'Descarcă, verifică SHA-256 și instalează actualizări direct din GitHub — inclusiv Windows Portable ZIP păstrând AppData.',
     'wn.c2.t': '22 de instrumente și monedă per plan',
     'wn.c2.b': 'Am adăugat Cursor, Claude Desktop (Cowork) și Windsurf, plus un selector de monedă pentru fiecare plan de abonament (PLN, USD, EUR…).',
     'wn.c3.t': 'Unde se pierd tokenii și /compact',
@@ -472,7 +472,7 @@
     'wn.c5.t': 'Profile suplimentare de cont',
     'wn.c5.b': 'Adaugă dosare de configurare Claude Code sau Codex suplimentare (Serviciu / Personal) pentru a combina consumul și limitele planurilor într-un singur tablou.',
     'wn.c6.t': 'Protecție agent (CLI și MCP)',
-    'wn.c6.b': 'Folosește codurile de ieșire tallyo-cli check în hook-uri sau conectează serverul stdio MCP pentru ca agenții să-ți vadă limitele live înainte de rulare.',
+    'wn.c6.b': 'Folosește codurile de ieșire noklo-cli check în hook-uri sau conectează serverul stdio MCP pentru ca agenții să-ți vadă limitele live înainte de rulare.',
   };
 
   I.el = {
@@ -672,11 +672,11 @@
     'tools.notFound': 'Δεν βρέθηκε σε αυτόν τον υπολογιστή',
     'tools.showAll': 'Εμφάνιση όλων των υποστηριζόμενων εργαλείων',
     'tools.fetchLimits': 'Λήψη ορίων',
-    'tools.fetchLimitsNote': 'Με απενεργοποιημένη τη «Λήψη ορίων», το Tallyo σταματά να ζητά τα όρια αυτού του εργαλείου και διαγράφει τα αποθηκευμένα στον επόμενο έλεγχο.',
+    'tools.fetchLimitsNote': 'Με απενεργοποιημένη τη «Λήψη ορίων», το Noklo σταματά να ζητά τα όρια αυτού του εργαλείου και διαγράφει τα αποθηκευμένα στον επόμενο έλεγχο.',
     'tools.betaNote': 'Διαβάζεται από τη μορφή που δημοσίευσαν άλλοι ανοιχτοί μετρητές, δεν έχει ελεγχθεί ακόμα σε πραγματικά δεδομένα. Φαίνονται λάθος οι αριθμοί; Ανοίξτε ένα issue.',
     'sync.title': 'Άλλοι υπολογιστές',
     'sync.folder': 'Κοινόχρηστος φάκελος',
-    'sync.note': 'Επιλέξτε έναν φάκελο που μοιράζονται οι υπολογιστές σας (OneDrive, Dropbox, Syncthing ή δίσκο δικτύου). Κάθε Tallyo γράφει εκεί τη δική του χρήση και προσθέτει των υπολοίπων. Τίποτα δεν στέλνεται αλλού.',
+    'sync.note': 'Επιλέξτε έναν φάκελο που μοιράζονται οι υπολογιστές σας (OneDrive, Dropbox, Syncthing ή δίσκο δικτύου). Κάθε Noklo γράφει εκεί τη δική του χρήση και προσθέτει των υπολοίπων. Τίποτα δεν στέλνεται αλλού.',
     'sync.pick': 'Επιλογή φακέλου',
     'sync.off': 'Διακοπή κοινής χρήσης',
     'sync.name': 'Όνομα αυτού του υπολογιστή',
@@ -694,25 +694,25 @@
     'advice.switch': '{from}: {pct}% σε χρήση, ανανεώνεται {when}. Το {to} είναι στο {pct2}%: καλή στιγμή για εναλλαγή.',
     'set.sl': 'Γραμμή κατάστασης Claude Code',
     'set.slTitle': 'Όρια από τη γραμμή κατάστασης',
-    'set.slNote': 'Μετά από κάθε απάντηση, το Claude Code στέλνει τα όρια 5 ωρών και εβδομάδας στη γραμμή κατάστασης (Pro, Max και Ultra). Με τη γραμμή κατάστασης του Tallyo ενεργή, αυτά τα όρια συνεχίζουν να έρχονται ακόμα και όταν η σύνδεση έχει λήξει. Αλλάζει το ~/.claude/settings.json (κρατείται αντίγραφο ασφαλείας δίπλα)· η υπάρχουσα γραμμή κατάστασής σας συνεχίζει να εμφανίζεται.',
+    'set.slNote': 'Μετά από κάθε απάντηση, το Claude Code στέλνει τα όρια 5 ωρών και εβδομάδας στη γραμμή κατάστασης (Pro, Max και Ultra). Με τη γραμμή κατάστασης του Noklo ενεργή, αυτά τα όρια συνεχίζουν να έρχονται ακόμα και όταν η σύνδεση έχει λήξει. Αλλάζει το ~/.claude/settings.json (κρατείται αντίγραφο ασφαλείας δίπλα)· η υπάρχουσα γραμμή κατάστασής σας συνεχίζει να εμφανίζεται.',
     'set.slOn': 'Προσθήκη στο Claude Code',
     'set.slOff': 'Αφαίρεση',
     'set.slLast': 'Εγκαταστάθηκε. Τελευταία ένδειξη: {t}.',
     'set.slWaiting': 'Εγκαταστάθηκε. Τα όρια θα έρθουν με την επόμενη απάντηση στο Claude Code.',
     'set.slKeeps': 'Η γραμμή κατάστασής σας συνεχίζει να εμφανίζει: {cmd}',
-    'set.slCopy': 'Εγκαταστάθηκε για άλλο αντίγραφο του Tallyo. Προσθέστε το ξανά για να χρησιμοποιήσετε αυτό.',
+    'set.slCopy': 'Εγκαταστάθηκε για άλλο αντίγραφο του Noklo. Προσθέστε το ξανά για να χρησιμοποιήσετε αυτό.',
     'set.alertsNote2': 'Όταν ένα όριο πλάνου φτάσει σε ένα παρακάτω επίπεδο και όταν ξεπεραστεί ένας προϋπολογισμός.',
     'set.alertAt': 'Προειδοποίηση στο',
     'set.alertAtNote': '% ενός ορίου πλάνου, έως 4 επίπεδα, χωρισμένα με κόμμα.',
     'set.keep': 'Διατήρηση χρήσης διαγραμμένων αρχείων καταγραφής',
-    'set.keepNote': 'Το Claude Code διαγράφει τα αρχεία καταγραφής του μετά από 30 ημέρες. Το Tallyo κρατά τη χρήση που περιείχαν, ώστε το «Έτος» και το «Όλα» να μένουν πλήρη. Ανενεργό: η χρήση αυτή αφαιρείται στην επόμενη σάρωση.',
+    'set.keepNote': 'Το Claude Code διαγράφει τα αρχεία καταγραφής του μετά από 30 ημέρες. Το Noklo κρατά τη χρήση που περιείχαν, ώστε το «Έτος» και το «Όλα» να μένουν πλήρη. Ανενεργό: η χρήση αυτή αφαιρείται στην επόμενη σάρωση.',
     'set.archived': 'Διαγραμμένα αρχεία καταγραφής που διατηρούνται: {n}',
     'set.archClear': 'Εκκαθάριση αρχείου',
     'set.archSure': 'Κάντε κλικ ξανά για εκκαθάριση',
     'limits.loginRun': 'Η σύνδεση έληξε. Εκτελέστε {cmd} για να την ανανεώσετε.',
     'limits.unsupported': 'Η Google δεν παρέχει πλέον όρια Gemini CLI για προσωπικούς λογαριασμούς, AI Pro και Ultra. Χρησιμοποιήστε το Antigravity.',
     'limits.expired': 'Η σύνδεση {tool} δεν γίνεται πλέον δεκτή. Συνδεθείτε ξανά.',
-    'limits.noLogin': 'Δεν βρέθηκε σύνδεση {tool} που να μπορεί να διαβάσει το Tallyo.',
+    'limits.noLogin': 'Δεν βρέθηκε σύνδεση {tool} που να μπορεί να διαβάσει το Noklo.',
     'limits.busy': 'Η υπηρεσία περιορίζει προσωρινά τα αιτήματα· νέα προσπάθεια σε λίγα λεπτά.',
     'limits.error': 'Η υπηρεσία δεν απάντησε ({detail}).',
     'limit.loginNote': 'Άνοιξε το τερματικό. Μόλις ξεκινήσει το {tool}, τα όρια επιστρέφουν εδώ μέσα σε ένα λεπτό.',
@@ -859,7 +859,7 @@
     'set.dataNote': 'Όλα παραμένουν σε αυτόν τον υπολογιστή. Οι ρυθμίσεις και η cache βρίσκονται εδώ:',
     'set.openData': 'Άνοιγμα φακέλου',
     'set.about': 'Σχετικά',
-    'about.version': 'Tallyo {v} (beta)',
+    'about.version': 'Noklo {v} (beta)',
     'about.license': 'Ανοιχτού κώδικα, άδεια MIT.',
     'fx.note': 'Ισοτιμίες ανά 1 USD ({src}, {date}): {rates}',
     'fx.none': 'Οι συναλλαγματικές ισοτιμίες δεν έχουν ληφθεί ακόμα· τα ποσά εμφανίζονται σε USD.',
@@ -913,7 +913,7 @@
     'tour.next': 'Επόμενο',
     'tour.done': 'Τέλος',
     'tour.s1.t': 'Ζωντανή χρήση και αξία API',
-    'tour.s1.b': 'Το Tallyo διαβάζει τοπικά αρχεία καταγραφής από 22 εργαλεία προγραμματισμού AI. Δείτε tokens, ισοδύναμο κόστος API, εξοικονόμηση cache και αλλάξτε νόμισμα ανά πάσα στιγμή.',
+    'tour.s1.b': 'Το Noklo διαβάζει τοπικά αρχεία καταγραφής από 22 εργαλεία προγραμματισμού AI. Δείτε tokens, ισοδύναμο κόστος API, εξοικονόμηση cache και αλλάξτε νόμισμα ανά πάσα στιγμή.',
     'tour.s2.t': 'Όρια πλάνου και πρόβλεψη ρυθμού',
     'tour.s2.b': 'Παρακολουθήστε όρια 5 ωρών, εβδομάδας και μήνα με αντίστροφη μέτρηση ανανέωσης και προειδοποιήσεις πρόωρης εξάντλησης. Καρφιτσώστε τα αγαπημένα σας όρια από την καρτέλα Όρια.',
     'tour.s3.t': 'Περίοδοι, σύγκριση και συντομεύσεις',
@@ -927,14 +927,14 @@
     'wn.btn': 'Τι νέο υπάρχει',
     'wn.menu': 'Τι νέο υπάρχει στο {v}',
     'wn.menuSub': 'Βασικές αλλαγές σε αυτή την ενημέρωση',
-    'wn.title': 'Τι νέο υπάρχει στο Tallyo {v}',
+    'wn.title': 'Τι νέο υπάρχει στο Noklo {v}',
     'wn.sub': 'Σημαντικές προσθήκες σε αυτή την έκδοση. Όλα παραμένουν τοπικά στον υπολογιστή σας.',
     'wn.try': 'Δείξε μου →',
     'wn.tour': 'Δείτε την ξενάγηση 6 βημάτων',
     'wn.changelog': 'Πλήρες ιστορικό αλλαγών',
     'wn.close': 'Κατάλαβα',
     'wn.c1.t': 'Αυτόματη ενημέρωση με ένα κλικ',
-    'wn.c1.b': 'Λήψη, επαλήθευση SHA-256 και εγκατάσταση ενημερώσεων απευθείας από το GitHub — συμπεριλαμβανομένου του Windows Portable ZIP διατηρώντας το Tallyo-data.',
+    'wn.c1.b': 'Λήψη, επαλήθευση SHA-256 και εγκατάσταση ενημερώσεων απευθείας από το GitHub — συμπεριλαμβανομένου του Windows Portable ZIP διατηρώντας το AppData.',
     'wn.c2.t': '22 εργαλεία και νόμισμα ανά πλάνο',
     'wn.c2.b': 'Προστέθηκαν τα Cursor, Claude Desktop (Cowork) και Windsurf, καθώς και επιλογέας νομίσματος για κάθε συνδρομητικό πλάνο (PLN, USD, EUR…).',
     'wn.c3.t': 'Πού χάνονται tokens και /compact',
@@ -944,7 +944,7 @@
     'wn.c5.t': 'Επιπλέον προφίλ λογαριασμών',
     'wn.c5.b': 'Προσθέστε επιπλέον φακέλους ρυθμίσεων Claude Code ή Codex (Εργασία / Προσωπικό) για να συνδυάσετε χρήση και όρια πλάνων σε έναν πίνακα.',
     'wn.c6.t': 'Φύλακας πράκτορα (CLI & MCP)',
-    'wn.c6.b': 'Χρησιμοποιήστε τους κωδικούς εξόδου tallyo-cli check σε hooks ή συνδέστε τον διακομιστή stdio MCP ώστε οι πράκτορες να βλέπουν τα ζωντανά όριά σας πριν εκτελεστούν.',
+    'wn.c6.b': 'Χρησιμοποιήστε τους κωδικούς εξόδου noklo-cli check σε hooks ή συνδέστε τον διακομιστή stdio MCP ώστε οι πράκτορες να βλέπουν τα ζωντανά όριά σας πριν εκτελεστούν.',
   };
 
   I.cs = {
@@ -1144,11 +1144,11 @@
     'tools.notFound': 'Na tomto počítači nenalezeno',
     'tools.showAll': 'Zobrazit všechny podporované nástroje',
     'tools.fetchLimits': 'Načítat limity',
-    'tools.fetchLimitsNote': 'Pokud je „Načítat limity“ vypnuto, Tallyo přestane žádat o limity tohoto nástroje a uložené při příští kontrole zahodí.',
+    'tools.fetchLimitsNote': 'Pokud je „Načítat limity“ vypnuto, Noklo přestane žádat o limity tohoto nástroje a uložené při příští kontrole zahodí.',
     'tools.betaNote': 'Čteno z formátu zveřejněného jinými open-source nástroji, zatím neověřeno na reálných datech. Zdají se vám čísla špatná? Založte issue.',
     'sync.title': 'Další počítače',
     'sync.folder': 'Sdílená složka',
-    'sync.note': 'Vyberte složku, kterou sdílejí vaše počítače (OneDrive, Dropbox, Syncthing nebo síťový disk). Každé Tallyo do ní zapisuje svou spotřebu a přičítá ostatní. Nikam jinam se nic neposílá.',
+    'sync.note': 'Vyberte složku, kterou sdílejí vaše počítače (OneDrive, Dropbox, Syncthing nebo síťový disk). Každé Noklo do ní zapisuje svou spotřebu a přičítá ostatní. Nikam jinam se nic neposílá.',
     'sync.pick': 'Vybrat složku',
     'sync.off': 'Přestat sdílet',
     'sync.name': 'Název tohoto počítače',
@@ -1166,25 +1166,25 @@
     'advice.switch': '{from}: využito {pct} %, obnoví se {when}. {to} je na {pct2} %: vhodný čas přepnout.',
     'set.sl': 'Stavový řádek Claude Code',
     'set.slTitle': 'Limity ze stavového řádku',
-    'set.slNote': 'Po každé odpovědi předá Claude Code své 5hodinové a týdenní limity stavovému řádku (Pro, Max a Ultra). Se stavovým řádkem Tallyo tyto limity chodí dál i po vypršení přihlášení. Upraví ~/.claude/settings.json (vedle zůstane záloha); váš stávající stavový řádek se zobrazuje dál.',
+    'set.slNote': 'Po každé odpovědi předá Claude Code své 5hodinové a týdenní limity stavovému řádku (Pro, Max a Ultra). Se stavovým řádkem Noklo tyto limity chodí dál i po vypršení přihlášení. Upraví ~/.claude/settings.json (vedle zůstane záloha); váš stávající stavový řádek se zobrazuje dál.',
     'set.slOn': 'Přidat do Claude Code',
     'set.slOff': 'Odebrat',
     'set.slLast': 'Nainstalováno. Poslední načtení: {t}.',
     'set.slWaiting': 'Nainstalováno. Limity dorazí s další odpovědí v Claude Code.',
     'set.slKeeps': 'Váš stavový řádek dál zobrazuje: {cmd}',
-    'set.slCopy': 'Nainstalováno pro jinou kopii Tallyo. Přidejte znovu, chcete-li použít tuto.',
+    'set.slCopy': 'Nainstalováno pro jinou kopii Noklo. Přidejte znovu, chcete-li použít tuto.',
     'set.alertsNote2': 'Když limit tarifu dosáhne úrovně níže a při překročení rozpočtu.',
     'set.alertAt': 'Upozornit při',
     'set.alertAtNote': '% limitu tarifu, až 4 úrovně oddělené čárkami.',
     'set.keep': 'Uchovávat spotřebu ze smazaných protokolů',
-    'set.keepNote': 'Claude Code maže své protokoly po 30 dnech. Tallyo si uchová spotřebu, kterou obsahovaly, takže „Rok“ a „Celkem“ zůstanou úplné. Vypnuto: tato spotřeba se při příštím skenu odstraní.',
+    'set.keepNote': 'Claude Code maže své protokoly po 30 dnech. Noklo si uchová spotřebu, kterou obsahovaly, takže „Rok“ a „Celkem“ zůstanou úplné. Vypnuto: tato spotřeba se při příštím skenu odstraní.',
     'set.archived': 'Uchované smazané protokoly: {n}',
     'set.archClear': 'Vymazat archiv',
     'set.archSure': 'Klikněte znovu pro vymazání',
     'limits.loginRun': 'Přihlášení vypršelo. Spusťte {cmd} pro jeho obnovení.',
     'limits.unsupported': 'Google už neposkytuje kvóty Gemini CLI pro osobní účty, AI Pro a Ultra. Použijte raději Antigravity.',
     'limits.expired': 'Přihlášení {tool} už není přijímáno. Přihlaste se znovu.',
-    'limits.noLogin': 'Nebylo nalezeno přihlášení {tool}, které by Tallyo mohlo přečíst.',
+    'limits.noLogin': 'Nebylo nalezeno přihlášení {tool}, které by Noklo mohlo přečíst.',
     'limits.busy': 'Služba teď omezuje požadavky; zkusím to znovu za pár minut.',
     'limits.error': 'Služba neodpověděla ({detail}).',
     'limit.loginNote': 'Terminál byl otevřen. Jakmile se {tool} spustí, limity se sem do minuty vrátí.',
@@ -1331,7 +1331,7 @@
     'set.dataNote': 'Vše zůstává v tomto počítači. Nastavení a cache jsou zde:',
     'set.openData': 'Otevřít složku',
     'set.about': 'O aplikaci',
-    'about.version': 'Tallyo {v} (beta)',
+    'about.version': 'Noklo {v} (beta)',
     'about.license': 'Open source, licence MIT.',
     'fx.note': 'Kurzy za 1 USD ({src}, {date}): {rates}',
     'fx.none': 'Směnné kurzy ještě nebyly staženy; částky jsou zobrazeny v USD.',
@@ -1385,7 +1385,7 @@
     'tour.next': 'Další',
     'tour.done': 'Hotovo',
     'tour.s1.t': 'Živá spotřeba a hodnota API',
-    'tour.s1.b': 'Tallyo čte lokální protokoly z 22 AI programovacích nástrojů. Sledujte tokeny, ekvivalent ceny API, úspory z cache a měnu můžete kdykoli změnit.',
+    'tour.s1.b': 'Noklo čte lokální protokoly z 22 AI programovacích nástrojů. Sledujte tokeny, ekvivalent ceny API, úspory z cache a měnu můžete kdykoli změnit.',
     'tour.s2.t': 'Limity tarifů a předpověď tempa',
     'tour.s2.b': 'Sledujte 5hodinové, týdenní a měsíční kvóty s odpočtem obnovení a varováním při předčasném vyčerpání. Oblíbené limity připněte na kartě Limity.',
     'tour.s3.t': 'Období, srovnání a zkratky',
@@ -1399,14 +1399,14 @@
     'wn.btn': 'Co je nového',
     'wn.menu': 'Co je nového v {v}',
     'wn.menuSub': 'Hlavní změny v této aktualizaci',
-    'wn.title': 'Co je nového v Tallyo {v}',
+    'wn.title': 'Co je nového v Noklo {v}',
     'wn.sub': 'Novinky přidané v této verzi. Vše zůstává lokálně ve vašem počítači.',
     'wn.try': 'Ukázat →',
     'wn.tour': 'Projít 6krokovou prohlídku',
     'wn.changelog': 'Úplný seznam změn',
     'wn.close': 'Rozumím',
     'wn.c1.t': 'Aktualizace jedním kliknutím',
-    'wn.c1.b': 'Stáhněte, ověřte SHA-256 a nainstalujte aktualizace přímo z GitHubu — včetně Windows Portable ZIP se zachováním Tallyo-data.',
+    'wn.c1.b': 'Stáhněte, ověřte SHA-256 a nainstalujte aktualizace přímo z GitHubu — včetně Windows Portable ZIP se zachováním AppData.',
     'wn.c2.t': '22 nástrojů a měna pro každý tarif',
     'wn.c2.b': 'Přidány Cursor, Claude Desktop (Cowork) a Windsurf, plus výběr měny pro každé předplatné (PLN, USD, EUR…).',
     'wn.c3.t': 'Kde unikají tokeny a /compact',
@@ -1416,7 +1416,7 @@
     'wn.c5.t': 'Další profily účtů',
     'wn.c5.b': 'Přidejte další konfigurační složky Claude Code nebo Codex (Práce / Osobní) a spojte spotřebu i limity tarifů v jednom přehledu.',
     'wn.c6.t': 'Hlídač agentů (CLI a MCP)',
-    'wn.c6.b': 'Použijte návratové kódy tallyo-cli check v hookách nebo připojte stdio MCP server, aby agenti před spuštěním viděli živé limity.',
+    'wn.c6.b': 'Použijte návratové kódy noklo-cli check v hookách nebo připojte stdio MCP server, aby agenti před spuštěním viděli živé limity.',
   };
 
   I.hu = {
@@ -1616,11 +1616,11 @@
     'tools.notFound': 'Nem található ezen a számítógépen',
     'tools.showAll': 'Minden támogatott eszköz megjelenítése',
     'tools.fetchLimits': 'Korlátok lekérése',
-    'tools.fetchLimitsNote': 'Ha a „Korlátok lekérése” ki van kapcsolva, a Tallyo nem kéri le többé az adott eszköz korlátait, és a következő ellenőrzéskor törli a mentetteket.',
+    'tools.fetchLimitsNote': 'Ha a „Korlátok lekérése” ki van kapcsolva, a Noklo nem kéri le többé az adott eszköz korlátait, és a következő ellenőrzéskor törli a mentetteket.',
     'tools.betaNote': 'Más nyílt forrású mérők által közzétett formátum alapján olvasva, valós adatokkal még nincs ellenőrizve. Hibásnak tűnnek a számok? Nyiss egy issue-t.',
     'sync.title': 'Más számítógépek',
     'sync.folder': 'Megosztott mappa',
-    'sync.note': 'Válassz egy mappát, amelyet a gépeid megosztanak (OneDrive, Dropbox, Syncthing vagy hálózati meghajtó). Minden Tallyo oda írja a saját használatát, és hozzáadja a többiekét. Sehova máshova nem küld semmit.',
+    'sync.note': 'Válassz egy mappát, amelyet a gépeid megosztanak (OneDrive, Dropbox, Syncthing vagy hálózati meghajtó). Minden Noklo oda írja a saját használatát, és hozzáadja a többiekét. Sehova máshova nem küld semmit.',
     'sync.pick': 'Mappa választása',
     'sync.off': 'Megosztás leállítása',
     'sync.name': 'A számítógép neve',
@@ -1638,25 +1638,25 @@
     'advice.switch': '{from}: {pct}% felhasználva, megújul: {when}. {to}: {pct2}% — jó alkalom váltani.',
     'set.sl': 'Claude Code állapotsor',
     'set.slTitle': 'Korlátok az állapotsorból',
-    'set.slNote': 'Minden válasz után a Claude Code átadja az 5 órás és heti korlátait az állapotsornak (Pro, Max és Ultra). A Tallyo állapotsorával ezek a korlátok akkor is érkeznek, ha a bejelentkezés lejárt. Módosítja a ~/.claude/settings.json fájlt (biztonsági másolat készül mellé); a meglévő állapotsorod továbbra is megjelenik.',
+    'set.slNote': 'Minden válasz után a Claude Code átadja az 5 órás és heti korlátait az állapotsornak (Pro, Max és Ultra). A Noklo állapotsorával ezek a korlátok akkor is érkeznek, ha a bejelentkezés lejárt. Módosítja a ~/.claude/settings.json fájlt (biztonsági másolat készül mellé); a meglévő állapotsorod továbbra is megjelenik.',
     'set.slOn': 'Hozzáadás a Claude Code-hoz',
     'set.slOff': 'Eltávolítás',
     'set.slLast': 'Telepítve. Utolsó mérés: {t}.',
     'set.slWaiting': 'Telepítve. A korlátok a következő Claude Code válasszal érkeznek.',
     'set.slKeeps': 'Az állapotsorod továbbra is mutatja: {cmd}',
-    'set.slCopy': 'Egy másik Tallyo példányhoz van telepítve. Add hozzá újra, hogy ezt használd.',
+    'set.slCopy': 'Egy másik Noklo példányhoz van telepítve. Add hozzá újra, hogy ezt használd.',
     'set.alertsNote2': 'Amikor egy csomagkorlát elér egy alábbi szintet, illetve költségkeret-túllépéskor.',
     'set.alertAt': 'Figyelmeztetés itt:',
     'set.alertAtNote': '% a csomagkorlátból, legfeljebb 4 szint, vesszővel elválasztva.',
     'set.keep': 'Törölt naplók használatának megőrzése',
-    'set.keepNote': 'A Claude Code 30 nap után törli a naplóit. A Tallyo megőrzi a bennük lévő használatot, így az „Év” és az „Összes” teljes marad. Kikapcsolva: ez a használat a következő vizsgálatkor eltűnik.',
+    'set.keepNote': 'A Claude Code 30 nap után törli a naplóit. A Noklo megőrzi a bennük lévő használatot, így az „Év” és az „Összes” teljes marad. Kikapcsolva: ez a használat a következő vizsgálatkor eltűnik.',
     'set.archived': 'Megőrzött törölt naplók: {n}',
     'set.archClear': 'Archívum ürítése',
     'set.archSure': 'Kattints újra az ürítéshez',
     'limits.loginRun': 'A bejelentkezés lejárt. Futtasd a {cmd} parancsot a frissítéshez.',
     'limits.unsupported': 'A Google már nem ad ki Gemini CLI kvótákat személyes, AI Pro és Ultra fiókokhoz. Használd inkább az Antigravity-t.',
     'limits.expired': 'A(z) {tool} bejelentkezés már nem érvényes. Jelentkezz be újra.',
-    'limits.noLogin': 'Nem található olyan {tool} bejelentkezés, amelyet a Tallyo el tud olvasni.',
+    'limits.noLogin': 'Nem található olyan {tool} bejelentkezés, amelyet a Noklo el tud olvasni.',
     'limits.busy': 'A szolgáltatás jelenleg korlátozza a kéréseket; pár perc múlva újra próbáljuk.',
     'limits.error': 'A szolgáltatás nem válaszolt ({detail}).',
     'limit.loginNote': 'Megnyílt a terminál. Miután a(z) {tool} elindul, a korlátok egy percen belül visszatérnek ide.',
@@ -1803,7 +1803,7 @@
     'set.dataNote': 'Minden ezen a gépen marad. A beállítások és a cache itt találhatók:',
     'set.openData': 'Mappa megnyitása',
     'set.about': 'Névjegy',
-    'about.version': 'Tallyo {v} (béta)',
+    'about.version': 'Noklo {v} (béta)',
     'about.license': 'Nyílt forráskódú, MIT licenc.',
     'fx.note': 'Árfolyamok 1 USD-re ({src}, {date}): {rates}',
     'fx.none': 'Az árfolyamok még nem töltődtek le; az összegek USD-ben jelennek meg.',
@@ -1857,7 +1857,7 @@
     'tour.next': 'Tovább',
     'tour.done': 'Kész',
     'tour.s1.t': 'Élő használat és API-érték',
-    'tour.s1.b': 'A Tallyo 22 AI kódoló eszköz helyi naplóit olvassa. Lásd a tokeneket, az API-egyenértékű költséget, a cache-megtakarítást, és válts pénznemet bármikor.',
+    'tour.s1.b': 'A Noklo 22 AI kódoló eszköz helyi naplóit olvassa. Lásd a tokeneket, az API-egyenértékű költséget, a cache-megtakarítást, és válts pénznemet bármikor.',
     'tour.s2.t': 'Csomagkorlátok és ütemelőrejelzés',
     'tour.s2.b': 'Kövesd az 5 órás, heti és havi kvótákat megújulási visszaszámlálással és korai kimerülési figyelmeztetéssel. Tűzd ki a kedvenc korlátokat a Korlátok fülön.',
     'tour.s3.t': 'Időszakok, összevetés és gyorsbillentyűk',
@@ -1871,14 +1871,14 @@
     'wn.btn': 'Újdonságok',
     'wn.menu': 'Újdonságok: {v}',
     'wn.menuSub': 'A frissítés legfontosabb változásai',
-    'wn.title': 'A Tallyo {v} újdonságai',
+    'wn.title': 'A Noklo {v} újdonságai',
     'wn.sub': 'Ebben a kiadásban megjelent főbb fejlesztések. Minden helyben marad a gépeden.',
     'wn.try': 'Mutasd →',
     'wn.tour': '6 lépéses bemutató indítása',
     'wn.changelog': 'Teljes változásnapló',
     'wn.close': 'Értem',
     'wn.c1.t': 'Egykattintásos önfrissítő',
-    'wn.c1.b': 'Töltsd le, ellenőrizd SHA-256-tal, és telepítsd a frissítéseket közvetlenül a GitHubról — beleértve a Windows Portable ZIP-et a Tallyo-data megőrzésével.',
+    'wn.c1.b': 'Töltsd le, ellenőrizd SHA-256-tal, és telepítsd a frissítéseket közvetlenül a GitHubról — beleértve a Windows Portable ZIP-et a AppData megőrzésével.',
     'wn.c2.t': '22 eszköz és csomagonkénti pénznem',
     'wn.c2.b': 'Bekerült a Cursor, a Claude Desktop (Cowork) és a Windsurf, valamint pénznemválasztó minden előfizetési csomaghoz (PLN, USD, EUR…).',
     'wn.c3.t': 'Tokenszivárgás és /compact',
@@ -1888,7 +1888,7 @@
     'wn.c5.t': 'További fiókprofilok',
     'wn.c5.b': 'Adj hozzá extra Claude Code vagy Codex konfigurációs mappákat (Munka / Személyes) a használat és a csomagkorlátok egyetlen műszerfalon való egyesítéséhez.',
     'wn.c6.t': 'Ügynökvédelem (CLI és MCP)',
-    'wn.c6.b': 'Használd a tallyo-cli check kilépési kódjait hookokban, vagy csatlakoztasd a stdio MCP szervert, hogy az ügynökök futás előtt lássák az élő korlátokat.',
+    'wn.c6.b': 'Használd a noklo-cli check kilépési kódjait hookokban, vagy csatlakoztasd a stdio MCP szervert, hogy az ügynökök futás előtt lássák az élő korlátokat.',
   };
 
   I.da = {
@@ -2088,11 +2088,11 @@
     'tools.notFound': 'Ikke fundet på denne computer',
     'tools.showAll': 'Vis alle understøttede værktøjer',
     'tools.fetchLimits': 'Hent grænser',
-    'tools.fetchLimitsNote': 'Med „Hent grænser“ slået fra stopper Tallyo med at bede om det værktøjs grænser og sletter de gemte ved næste tjek.',
+    'tools.fetchLimitsNote': 'Med „Hent grænser“ slået fra stopper Noklo med at bede om det værktøjs grænser og sletter de gemte ved næste tjek.',
     'tools.betaNote': 'Læst ud fra formatet udgivet af andre open source-trackere, endnu ikke tjekket mod rigtige data. Ser tallene forkerte ud? Opret et issue.',
     'sync.title': 'Andre computere',
     'sync.folder': 'Delt mappe',
-    'sync.note': 'Vælg en mappe, som dine computere deler (OneDrive, Dropbox, Syncthing eller et netværksdrev). Hver Tallyo skriver sit eget forbrug der og lægger de andres til. Intet sendes andre steder hen.',
+    'sync.note': 'Vælg en mappe, som dine computere deler (OneDrive, Dropbox, Syncthing eller et netværksdrev). Hver Noklo skriver sit eget forbrug der og lægger de andres til. Intet sendes andre steder hen.',
     'sync.pick': 'Vælg mappe',
     'sync.off': 'Stop deling',
     'sync.name': 'Denne computers navn',
@@ -2110,25 +2110,25 @@
     'advice.switch': '{from}: {pct}% brugt, fornyes {when}. {to} er på {pct2}%: et godt tidspunkt at skifte.',
     'set.sl': 'Claude Code-statuslinje',
     'set.slTitle': 'Grænser fra statuslinjen',
-    'set.slNote': 'Efter hvert svar giver Claude Code sine 5-timers og ugentlige grænser til statuslinjen (Pro, Max og Ultra). Med Tallyos statuslinje indsat kommer disse grænser stadig, selv når dit login er udløbet. Dette ændrer ~/.claude/settings.json (en sikkerhedskopi gemmes ved siden af); din eksisterende statuslinje vises stadig.',
+    'set.slNote': 'Efter hvert svar giver Claude Code sine 5-timers og ugentlige grænser til statuslinjen (Pro, Max og Ultra). Med Noklos statuslinje indsat kommer disse grænser stadig, selv når dit login er udløbet. Dette ændrer ~/.claude/settings.json (en sikkerhedskopi gemmes ved siden af); din eksisterende statuslinje vises stadig.',
     'set.slOn': 'Tilføj til Claude Code',
     'set.slOff': 'Fjern',
     'set.slLast': 'Installeret. Seneste måling: {t}.',
     'set.slWaiting': 'Installeret. Grænserne kommer med næste svar i Claude Code.',
     'set.slKeeps': 'Din statuslinje viser stadig: {cmd}',
-    'set.slCopy': 'Installeret til en anden kopi af Tallyo. Tilføj igen for at bruge denne.',
+    'set.slCopy': 'Installeret til en anden kopi af Noklo. Tilføj igen for at bruge denne.',
     'set.alertsNote2': 'Når en abonnementsgrænse når et niveau nedenfor, og når et budget overskrides.',
     'set.alertAt': 'Advar ved',
     'set.alertAtNote': '% af en abonnementsgrænse, op til 4 niveauer, adskilt af komma.',
     'set.keep': 'Behold forbrug fra slettede logfiler',
-    'set.keepNote': 'Claude Code sletter sine logfiler efter 30 dage. Tallyo gemmer forbruget i dem, så „År“ og „Al tid“ forbliver komplette. Fra: det forbrug fjernes ved næste scanning.',
+    'set.keepNote': 'Claude Code sletter sine logfiler efter 30 dage. Noklo gemmer forbruget i dem, så „År“ og „Al tid“ forbliver komplette. Fra: det forbrug fjernes ved næste scanning.',
     'set.archived': 'Gemte slettede logfiler: {n}',
     'set.archClear': 'Ryd arkiv',
     'set.archSure': 'Klik igen for at rydde',
     'limits.loginRun': 'Login udløbet. Kør {cmd} for at opdatere det.',
     'limits.unsupported': 'Google leverer ikke længere Gemini CLI-kvoter til personlige, AI Pro- og Ultra-konti. Brug Antigravity i stedet.',
     'limits.expired': '{tool}-login accepteres ikke længere. Log ind igen.',
-    'limits.noLogin': 'Intet {tool}-login, som Tallyo kan læse, blev fundet.',
+    'limits.noLogin': 'Intet {tool}-login, som Noklo kan læse, blev fundet.',
     'limits.busy': 'Tjenesten begrænser forespørgsler lige nu; prøver igen om få minutter.',
     'limits.error': 'Tjenesten svarede ikke ({detail}).',
     'limit.loginNote': 'Terminal åbnet. Når {tool} starter, kommer grænserne tilbage her inden for et minut.',
@@ -2275,7 +2275,7 @@
     'set.dataNote': 'Alt bliver på denne computer. Indstillinger og cache ligger her:',
     'set.openData': 'Åbn mappe',
     'set.about': 'Om',
-    'about.version': 'Tallyo {v} (beta)',
+    'about.version': 'Noklo {v} (beta)',
     'about.license': 'Open source, MIT-licens.',
     'fx.note': 'Kurser pr. 1 USD ({src}, {date}): {rates}',
     'fx.none': 'Valutakurser er ikke hentet endnu; beløb vises i USD.',
@@ -2329,7 +2329,7 @@
     'tour.next': 'Næste',
     'tour.done': 'Færdig',
     'tour.s1.t': 'Live forbrug og API-værdi',
-    'tour.s1.b': 'Tallyo læser lokale logfiler fra 22 AI-kodeværktøjer. Se tokens, API-ækvivalent pris, cache-besparelser og skift valuta når som helst.',
+    'tour.s1.b': 'Noklo læser lokale logfiler fra 22 AI-kodeværktøjer. Se tokens, API-ækvivalent pris, cache-besparelser og skift valuta når som helst.',
     'tour.s2.t': 'Abonnementsgrænser og tempoprognose',
     'tour.s2.b': 'Følg 5-timers, ugentlige og månedlige kvoter med nedtælling til fornyelse og advarsler, når du løber tør tidligt. Fastgør favoritgrænser fra fanen Grænser.',
     'tour.s3.t': 'Perioder, sammenligning og genveje',
@@ -2343,14 +2343,14 @@
     'wn.btn': 'Nyheder',
     'wn.menu': 'Nyheder i {v}',
     'wn.menuSub': 'Vigtigste ændringer i denne opdatering',
-    'wn.title': 'Nyheder i Tallyo {v}',
+    'wn.title': 'Nyheder i Noklo {v}',
     'wn.sub': 'Højdepunkter i denne udgivelse. Alt forbliver lokalt på din computer.',
     'wn.try': 'Vis mig →',
     'wn.tour': 'Tag rundvisningen i 6 trin',
     'wn.changelog': 'Fuld ændringslog',
     'wn.close': 'Forstået',
     'wn.c1.t': 'Et-kliks selvopdatering',
-    'wn.c1.b': 'Download, verificer SHA-256 og installer opdateringer direkte fra GitHub — inklusiv Windows Portable ZIP mens Tallyo-data bevares.',
+    'wn.c1.b': 'Download, verificer SHA-256 og installer opdateringer direkte fra GitHub — inklusiv Windows Portable ZIP mens AppData bevares.',
     'wn.c2.t': '22 værktøjer og valuta pr. abonnement',
     'wn.c2.b': 'Tilføjede Cursor, Claude Desktop (Cowork) og Windsurf samt en valutavælger for hvert abonnement (PLN, USD, EUR…).',
     'wn.c3.t': 'Hvor tokens siver og /compact',
@@ -2360,7 +2360,7 @@
     'wn.c5.t': 'Ekstra kontoprofiler',
     'wn.c5.b': 'Tilføj ekstra Claude Code- eller Codex-konfigurationsmapper (Arbejde / Privat) for at samle forbrug og abonnementsgrænser i ét dashboard.',
     'wn.c6.t': 'Agentvagt (CLI & MCP)',
-    'wn.c6.b': 'Brug tallyo-cli check exitkoder i hooks eller forbind stdio MCP-serveren, så agenter ser dine live grænser før kørsel.',
+    'wn.c6.b': 'Brug noklo-cli check exitkoder i hooks eller forbind stdio MCP-serveren, så agenter ser dine live grænser før kørsel.',
   };
   Object.assign(I.ro, {"set.tabGeneral":"General","set.tabAlerts":"Alerte și HUD","set.tabIntegrations":"Integrări","set.autoCur":"Potrivește moneda cu limba","set.autoCurNote":"Schimbă automat moneda pentru limbile cu o singură monedă sau întreabă când acoperă mai multe țări.","cur.promptTitle":"Alege o monedă pentru {lang}","cur.promptSub":"Această limbă este folosită în mai multe țări. Alege moneda globală sau păstrează {cur}.","cur.keep":"Păstrează {cur}","cur.autoSwitched":"Monedă schimbată în {cur}","cur.manage":"Setări monedă și buget →"});
   Object.assign(I.el, {"set.tabGeneral":"Γενικά","set.tabAlerts":"Ειδοποιήσεις & HUD","set.tabIntegrations":"Ενσωματώσεις","set.autoCur":"Αντιστοίχιση νομίσματος με γλώσσα","set.autoCurNote":"Αλλάζει αυτόματα το νόμισμα για γλώσσες με ένα νόμισμα ή ρωτά όταν καλύπτει πολλές χώρες.","cur.promptTitle":"Επιλέξτε νόμισμα για {lang}","cur.promptSub":"Αυτή η γλώσσα χρησιμοποιείται σε πολλές χώρες. Επιλέξτε το καθολικό νόμισμα ή κρατήστε {cur}.","cur.keep":"Διατήρηση {cur}","cur.autoSwitched":"Το νόμισμα άλλαξε σε {cur}","cur.manage":"Ρυθμίσεις νομίσματος και προϋπολογισμού →"});
@@ -2387,4 +2387,54 @@
   Object.assign(I.cs, {"hud.tool":"Ikona nástroje","hud.source":"Zdroj dat","hud.preview":"Náhled"});
   Object.assign(I.hu, {"hud.tool":"Eszköz ikon","hud.source":"Adatforrás","hud.preview":"Előnézet"});
   Object.assign(I.da, {"hud.tool":"Værktøjsikon","hud.source":"Datakilde","hud.preview":"Forhåndsvisning"});
+  Object.assign(I.en, {"set.changeDataDir":"Change folder","set.resetDataDir":"Reset to default","set.dataMoved":"Data folder changed — restarting Noklo…","wn.c1.b":"Download, verify SHA-256, and install updates straight from GitHub — including standalone Windows updates while keeping your data safe in AppData."});
+  Object.assign(I.pl, {"set.changeDataDir":"Zmień folder","set.resetDataDir":"Przywróć domyślny","set.dataMoved":"Folder danych zmieniony — restartuję Noklo…","wn.c1.b":"Pobieranie, weryfikacja SHA-256 i instalacja wprost z GitHuba — także w wersji samodzielnej na Windows z zachowaniem danych w AppData."});
+  Object.assign(I.de, {"set.changeDataDir":"Ordner ändern","set.resetDataDir":"Standard wiederherstellen","set.dataMoved":"Datenordner geändert — Noklo wird neu gestartet…","wn.c1.b":"Updates direkt von GitHub laden, per SHA-256 prüfen und installieren — auch als eigenständige Windows-Version mit sicheren Daten in AppData."});
+  Object.assign(I.es, {"set.changeDataDir":"Cambiar carpeta","set.resetDataDir":"Restablecer predeterminada","set.dataMoved":"Carpeta de datos cambiada — reiniciando Noklo…","wn.c1.b":"Descarga, verifica SHA-256 e instala actualizaciones desde GitHub, también en la versión independiente de Windows manteniendo tus datos en AppData."});
+  Object.assign(I.fr, {"set.changeDataDir":"Changer de dossier","set.resetDataDir":"Rétablir par défaut","set.dataMoved":"Dossier de données modifié — redémarrage de Noklo…","wn.c1.b":"Téléchargez, vérifiez SHA-256 et installez les mises à jour depuis GitHub, y compris la version Windows autonome avec vos données en sécurité dans AppData."});
+  Object.assign(I.pt, {"set.changeDataDir":"Alterar pasta","set.resetDataDir":"Restaurar padrão","set.dataMoved":"Pasta de dados alterada — reiniciando o Noklo…","wn.c1.b":"Baixe, verifique SHA-256 e instale atualizações direto do GitHub, inclusive na versão independente para Windows mantendo seus dados em AppData."});
+  Object.assign(I.zh, {"set.changeDataDir":"更改文件夹","set.resetDataDir":"恢复默认","set.dataMoved":"数据文件夹已更改 — 正在重启 Noklo…","wn.c1.b":"直接从 GitHub 下载、校验 SHA-256 并安装更新 — 包括 Windows 独立版，同时将你的数据安全保留在 AppData 中。"});
+  Object.assign(I.ja, {"set.changeDataDir":"フォルダーを変更","set.resetDataDir":"既定に戻す","set.dataMoved":"データフォルダーを変更しました — Noklo を再起動しています…","wn.c1.b":"GitHub から更新を直接ダウンロード・SHA-256 検証・インストール。Windows スタンドアロン版でもデータは AppData に安全に保持されます。"});
+  Object.assign(I.ko, {"set.changeDataDir":"폴더 변경","set.resetDataDir":"기본값으로 재설정","set.dataMoved":"데이터 폴더 변경됨 — Noklo 다시 시작 중…","wn.c1.b":"GitHub에서 업데이트를 직접 다운로드·SHA-256 검증·설치합니다. Windows 단독 실행 버전에서도 데이터는 AppData에 안전하게 유지됩니다."});
+  Object.assign(I.ru, {"set.changeDataDir":"Сменить папку","set.resetDataDir":"Сбросить по умолчанию","set.dataMoved":"Папка данных изменена — перезапуск Noklo…","wn.c1.b":"Загрузка, проверка SHA-256 и установка обновлений прямо с GitHub — включая автономную версию для Windows с сохранением данных в AppData."});
+  Object.assign(I.it, {"set.changeDataDir":"Cambia cartella","set.resetDataDir":"Ripristina predefinita","set.dataMoved":"Cartella dati modificata — riavvio di Noklo…","wn.c1.b":"Scarica, verifica SHA-256 e installa gli aggiornamenti da GitHub, anche nella versione autonoma per Windows mantenendo i dati al sicuro in AppData."});
+  Object.assign(I.nl, {"set.changeDataDir":"Map wijzigen","set.resetDataDir":"Standaard herstellen","set.dataMoved":"Gegevensmap gewijzigd — Noklo wordt opnieuw gestart…","wn.c1.b":"Download, controleer SHA-256 en installeer updates rechtstreeks vanaf GitHub — ook de zelfstandige Windows-versie met je gegevens veilig in AppData."});
+  Object.assign(I.tr, {"set.changeDataDir":"Klasörü değiştir","set.resetDataDir":"Varsayılana dön","set.dataMoved":"Veri klasörü değiştirildi — Noklo yeniden başlatılıyor…","wn.c1.b":"Güncellemeleri doğrudan GitHub’dan indir, SHA-256 doğrula ve kur — verilerin AppData içinde güvenle kalır."});
+  Object.assign(I.uk, {"set.changeDataDir":"Змінити теку","set.resetDataDir":"Скинути за замовчуванням","set.dataMoved":"Теку даних змінено — перезапуск Noklo…","wn.c1.b":"Завантаження, перевірка SHA-256 і встановлення оновлень просто з GitHub — зокрема в автономній версії для Windows зі збереженням даних в AppData."});
+  Object.assign(I.id, {"set.changeDataDir":"Ubah folder","set.resetDataDir":"Kembalikan ke default","set.dataMoved":"Folder data diubah — memulai ulang Noklo…","wn.c1.b":"Unduh, verifikasi SHA-256, dan pasang pembaruan langsung dari GitHub — termasuk versi Windows mandiri dengan data tetap aman di AppData."});
+  Object.assign(I.vi, {"set.changeDataDir":"Đổi thư mục","set.resetDataDir":"Đặt lại mặc định","set.dataMoved":"Đã đổi thư mục dữ liệu — đang khởi động lại Noklo…","wn.c1.b":"Tải xuống, kiểm tra SHA-256 và cài đặt bản cập nhật trực tiếp từ GitHub — kể cả bản Windows độc lập trong khi giữ an toàn dữ liệu trong AppData."});
+  Object.assign(I.th, {"set.changeDataDir":"เปลี่ยนโฟลเดอร์","set.resetDataDir":"คืนค่าเริ่มต้น","set.dataMoved":"เปลี่ยนโฟลเดอร์ข้อมูลแล้ว — กำลังรีสตาร์ต Noklo…","wn.c1.b":"ดาวน์โหลด ตรวจสอบ SHA-256 และติดตั้งอัปเดตตรงจาก GitHub พร้อมเก็บข้อมูลของคุณไว้อย่างปลอดภัยใน AppData"});
+  Object.assign(I.hi, {"set.changeDataDir":"फ़ोल्डर बदलें","set.resetDataDir":"डिफ़ॉल्ट पर रीसेट करें","set.dataMoved":"डेटा फ़ोल्डर बदल गया — Noklo पुनः प्रारंभ हो रहा है…","wn.c1.b":"सीधे GitHub से अपडेट डाउनलोड, SHA-256 सत्यापन और इंस्टॉल करें — आपका डेटा AppData में सुरक्षित रहता है।"});
+  Object.assign(I['zh-TW'], {"set.changeDataDir":"變更資料夾","set.resetDataDir":"重設為預設值","set.dataMoved":"已變更資料夾 — 正在重新啟動 Noklo…","wn.c1.b":"直接從 GitHub 下載、驗證 SHA-256 並安裝更新 — 獨立版 Windows 也會將資料安全保留在 AppData 中。"});
+  Object.assign(I.sv, {"set.changeDataDir":"Byt mapp","set.resetDataDir":"Återställ standard","set.dataMoved":"Datamapp ändrad — startar om Noklo…","wn.c1.b":"Ladda ner, verifiera SHA-256 och installera uppdateringar direkt från GitHub — med dina data säkert kvar i AppData."});
+  Object.assign(I.ar, {"set.changeDataDir":"تغيير المجلد","set.resetDataDir":"إعادة التعيين للافتراضي","set.dataMoved":"تم تغيير مجلد البيانات — جارٍ إعادة تشغيل Noklo…","wn.c1.b":"تنزيل التحديثات والتحقق من SHA-256 وتثبيتها مباشرةً من GitHub مع بقاء بياناتك آمنة في AppData."});
+  Object.assign(I.fa, {"set.changeDataDir":"تغییر پوشه","set.resetDataDir":"بازنشانی به پیش‌فرض","set.dataMoved":"پوشه داده‌ها تغییر کرد — در حال راه‌اندازی مجدد Noklo…","wn.c1.b":"دانلود، بررسی SHA-256 و نصب به‌روزرسانی‌ها مستقیماً از GitHub با حفظ ایمن داده‌های شما در AppData."});
+  Object.assign(I.ur, {"set.changeDataDir":"فولڈر تبدیل کریں","set.resetDataDir":"ڈیفالٹ پر ری سیٹ کریں","set.dataMoved":"ڈیٹا فولڈر تبدیل ہو گیا — Noklo دوبارہ شروع ہو رہا ہے…","wn.c1.b":"براہ راست GitHub سے اپ ڈیٹس ڈاؤن لوڈ، SHA-256 تصدیق اور انسٹال کریں — آپ کا ڈیٹا AppData میں محفوظ رہتا ہے۔"});
+  Object.assign(I.he, {"set.changeDataDir":"שנה תיקייה","set.resetDataDir":"אפס לברירת מחדל","set.dataMoved":"תיקיית הנתונים שונתה — Noklo מופעל מחדש…","wn.c1.b":"הורדה, אימות SHA-256 והתקנת עדכונים ישירות מ-GitHub תוך שמירת הנתונים בבטחה ב-AppData."});
+  Object.assign(I.az, {"set.changeDataDir":"Qovluğu dəyiş","set.resetDataDir":"Standarta qaytar","set.dataMoved":"Məlumat qovluğu dəyişdirildi — Noklo yenidən başlayır…","wn.c1.b":"Yeniləmələri birbaşa GitHub-dan endirin, SHA-256 yoxlayın və quraşdırın — məlumatlarınız AppData-da təhlükəsiz qalır."});
+  Object.assign(I.bn, {"set.changeDataDir":"ফোল্ডার পরিবর্তন করুন","set.resetDataDir":"ডিফল্টে রিসেট করুন","set.dataMoved":"ডেটা ফোল্ডার পরিবর্তিত হয়েছে — Noklo পুনরায় চালু হচ্ছে…","wn.c1.b":"সরাসরি GitHub থেকে আপডেট ডাউনলোড, SHA-256 যাচাই ও ইনস্টল করুন — আপনার ডেটা AppData-তে নিরাপদ থাকে।"});
+  Object.assign(I.mr, {"set.changeDataDir":"फोल्डर बदला","set.resetDataDir":"डीफॉल्टवर रीसेट करा","set.dataMoved":"डेटा फोल्डर बदलले — Noklo पुन्हा सुरू होत आहे…","wn.c1.b":"थेट GitHub वरून अपडेट्स डाउनलोड, SHA-256 पडताळणी आणि इन्स्टॉल करा — तुमचा डेटा AppData मध्ये सुरक्षित राहतो."});
+  Object.assign(I.te, {"set.changeDataDir":"ఫోల్డర్ మార్చండి","set.resetDataDir":"డిఫాల్ట్‌కు రీసెట్ చేయండి","set.dataMoved":"డేటా ఫోల్డర్ మారింది — Noklo పునఃప్రారంభమవుతోంది…","wn.c1.b":"GitHub నుండి నేరుగా అప్‌డేట్‌లను డౌన్‌లోడ్, SHA-256 ధృవీకరణ మరియు ఇన్‌స్టాల్ చేయండి — మీ డేటా AppDataలో సురక్షితంగా ఉంటుంది."});
+  Object.assign(I.ta, {"set.changeDataDir":"கோப்புறையை மாற்று","set.resetDataDir":"இயல்புநிலைக்கு மீட்டமை","set.dataMoved":"தரவுக் கோப்புறை மாற்றப்பட்டது — Noklo மீண்டும் தொடங்குகிறது…","wn.c1.b":"GitHub இலிருந்து நேரடியாகப் புதுப்பிப்புகளைப் பதிவிறக்கம், SHA-256 சரிபார்ப்பு மற்றும் நிறுவல் செய்யவும் — உங்கள் தரவு AppData-இல் பாதுகாப்பாக இருக்கும்."});
+  Object.assign(I.pa, {"set.changeDataDir":"ਫੋਲਡਰ ਬਦਲੋ","set.resetDataDir":"ਡਿਫਾਲਟ ਤੇ ਰੀਸੈੱਟ ਕਰੋ","set.dataMoved":"ਡਾਟਾ ਫੋਲਡਰ ਬਦਲਿਆ ਗਿਆ — Noklo ਮੁੜ ਸ਼ੁਰੂ ਹੋ ਰਿਹਾ ਹੈ…","wn.c1.b":"GitHub ਤੋਂ ਸਿੱਧਾ ਅੱਪਡੇਟ ਡਾਊਨਲੋਡ, SHA-256 ਜਾਂਚ ਅਤੇ ਇੰਸਟਾਲ ਕਰੋ — ਤੁਹਾਡਾ ਡਾਟਾ AppData ਵਿੱਚ ਸੁਰੱਖਿਅਤ ਰਹਿੰਦਾ ਹੈ।"});
+  Object.assign(I.gu, {"set.changeDataDir":"ફોલ્ડર બદલો","set.resetDataDir":"ડિફોલ્ટ પર રીસેટ કરો","set.dataMoved":"ડેટા ફોલ્ડર બદલાયું — Noklo ફરી શરૂ થઈ રહ્યું છે…","wn.c1.b":"સીધા GitHub પરથી અપડેટ્સ ડાઉનલોડ, SHA-256 ચકાસો અને ઇન્સ્ટોલ કરો — તમારો ડેટા AppData માં સુરક્ષિત રહે છે."});
+  Object.assign(I.kn, {"set.changeDataDir":"ಫೋಲ್ಡರ್ ಬದಲಾಯಿಸಿ","set.resetDataDir":"ಡೀಫಾಲ್ಟ್‌ಗೆ ಮರುಹೊಂದಿಸಿ","set.dataMoved":"ಡೇಟಾ ಫೋಲ್ಡರ್ ಬದಲಾಗಿದೆ — Noklo ಮರುಪ್ರಾರಂಭವಾಗುತ್ತಿದೆ…","wn.c1.b":"ನೇರವಾಗಿ GitHub ನಿಂದ ಅಪ್‌ಡೇಟ್‌ಗಳನ್ನು ಡೌನ್‌ಲೋಡ್, SHA-256 ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಸ್ಥಾಪಿಸಿ — ನಿಮ್ಮ ಡೇಟಾ AppData ನಲ್ಲಿ ಸುರಕ್ಷಿತವಾಗಿರುತ್ತದೆ."});
+  Object.assign(I.ml, {"set.changeDataDir":"ഫോൾഡർ മാറ്റുക","set.resetDataDir":"സ്ഥിരസ്ഥിതിയിലേക്ക് പുനഃസജ്ജമാക്കുക","set.dataMoved":"ഡാറ്റ ഫോൾഡർ മാറ്റി — Noklo പുനരാരംഭിക്കുന്നു…","wn.c1.b":"GitHub-ൽ നിന്ന് നേരിട്ട് അപ്‌ഡേറ്റുകൾ ഡൗൺലോഡ്, SHA-256 പരിശോധന, ഇൻസ്റ്റാൾ — നിങ്ങളുടെ ഡാറ്റ AppData-ൽ സുരക്ഷിതമായിരിക്കും."});
+  Object.assign(I.ne, {"set.changeDataDir":"फोल्डर बदल्नुहोस्","set.resetDataDir":"पूर्वनिर्धारितमा रिसेट गर्नुहोस्","set.dataMoved":"डेटा फोल्डर बदलियो — Noklo पुनः सुरु हुँदैछ…","wn.c1.b":"GitHub बाट सिधै अपडेट डाउनलोड, SHA-256 जाँच र इन्स्टल गर्नुहोस् — तपाईंको डेटा AppData मा सुरक्षित रहन्छ।"});
+  Object.assign(I.uz, {"set.changeDataDir":"Jildni oʻzgartirish","set.resetDataDir":"Standartga qaytarish","set.dataMoved":"Maʼlumotlar jildi oʻzgartirildi — Noklo qayta ishga tushmoqda…","wn.c1.b":"Yangilanishlarni bevosita GitHubʼdan yuklab oling, SHA-256 tekshiring va oʻrnating — maʼlumotlaringiz AppData ichida xavfsiz saqlanadi."});
+  Object.assign(I.fil, {"set.changeDataDir":"Palitan ang folder","set.resetDataDir":"I-reset sa default","set.dataMoved":"Napalitan ang folder ng data — nire-restart ang Noklo…","wn.c1.b":"Mag-download, mag-verify ng SHA-256, at mag-install ng mga update mula sa GitHub habang ligtas ang iyong data sa AppData."});
+  Object.assign(I.ms, {"set.changeDataDir":"Tukar folder","set.resetDataDir":"Tetap semula ke lalai","set.dataMoved":"Folder data ditukar — memulakan semula Noklo…","wn.c1.b":"Muat turun, sahkan SHA-256, dan pasang kemas kini terus daripada GitHub dengan data anda kekal selamat dalam AppData."});
+  Object.assign(I.jv, {"set.changeDataDir":"Ganti folder","set.resetDataDir":"Balekake menyang gawan","set.dataMoved":"Folder data wis diganti — miwiti maneh Noklo…","wn.c1.b":"Undhuh, verifikasi SHA-256, lan pasang pembaruan langsung saka GitHub kanthi data tetep aman ing AppData."});
+  Object.assign(I.my, {"set.changeDataDir":"ဖိုလ်ဒါ ပြောင်းရန်","set.resetDataDir":"မူလအတိုင်း ပြန်ထားရန်","set.dataMoved":"ဒေတာဖိုလ်ဒါ ပြောင်းပြီးပါပြီ — Noklo ပြန်ဖွင့်နေသည်…","wn.c1.b":"GitHub မှ တိုက်ရိုက်ဒေါင်းလုဒ်လုပ်၊ SHA-256 စစ်ဆေးပြီး တပ်ဆင်နိုင်သည် — သင့်ဒေတာကို AppData ထဲတွင် လုံခြုံစွာ သိမ်းထားသည်။"});
+  Object.assign(I.yue, {"set.changeDataDir":"更改資料夾","set.resetDataDir":"重設為預設值","set.dataMoved":"數據資料夾已更改 — 正在重新啟動 Noklo…","wn.c1.b":"直接由 GitHub 下載、核對 SHA-256 同安裝更新 — 獨立版 Windows 都會安全保留你喺 AppData 入面嘅數據。"});
+  Object.assign(I.sw, {"set.changeDataDir":"Badili folda","set.resetDataDir":"Rejesha chaguomsingi","set.dataMoved":"Folda ya data imebadilishwa — inaanza upya Noklo…","wn.c1.b":"Pakua, thibitisha SHA-256, na usakinishe masasisho moja kwa moja kutoka GitHub huku data yako ikibaki salama kwenye AppData."});
+  Object.assign(I.ha, {"set.changeDataDir":"Sauya babban fayil","set.resetDataDir":"Mayar da tsoho","set.dataMoved":"An sauya babban fayil na bayanai — ana sake kunna Noklo…","wn.c1.b":"Sauke, tabbatar da SHA-256, kuma girka sabuntawa kai tsaye daga GitHub yayin da bayananka ke lafiya a AppData."});
+  Object.assign(I.yo, {"set.changeDataDir":"Yí fódà padà","set.resetDataDir":"Tún padà sí àkọ́bẹ̀rẹ̀","set.dataMoved":"Fódà dátà ti yí padà — Noklo ń tún bẹ̀rẹ̀…","wn.c1.b":"Gba wọlé, fìdí SHA-256 múlẹ̀, kí o sì fi àtúnṣe sílẹ̀ tààrà láti GitHub pẹ̀lú dátà rẹ ní ààbò nínú AppData."});
+  Object.assign(I.am, {"set.changeDataDir":"አቃፊ ቀይር","set.resetDataDir":"ወደ ነባሪ መልስ","set.dataMoved":"የውሂብ አቃፊ ተቀይሯል — Noklo እንደገና እየጀመረ ነው…","wn.c1.b":"ዝማኔዎችን በቀጥታ ከGitHub ያውርዱ፣ SHA-256 ያረጋግጡ እና ይጫኑ — ውሂብዎ በAppData ውስጥ በደህና ይቆያል።"});
+  Object.assign(I.kk, {"set.changeDataDir":"Қалтаны ауыстыру","set.resetDataDir":"Әдепкіге қайтару","set.dataMoved":"Деректер қалтасы ауыстырылды — Noklo қайта іске қосылуда…","wn.c1.b":"GitHub-тан тікелей жүктеу, SHA-256 тексеру және орнату — деректеріңіз AppData ішінде қауіпсіз сақталады."});
+  Object.assign(I.ro, {"set.changeDataDir":"Schimbă folderul","set.resetDataDir":"Resetează la implicit","set.dataMoved":"Folderul de date a fost schimbat — Noklo repornește…","wn.c1.b":"Descarcă, verifică SHA-256 și instalează actualizări direct din GitHub — datele tale rămân în siguranță în AppData."});
+  Object.assign(I.el, {"set.changeDataDir":"Αλλαγή φακέλου","set.resetDataDir":"Επαναφορά προεπιλογής","set.dataMoved":"Ο φάκελος δεδομένων άλλαξε — επανεκκίνηση του Noklo…","wn.c1.b":"Κατεβάστε, επαληθεύστε SHA-256 και εγκαταστήστε ενημερώσεις απευθείας από το GitHub με τα δεδομένα σας ασφαλή στο AppData."});
+  Object.assign(I.cs, {"set.changeDataDir":"Změnit složku","set.resetDataDir":"Obnovit výchozí","set.dataMoved":"Datová složka změněna — restartuji Noklo…","wn.c1.b":"Stahování, ověření SHA-256 a instalace aktualizací přímo z GitHubu — vaše data zůstávají bezpečně v AppData."});
+  Object.assign(I.hu, {"set.changeDataDir":"Mappa módosítása","set.resetDataDir":"Alapértelmezés visszaállítása","set.dataMoved":"Adatmappa módosítva — a Noklo újraindul…","wn.c1.b":"Frissítések letöltése, SHA-256 ellenőrzése és telepítése közvetlenül a GitHubról — adataid biztonságban maradnak az AppData mappában."});
+  Object.assign(I.da, {"set.changeDataDir":"Skift mappe","set.resetDataDir":"Nulstil til standard","set.dataMoved":"Datamappe ændret — genstarter Noklo…","wn.c1.b":"Download, verificer SHA-256 og installer opdateringer direkte fra GitHub — med dine data sikkert i AppData."});
 })(typeof window !== 'undefined' ? window : globalThis);

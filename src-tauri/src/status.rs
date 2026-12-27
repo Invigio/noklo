@@ -20,7 +20,7 @@ pub fn parse(v: &Value) -> Option<(String, String)> {
 
 pub fn fetch(url: &str) -> Option<(String, String)> {
     let agent = ureq::AgentBuilder::new().timeout(Duration::from_secs(10)).build();
-    let v: Value = agent.get(url).set("User-Agent", "Tallyo").call().ok()?.into_json().ok()?;
+    let v: Value = agent.get(url).set("User-Agent", "Noklo").call().ok()?.into_json().ok()?;
     parse(&v)
 }
 

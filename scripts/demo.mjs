@@ -9,14 +9,14 @@ import { spawn } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const exe = path.join(root, process.platform === 'win32' ? 'Tallyo.exe' : 'Tallyo');
+const exe = path.join(root, process.platform === 'win32' ? 'Noklo.exe' : 'Noklo');
 if (!fs.existsSync(exe)) { console.error(`No build at ${exe}. Run "npm run build:exe" first.`); process.exit(1); }
-// its own web view folder too, so it can run next to the real Tallyo
-const env = { ...process.env, TT_DEMO: '1', WEBVIEW2_USER_DATA_FOLDER: path.join(os.tmpdir(), 'tallyo-demo-webview') };
+// its own web view folder too, so it can run next to the real Noklo
+const env = { ...process.env, TT_DEMO: '1', WEBVIEW2_USER_DATA_FOLDER: path.join(os.tmpdir(), 'noklo-demo-webview') };
 const dir = path.join(root, '.demo-data');
 if (process.argv.includes('--fresh')) {
   fs.rmSync(dir, { recursive: true, force: true });
 }
 env.TT_DATA_DIR = dir;
 spawn(exe, [], { env, detached: true, stdio: 'ignore' }).unref();
-console.log('Tallyo demo started (it runs next to your real Tallyo; the tray icon says "Tallyo (demo)").');
+console.log('Noklo demo started (it runs next to your real Noklo; the tray icon says "Noklo (demo)").');

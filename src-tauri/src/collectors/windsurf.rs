@@ -1,5 +1,5 @@
 //! Windsurf (Codeium): local session files (`~/.codeium/windsurf/cascade/*.pb`) are ChaCha20-Poly1305 encrypted
-//! at rest, so Tallyo never guesses or decrypts token counts from them. Detection uses Windsurf's `globalStorage`
+//! at rest, so Noklo never guesses or decrypts token counts from them. Detection uses Windsurf's `globalStorage`
 //! folder; plan limits are read strictly from `ItemTable` key `windsurf.settings.cachedPlanInfo` in `state.vscdb`
 //! (zero browser cookies).
 

@@ -29,6 +29,9 @@
       savePng: (name, bytes) => call('save_png', { name, bytes: Array.from(bytes) }),
       saveCsv: (name, text) => call('save_csv', { name, text }),
       openDataDir: () => call('open_data_dir'),
+      pickDataDir: () => call('pick_data_dir'),
+      resetDataDir: () => call('reset_data_dir'),
+      restartApp: () => call('restart_app'),
       clearArchive: () => call('clear_archive'),
       pickSyncDir: () => call('pick_sync_dir'),
       statusline: () => call('statusline_status'),
@@ -45,7 +48,7 @@
       onUpdate: fn => { const un = T.event.listen('tt:update', () => fn()); return () => un.then(f => f()); },
       onSettings: fn => { const un = T.event.listen('tt:settings', e => fn(e.payload)); return () => un.then(f => f()); },
     };
-    call('app_info').then(i => { tt.version = i.version; tt.demo = !!i.demo; if (i.demo) { const b = document.querySelector('.brand .beta'); if (b) { b.textContent = 'demo'; b.title = 'TT_DEMO: made-up data'; } } }).catch(() => { });
+    call('app_info').then(i => { tt.version = i.version; tt.demo = !!i.demo; tt.customDataDir = !!i.customDataDir; const rb = document.getElementById('resetDataDir'); if (rb) rb.hidden = !tt.customDataDir; if (i.demo) { const b = document.querySelector('.brand .beta'); if (b) { b.textContent = 'demo'; b.title = 'TT_DEMO: made-up data'; } } }).catch(() => { });
     window.tt = tt;
     return;
   }
@@ -60,7 +63,7 @@
     setSettings: p => load().then(s => (Object.assign(s.settings, p), s.settings)),
     refreshLimits: () => load().then(s => s.limits), refreshPrices: () => load().then(s => s.prices),
     getPriceHistory: () => Promise.resolve({ prices: [], used: {} }), openUrl: url => window.open(url), toolLogin: () => Promise.resolve(false), claudeLogin: () => Promise.resolve(false), checkUpdate: () => Promise.resolve({ available: false }), installUpdate: () => Promise.resolve(), onUpdateProgress: () => () => { }, pickProfileDir: () => Promise.resolve(null), copyText: () => Promise.resolve(),
-    exportCsv: () => Promise.resolve(null), savePng: () => Promise.resolve(null), saveCsv: () => Promise.resolve(null), openDataDir: () => { }, clearArchive: () => Promise.resolve(0), pickSyncDir: () => Promise.resolve(null), statusline: () => Promise.resolve({ installed: false }), setStatusline: () => Promise.resolve({ installed: false }), openMini: () => { }, closeMini: () => { }, resizeMini: () => { }, resizeNotch: () => { }, setChrome: () => { },
+    exportCsv: () => Promise.resolve(null), savePng: () => Promise.resolve(null), saveCsv: () => Promise.resolve(null), openDataDir: () => { }, pickDataDir: () => Promise.resolve(null), resetDataDir: () => Promise.resolve(null), restartApp: () => { }, clearArchive: () => Promise.resolve(0), pickSyncDir: () => Promise.resolve(null), statusline: () => Promise.resolve({ installed: false }), setStatusline: () => Promise.resolve({ installed: false }), openMini: () => { }, closeMini: () => { }, resizeMini: () => { }, resizeNotch: () => { }, setChrome: () => { },
     win: () => { }, isMaximized: () => Promise.resolve(false), onUpdate: () => () => { }, onSettings: () => () => { },
   };
 })();

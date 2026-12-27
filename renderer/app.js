@@ -1129,7 +1129,7 @@ function sortWindows(wins) {
 // limits only once it has usage here.
 const defaultPinned = (tool, w) => tool === 'antigravity' ? w.scope === 'Gemini' : tool === 'claude' ? !w.scope : tool === 'codex' ? true : !!state.usedApps?.has(tool);
 const limitsOff = id => (state.data?.settings?.limitsOff || []).includes(id);
-// Tools whose limits Tallyo reads (and the user hasn't switched off).
+// Tools whose limits Noklo reads (and the user hasn't switched off).
 const showsLimits = id => APPS[id]?.hasLimits !== false && !limitsOff(id);
 // Status text: the tool's own one when there is one (Antigravity, Claude, Codex), otherwise a shared one.
 function limitMsg(k, l) {
@@ -2434,6 +2434,7 @@ function renderSettings() {
   const navOrder = (st.nav || []).map(x => x.id).filter(v => VIEWS.includes(v)); for (const v of VIEWS) if (!navOrder.includes(v)) navOrder.push(v);
   renderOrderList($('navOrder'), 'nav', navOrder.map(id => ({ id, label: t('nav.' + id), locked: id === 'overview' || id === 'settings' })));
   $('dataDir').textContent = state.data.dataDir || '';
+  if ($('resetDataDir')) $('resetDataDir').hidden = !tt.customDataDir;
   $('setKeep').checked = st.keepHistory !== false;
   renderSync(st, focus);
   if (slState) renderStatusline(); else loadStatusline();
@@ -2559,7 +2560,7 @@ $('profAdd')?.addEventListener('click', async () => {
   b.disabled = false;
 });
 $('mcpCopy')?.addEventListener('click', async () => {
-  const cfg = JSON.stringify({ mcpServers: { tallyo: { command: 'tallyo-cli', args: ['mcp'] } } }, null, 2);
+  const cfg = JSON.stringify({ mcpServers: { noklo: { command: 'noklo-cli', args: ['mcp'] } } }, null, 2);
   try { await tt.copyText(cfg); if ($('mcpNote')) $('mcpNote').textContent = t('set.mcpCopied'); }
   catch (e) { showToast(String(e)); }
 });
@@ -2589,7 +2590,7 @@ function renderToolList() {
   $('toolsBetaNote').hidden = !anyBeta; $('toolsBetaText').textContent = t('tools.betaNote');
 }
 $('toolsAll').onclick = () => { showAllTools = !showAllTools; renderToolList(); };
-$('toolsIssue').onclick = () => tt.openUrl('https://github.com/Invigio/tallyo/issues/new?template=wrong-numbers.yml');
+$('toolsIssue').onclick = () => tt.openUrl('https://github.com/Invigio/noklo/issues/new?template=wrong-numbers.yml');
 // Reorder / show-hide list used for tools and the side menu. Hidden rows (tools not found) keep their place after
 // the shown ones and are skipped by drag and the arrow keys.
 function renderOrderList(el, field, items) {
@@ -2662,7 +2663,7 @@ function renderOrderList(el, field, items) {
 $('csvBtn').onclick = async () => {
   try {
     const p = state.exportPeriod || state.period, rg = range(p, minTs);
-    const res = await tt.exportCsv(rg.from, rg.to, `tallyo-${p}.csv`);
+    const res = await tt.exportCsv(rg.from, rg.to, `noklo-${p}.csv`);
     $('csvNote').textContent = res ? t('export.saved', { path: res }) : '';
   } catch (e) { console.error(e); showToast(String(e)); }
 };
@@ -2675,7 +2676,7 @@ function drawCard(p) {
   const col = c => { const m = /^var\((--[\w-]+)\)$/.exec(c); return m ? css.getPropertyValue(m[1]).trim() || '#888' : c; };
   const font = (w, px) => `${w} ${px}px system-ui, -apple-system, "Segoe UI", sans-serif`;
   g.fillStyle = '#121417'; g.fillRect(0, 0, W, H);
-  g.fillStyle = '#8a929c'; g.font = font(600, 26); g.fillText('Tallyo', 64, 84);
+  g.fillStyle = '#8a929c'; g.font = font(600, 26); g.fillText('Noklo', 64, 84);
   const last = new Date(Math.min(rg.to, Date.now()) - 1);
   const dates = p === 'all' ? '' : `, ${new Date(Math.max(rg.from, minTs)).toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })} – ${last.toLocaleDateString(locale(), { day: 'numeric', month: 'short', year: 'numeric' })}`;
   g.fillStyle = '#e9ecef'; g.font = font(600, 34); g.fillText(periodLabel(p) + dates, 64, 150);
@@ -2700,14 +2701,14 @@ function drawCard(p) {
     if (x + w > W - 64) break; // only what fits on the card
     g.fillStyle = '#e9ecef'; g.fillText(label, x, 548); x += w + 56;
   }
-  g.fillStyle = '#5f6872'; g.font = font(500, 20); g.fillText('github.com/Invigio/tallyo', 64, 598);
+  g.fillStyle = '#5f6872'; g.font = font(500, 20); g.fillText('github.com/Invigio/noklo', 64, 598);
   return cv;
 }
 $('pngBtn').onclick = async () => {
   try {
     const p = state.exportPeriod || state.period;
     const blob = await new Promise(r => drawCard(p).toBlob(r, 'image/png'));
-    const res = blob && await tt.savePng(`tallyo-${p}.png`, new Uint8Array(await blob.arrayBuffer()));
+    const res = blob && await tt.savePng(`noklo-${p}.png`, new Uint8Array(await blob.arrayBuffer()));
     $('csvNote').textContent = res ? t('export.saved', { path: res }) : '';
   } catch (e) { console.error(e); showToast(String(e)); }
 };
@@ -2736,7 +2737,7 @@ function projectReport(project, p) {
 $('prReport').onclick = async () => {
   try {
     const project = state.project; if (project == null) return;
-    const p = periodFor('pr'), res = await tt.saveCsv(`tallyo-report-${scopeName(project)}-${p}.csv`, projectReport(project, p));
+    const p = periodFor('pr'), res = await tt.saveCsv(`noklo-report-${scopeName(project)}-${p}.csv`, projectReport(project, p));
     $('prReportNote').textContent = res ? t('export.saved', { path: res }) : '';
   } catch (e) { console.error(e); showToast(String(e)); }
 };
@@ -2762,6 +2763,24 @@ async function saveShortcut(sc) {
 }
 $('shortcutOff').onclick = () => saveShortcut('');
 $('openData').onclick = () => tt.openDataDir();
+$('changeDataDir')?.addEventListener('click', async () => {
+  try {
+    const dir = await tt.pickDataDir();
+    if (!dir) return;
+    $('dataDir').textContent = dir;
+    showToast(t('set.dataMoved'));
+    setTimeout(() => tt.restartApp(), 650);
+  } catch (e) { showToast(String(e)); }
+});
+$('resetDataDir')?.addEventListener('click', async () => {
+  try {
+    const dir = await tt.resetDataDir();
+    if (!dir) return;
+    $('dataDir').textContent = dir;
+    showToast(t('set.dataMoved'));
+    setTimeout(() => tt.restartApp(), 650);
+  } catch (e) { showToast(String(e)); }
+});
 // Settings → Money → Plan prices: one field per tool you use that has plan limits, each with its own currency.
 function renderPlans() {
   const el = $('plansList'), plans = planPrices();
@@ -2815,7 +2834,7 @@ $('slBtn').onclick = async () => {
   try { slState = await tt.setStatusline(!(slState?.installed && !slState?.otherCopy)); } catch (e) { showToast(String(e)); }
   b.disabled = false; renderStatusline();
 };
-// Other computers: each Tallyo writes its own usage into one shared folder and reads the others'.
+// Other computers: each Noklo writes its own usage into one shared folder and reads the others'.
 function renderSync(st, focus) {
   const dir = st.syncDir || '', ms = state.data.machines || [];
   $('syncDir').textContent = dir || t('sync.none');
@@ -3253,7 +3272,7 @@ $('whatsNew')?.addEventListener('click', e => {
   const act = e.target.closest('[data-wn]')?.dataset.wn;
   if (act === 'close') { $('whatsNew').close(); return; }
   if (act === 'tour') { $('whatsNew').close(); startTour(0, $('helpBtn')); return; }
-  if (act === 'changelog') { tt.openUrl?.('https://github.com/Invigio/tallyo/blob/main/CHANGELOG.md'); return; }
+  if (act === 'changelog') { tt.openUrl?.('https://github.com/Invigio/noklo/blob/main/CHANGELOG.md'); return; }
   const jid = Number(e.target.closest('[data-wn-jump]')?.dataset.wnJump);
   if (jid) { $('whatsNew').close(); WN_CARDS.find(c => c.id === jid)?.jump(); }
 });

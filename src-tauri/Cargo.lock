@@ -2345,6 +2345,36 @@ dependencies = [
 ]
 
 [[package]]
+name = "noklo"
+version = "0.3.0"
+dependencies = [
+ "chrono",
+ "dirs 6.0.0",
+ "flate2",
+ "libc",
+ "notify",
+ "objc2",
+ "regex",
+ "ring",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "sha2",
+ "sys-locale",
+ "tauri",
+ "tauri-build",
+ "tauri-plugin-autostart",
+ "tauri-plugin-dialog",
+ "tauri-plugin-global-shortcut",
+ "tauri-plugin-notification",
+ "tauri-plugin-opener",
+ "tauri-plugin-single-instance",
+ "tempfile",
+ "ureq",
+ "zstd",
+]
+
+[[package]]
 name = "notify"
 version = "8.2.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3746,36 +3776,6 @@ dependencies = [
  "pkg-config",
  "toml",
  "version-compare",
-]
-
-[[package]]
-name = "tallyo"
-version = "0.3.0"
-dependencies = [
- "chrono",
- "dirs 6.0.0",
- "flate2",
- "libc",
- "notify",
- "objc2",
- "regex",
- "ring",
- "rusqlite",
- "serde",
- "serde_json",
- "sha2",
- "sys-locale",
- "tauri",
- "tauri-build",
- "tauri-plugin-autostart",
- "tauri-plugin-dialog",
- "tauri-plugin-global-shortcut",
- "tauri-plugin-notification",
- "tauri-plugin-opener",
- "tauri-plugin-single-instance",
- "tempfile",
- "ureq",
- "zstd",
 ]
 
 [[package]]

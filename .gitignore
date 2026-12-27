@@ -3,6 +3,8 @@ src-tauri/target/
 src-tauri/gen/
 release/
 TokenTracker-data/
+/Noklo
+/noklo-cli
 /Tallyo
 /tallyo-cli
 *.log

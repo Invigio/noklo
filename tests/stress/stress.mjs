@@ -3,13 +3,13 @@
 // ends up out of sync with what was clicked last.
 //
 // usage: node tests/stress/stress.mjs [--exe <path>] [--heavy] [--quick] [--keep]
-//   --exe    app to test (default: src-tauri/target/release/tallyo.exe)
+//   --exe    app to test (default: src-tauri/target/release/noklo.exe)
 //   --heavy  also feed ~50k synthetic usage rows (tests/stress/gen-heavy-logs.mjs) through CLAUDE_CONFIG_DIR
 //   --quick  fewer iterations per scenario
 //   --keep   leave the app running at the end
 //   --only   run only the scenarios whose name matches this regex, e.g. --only "period|chaos"
 // Windows only (WebView2 remote debugging). The app runs with its own temporary data folder and WebView2
-// profile and with notifications off, so a Tallyo you have open and your settings are not touched.
+// profile and with notifications off, so a Noklo you have open and your settings are not touched.
 import { spawn, execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -20,7 +20,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..')
 const args = process.argv.slice(2);
 const flag = k => args.includes('--' + k);
 const val = (k, d) => { const i = args.indexOf('--' + k); return i >= 0 ? args[i + 1] : d; };
-const EXE = path.resolve(val('exe', path.join(ROOT, 'src-tauri/target/release/tallyo.exe')));
+const EXE = path.resolve(val('exe', path.join(ROOT, 'src-tauri/target/release/noklo.exe')));
 const QUICK = flag('quick'), N = n => QUICK ? Math.ceil(n / 4) : n;
 const PORT = 9300 + Math.floor(Math.random() * 500);
 const sleep = ms => new Promise(r => setTimeout(r, ms));
@@ -31,7 +31,7 @@ const LIMITS = { ackP95: 60, ackMax: 250, ackOnce: 120, eventMax: 250, gapMax: 4
 
 // ---------------------------------------------------------------- launch
 const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'tt-stress-'));
-// Own data folder and own WebView2 profile: runs next to a Tallyo you have open, without touching it.
+// Own data folder and own WebView2 profile: runs next to a Noklo you have open, without touching it.
 const env = { ...process.env, TT_DATA_DIR: path.join(tmp, 'data'), WEBVIEW2_USER_DATA_FOLDER: path.join(tmp, 'webview'), TT_NO_NOTIFY: '1', WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${PORT}` };
 if (flag('heavy')) {
   const out = execFileSync(process.execPath, [path.join(ROOT, 'tests/stress/gen-heavy-logs.mjs'), path.join(tmp, 'claude')]).toString();
@@ -45,7 +45,7 @@ app.on('exit', () => { appExited = true; });
 
 async function pageWs() {
   for (let i = 0; i < 120; i++) {
-    if (appExited) throw new Error('the app exited at start (a build from before 2026-12-02 hands over to a running Tallyo: close it)');
+    if (appExited) throw new Error('the app exited at start (check if another Noklo instance interfered)');
     try {
       const list = await (await fetch(`http://127.0.0.1:${PORT}/json/list`)).json();
       const p = list.find(x => x.type === 'page' && /tauri\.localhost|localhost/.test(x.url));

@@ -10,7 +10,7 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 
 /// owner/name of the repository whose releases are checked.
-pub const REPO: &str = "Invigio/tallyo";
+pub const REPO: &str = "Invigio/noklo";
 const MAX_DOWNLOAD_BYTES: u64 = 250 * 1024 * 1024;
 const MAX_EXTRACTED_BYTES: usize = 128 * 1024 * 1024;
 
@@ -42,7 +42,7 @@ impl InstallKind {
 }
 
 fn dir_is_writable(dir: &Path) -> bool {
-    let probe = dir.join(format!(".tallyo-write-probe-{}", std::process::id()));
+    let probe = dir.join(format!(".noklo-write-probe-{}", std::process::id()));
     let ok = fs::OpenOptions::new().write(true).create_new(true).open(&probe).is_ok();
     if ok {
         let _ = fs::remove_file(&probe);
@@ -59,10 +59,6 @@ pub fn detect_install_kind() -> InstallKind {
     {
         let Some(dir) = exe.parent() else { return InstallKind::External };
         let path_low = dir.to_string_lossy().to_lowercase();
-        let has_portable_marker = dir.join("Tallyo-data").is_dir() || dir.join("TokenTracker-data").is_dir() || dir.join("portable").exists();
-        if has_portable_marker {
-            return InstallKind::PortableWindows;
-        }
         let in_programs = path_low.contains("\\program files\\") || path_low.contains("\\program files (x86)\\") || path_low.contains("\\appdata\\local\\programs\\");
         if dir.join("uninstall.exe").exists() || in_programs {
             return InstallKind::NsisWindows;
@@ -85,7 +81,7 @@ pub fn detect_install_kind() -> InstallKind {
     }
     #[cfg(target_os = "macos")]
     {
-        // .../Parent/Tallyo.app/Contents/MacOS/tallyo
+        // .../Parent/Noklo.app/Contents/MacOS/noklo
         let app_dir = exe.parent().and_then(Path::parent).and_then(Path::parent);
         if let Some(app) = app_dir {
             if app.extension().and_then(|e| e.to_str()) == Some("app") && app.parent().is_some_and(dir_is_writable) {
@@ -105,7 +101,12 @@ pub fn detect_install_kind() -> InstallKind {
 pub fn cleanup_old_binaries() {
     let Ok(exe) = std::env::current_exe() else { return };
     let Some(dir) = exe.parent() else { return };
-    let mut names = vec!["Tallyo.exe.old".to_string(), "tallyo-cli.exe.old".to_string()];
+    let mut names = vec![
+        "Noklo.exe.old".to_string(),
+        "noklo-cli.exe.old".to_string(),
+        "Tallyo.exe.old".to_string(),
+        "tallyo-cli.exe.old".to_string(),
+    ];
     if let Some(n) = exe.file_name().and_then(|n| n.to_str()) {
         names.push(format!("{n}.old"));
     }
@@ -222,7 +223,7 @@ fn resolve_assets(release: &Value, version: &str, kind: InstallKind) -> Option<M
     };
     let (asset_name, asset_url) = match kind {
         InstallKind::PortableWindows => {
-            let exact = format!("Tallyo-{v}-windows-{arch}-portable.zip");
+            let exact = format!("Noklo-{v}-windows-{arch}-portable.zip");
             find(&|n| n.eq_ignore_ascii_case(&exact))?
         }
         InstallKind::NsisWindows => {
@@ -230,11 +231,11 @@ fn resolve_assets(release: &Value, version: &str, kind: InstallKind) -> Option<M
             find(&|n| n.to_lowercase().ends_with(&suf))?
         }
         InstallKind::MacApp => {
-            let exact = format!("Tallyo-{v}-macos-{arch}-portable.zip");
+            let exact = format!("Noklo-{v}-macos-{arch}-portable.zip");
             find(&|n| n.eq_ignore_ascii_case(&exact))?
         }
         InstallKind::AppImageLinux => {
-            let exact = format!("Tallyo-{v}-linux-{arch}-portable.AppImage");
+            let exact = format!("Noklo-{v}-linux-{arch}-portable.AppImage");
             find(&|n| n.eq_ignore_ascii_case(&exact))?
         }
         InstallKind::External => return None,
@@ -397,7 +398,7 @@ fn download_bytes(agent: &ureq::Agent, url: &str, max_bytes: u64, on_pct: &dyn F
 }
 
 fn verify_optional_signature(agent: &ureq::Agent, data: &[u8], sig_url: Option<&str>) -> Result<(), String> {
-    let Some(pubkey_hex) = option_env!("TALLYO_UPDATER_PUBKEY").map(str::trim).filter(|s| !s.is_empty()) else {
+    let Some(pubkey_hex) = option_env!("NOKLO_UPDATER_PUBKEY").map(str::trim).filter(|s| !s.is_empty()) else {
         return Ok(());
     };
     let pubkey = decode_hex(pubkey_hex).filter(|b| b.len() == 32).ok_or("Invalid built-in updater public key")?;
@@ -471,7 +472,7 @@ pub fn download_and_install(update: &Value, on_progress: impl Fn(&str, u8)) -> R
     let sha_url = update.get("sha256Url").and_then(Value::as_str).and_then(safe_download_url).ok_or("Missing or untrusted SHA256SUMS URL")?;
     let sig_url = update.get("sigUrl").and_then(Value::as_str).and_then(safe_download_url);
 
-    let agent = ureq::AgentBuilder::new().timeout(std::time::Duration::from_secs(180)).user_agent("tallyo").build();
+    let agent = ureq::AgentBuilder::new().timeout(std::time::Duration::from_secs(180)).user_agent("noklo").build();
     on_progress("downloading", 0);
     let sums_raw = download_bytes(&agent, &sha_url, 1024 * 1024, &|_| {})?;
     let sums_txt = std::str::from_utf8(&sums_raw).map_err(|_| "Invalid SHA256SUMS encoding")?;
@@ -487,7 +488,7 @@ pub fn download_and_install(update: &Value, on_progress: impl Fn(&str, u8)) -> R
 
     on_progress("installing", 100);
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let stage = crate::collectors::common::tallyo_cache_dir().join("updates");
+    let stage = crate::collectors::common::app_cache_dir().join("updates");
     crate::collectors::common::ensure_private_dir(&stage).map_err(|e| e.to_string())?;
 
     match kind {
@@ -502,25 +503,25 @@ pub fn download_and_install(update: &Value, on_progress: impl Fn(&str, u8)) -> R
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
 fn install_portable_windows(exe: &Path, zip_bytes: &[u8]) -> Result<(), String> {
     let dir = exe.parent().ok_or("Missing executable folder")?;
-    let new_main = extract_zip_entry(zip_bytes, "Tallyo.exe", MAX_EXTRACTED_BYTES)?;
+    let new_main = extract_zip_entry(zip_bytes, "Noklo.exe", MAX_EXTRACTED_BYTES)?;
     if !new_main.starts_with(b"MZ") {
-        return Err("Extracted Tallyo.exe is not a valid Windows executable.".into());
+        return Err("Extracted Noklo.exe is not a valid Windows executable.".into());
     }
-    let new_cli = extract_zip_entry(zip_bytes, "tallyo-cli.exe", MAX_EXTRACTED_BYTES).ok();
+    let new_cli = extract_zip_entry(zip_bytes, "noklo-cli.exe", MAX_EXTRACTED_BYTES).ok();
     if let Some(cli) = &new_cli {
         if !cli.starts_with(b"MZ") {
-            return Err("Extracted tallyo-cli.exe is not a valid Windows executable.".into());
+            return Err("Extracted noklo-cli.exe is not a valid Windows executable.".into());
         }
     }
-    let exe_name = exe.file_name().and_then(|n| n.to_str()).unwrap_or("Tallyo.exe");
+    let exe_name = exe.file_name().and_then(|n| n.to_str()).unwrap_or("Noklo.exe");
     let main_new = dir.join(format!(".{exe_name}.new"));
     let main_old = dir.join(format!("{exe_name}.old"));
     let _ = fs::remove_file(&main_old);
     fs::write(&main_new, &new_main).map_err(|e| e.to_string())?;
 
-    let cli_path = dir.join("tallyo-cli.exe");
-    let cli_new = dir.join(".tallyo-cli.exe.new");
-    let cli_old = dir.join("tallyo-cli.exe.old");
+    let cli_path = dir.join("noklo-cli.exe");
+    let cli_new = dir.join(".noklo-cli.exe.new");
+    let cli_old = dir.join("noklo-cli.exe.old");
     if let Some(cli) = &new_cli {
         let _ = fs::remove_file(&cli_old);
         if let Err(e) = fs::write(&cli_new, cli) {
@@ -574,7 +575,7 @@ fn install_appimage_linux(bytes: &[u8]) -> Result<(), String> {
         return Err("Downloaded AppImage is not a valid ELF binary.".into());
     }
     let ai = std::env::var_os("APPIMAGE").map(PathBuf::from).ok_or("APPIMAGE environment variable missing")?;
-    let next = ai.with_file_name(format!(".{}.new", ai.file_name().and_then(|n| n.to_str()).unwrap_or("Tallyo.AppImage")));
+    let next = ai.with_file_name(format!(".{}.new", ai.file_name().and_then(|n| n.to_str()).unwrap_or("Noklo.AppImage")));
     fs::write(&next, bytes).map_err(|e| e.to_string())?;
     #[cfg(unix)]
     {
@@ -601,11 +602,11 @@ fn install_mac_app(exe: &Path, stage: &Path, zip_bytes: &[u8]) -> Result<(), Str
     if !st.success() {
         return Err("Failed to unpack macOS update archive.".into());
     }
-    let new_app = unpack.join("Tallyo.app");
-    if !new_app.join("Contents/MacOS/tallyo").is_file() {
-        return Err("Update archive does not contain Tallyo.app.".into());
+    let new_app = unpack.join("Noklo.app");
+    if !new_app.join("Contents/MacOS/noklo").is_file() {
+        return Err("Update archive does not contain Noklo.app.".into());
     }
-    let old_app = app_dir.with_file_name("Tallyo.app.old");
+    let old_app = app_dir.with_file_name("Noklo.app.old");
     let _ = fs::remove_dir_all(&old_app);
     fs::rename(app_dir, &old_app).map_err(|e| e.to_string())?;
     if let Err(e) = fs::rename(&new_app, app_dir) {
@@ -700,11 +701,11 @@ mod tests {
     #[test]
     fn zip_extracts_stored_and_deflated_entries() {
         let payload = b"MZhello world hello world hello world";
-        let stored = make_zip("Tallyo.exe", payload, false);
-        assert_eq!(extract_zip_entry(&stored, "Tallyo.exe", 1024).unwrap(), payload);
-        let deflated = make_zip("pk/tallyo-cli.exe", payload, true);
-        assert_eq!(extract_zip_entry(&deflated, "tallyo-cli.exe", 1024).unwrap(), payload);
-        assert!(extract_zip_entry(&deflated, "tallyo-cli.exe", 4).is_err());
+        let stored = make_zip("Noklo.exe", payload, false);
+        assert_eq!(extract_zip_entry(&stored, "Noklo.exe", 1024).unwrap(), payload);
+        let deflated = make_zip("pk/noklo-cli.exe", payload, true);
+        assert_eq!(extract_zip_entry(&deflated, "noklo-cli.exe", 1024).unwrap(), payload);
+        assert!(extract_zip_entry(&deflated, "noklo-cli.exe", 4).is_err());
         let bad = make_zip("../evil.exe", payload, false);
         assert!(extract_zip_entry(&bad, "evil.exe", 1024).is_err());
     }
@@ -713,16 +714,16 @@ mod tests {
     fn sha256sums_parses_gnu_and_bsd_lines() {
         let h1 = "a".repeat(64);
         let h2 = "b".repeat(64);
-        let txt = format!("{h1}  Tallyo-0.3.1-windows-x64-portable.zip\n{h2} *Tallyo_0.3.1_x64-setup.exe\nnot-a-hash file.zip\n");
-        assert_eq!(parse_sha256sums(&txt, "Tallyo-0.3.1-windows-x64-portable.zip").as_deref(), Some(h1.as_str()));
-        assert_eq!(parse_sha256sums(&txt, "Tallyo_0.3.1_x64-setup.exe").as_deref(), Some(h2.as_str()));
+        let txt = format!("{h1}  Noklo-0.3.1-windows-x64-portable.zip\n{h2} *Noklo_0.3.1_x64-setup.exe\nnot-a-hash file.zip\n");
+        assert_eq!(parse_sha256sums(&txt, "Noklo-0.3.1-windows-x64-portable.zip").as_deref(), Some(h1.as_str()));
+        assert_eq!(parse_sha256sums(&txt, "Noklo_0.3.1_x64-setup.exe").as_deref(), Some(h2.as_str()));
         assert_eq!(parse_sha256sums(&txt, "missing.zip"), None);
     }
 
     #[test]
     fn rejects_off_repo_download_urls() {
-        assert!(safe_download_url("https://github.com/Invigio/tallyo/releases/download/v0.3.1/Tallyo.zip").is_some());
-        assert!(safe_download_url("https://evil.example/Tallyo.zip").is_none());
-        assert!(safe_download_url("https://github.com/other/repo/releases/download/v1/Tallyo.zip").is_none());
+        assert!(safe_download_url("https://github.com/Invigio/noklo/releases/download/v0.3.1/Noklo.zip").is_some());
+        assert!(safe_download_url("https://evil.example/Noklo.zip").is_none());
+        assert!(safe_download_url("https://github.com/other/repo/releases/download/v1/Noklo.zip").is_none());
     }
 }

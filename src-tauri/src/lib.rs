@@ -1,4 +1,4 @@
-//! Tallyo (formerly Token Tracker): native shell (Tauri 2). The engine runs in Rust; the UI (renderer/) talks to it through commands.
+//! Noklo (formerly Tallyo / Token Tracker): native shell (Tauri 2). The engine runs in Rust; the UI (renderer/) talks to it through commands.
 
 mod advisor;
 mod collectors;
@@ -20,7 +20,7 @@ mod updates;
 
 use engine::Engine;
 use serde_json::{json, Value};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
@@ -34,11 +34,24 @@ use tauri_plugin_opener::OpenerExt as _;
 /// No GPU process: a dashboard doesn't need it and it costs ~250 MB on Windows.
 const BROWSER_ARGS: &str = "--disable-features=msWebOOUI,msPdfOOUI --disable-gpu --disable-gpu-compositing";
 const DEFAULT_RULES: &str = include_str!("../pricing-defaults.json");
+const TRAY_MARK_PNG: &[u8] = include_bytes!("../icons/tray-mark.png");
+const DATA_FILES: &[&str] = &[
+    "settings.json",
+    "window.json",
+    "archive.json",
+    "limits.json",
+    "prices.json",
+    "price-history.json",
+    "fx.json",
+    "status.json",
+    "machine-id",
+];
 
 struct Shell {
     engine: Arc<Engine>,
     prefs: Mutex<Value>,
     prefs_file: PathBuf,
+    custom_data_dir: bool,
     /// Last answer about a newer version (see updates.rs).
     update: Mutex<Value>,
     /// Sync folder approved by the user via the native picker (or loaded from settings on startup).
@@ -74,30 +87,257 @@ fn system_lang() -> &'static str {
     })
 }
 
-/// Data folder: TT_DATA_DIR, else "Tallyo-data" next to the executable (portable; "TokenTracker-data" from before
-/// the rename still works), else the OS app-data folder (named after the unchanged identifier, so it carries over).
-fn data_dir(app: &AppHandle) -> PathBuf {
-    if let Ok(d) = std::env::var("TT_DATA_DIR") {
-        let d = d.trim();
-        if !d.is_empty() {
-            return PathBuf::from(d);
-        }
+fn default_data_dir_in(os_data: Option<PathBuf>) -> PathBuf {
+    os_data.unwrap_or_else(|| PathBuf::from(".")).join("Noklo")
+}
+
+fn default_data_dir() -> PathBuf {
+    default_data_dir_in(dirs::data_dir())
+}
+
+fn location_file_in(default_dir: &Path) -> PathBuf {
+    default_dir.join("location.json")
+}
+
+fn data_dir_env() -> Option<String> {
+    std::env::var("NOKLO_DATA_DIR")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| std::env::var("TT_DATA_DIR").ok().filter(|s| !s.trim().is_empty()))
+}
+
+fn resolve_data_dir_in(default_dir: &Path, env_dir: Option<&str>, demo: bool) -> (PathBuf, bool) {
+    if let Some(d) = env_dir.map(str::trim).filter(|s| !s.is_empty()) {
+        return (PathBuf::from(d), false);
     }
-    if demo::on() {
+    if demo {
         // its own folder: the demo never touches the real settings, cache or history
-        return app.path().app_data_dir().unwrap_or_else(|_| std::env::temp_dir()).join("demo-data");
+        return (default_dir.join("demo-data"), false);
     }
-    if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from)) {
-        let old = dir.join("TokenTracker-data");
-        if old.is_dir() {
-            return old;
-        }
-        let portable = dir.join("Tallyo-data");
-        if portable.is_dir() || dir.join("portable").exists() {
-            return portable;
+    if let Ok(raw) = std::fs::read_to_string(location_file_in(default_dir)) {
+        if let Ok(v) = serde_json::from_str::<Value>(&raw) {
+            if let Some(custom) = v.get("dataDir").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()) {
+                let p = PathBuf::from(custom);
+                if p.is_absolute() && p != default_dir {
+                    return (p, true);
+                }
+            }
         }
     }
-    app.path().app_data_dir().unwrap_or_else(|_| PathBuf::from(".")).join("data")
+    (default_dir.to_path_buf(), false)
+}
+
+/// Data folder: `NOKLO_DATA_DIR`/`TT_DATA_DIR`, else demo-data (`TT_DEMO=1`), else custom folder from
+/// `%APPDATA%/Noklo/location.json`, else OS app-data `Noklo`.
+fn data_dir() -> (PathBuf, bool) {
+    resolve_data_dir_in(&default_data_dir(), data_dir_env().as_deref(), demo::on())
+}
+
+fn write_location_file(default_dir: &Path, data_dir: Option<&Path>, cleanup_from: Option<&Path>) -> Result<(), String> {
+    let loc = location_file_in(default_dir);
+    let custom_str = data_dir.filter(|p| *p != default_dir).map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+    let cleanup_str = cleanup_from.map(|p| p.to_string_lossy().to_string()).unwrap_or_default();
+    if custom_str.is_empty() && cleanup_str.is_empty() {
+        let _ = std::fs::remove_file(&loc);
+        return Ok(());
+    }
+    collectors::common::ensure_private_dir(default_dir).map_err(|e| e.to_string())?;
+    let mut obj = serde_json::Map::new();
+    obj.insert("dataDir".into(), json!(custom_str));
+    if !cleanup_str.is_empty() {
+        obj.insert("cleanupFrom".into(), json!(cleanup_str));
+    }
+    collectors::common::write_private_atomic(&loc, Value::Object(obj).to_string().as_bytes()).map_err(|e| e.to_string())
+}
+
+fn dir_has_json(dir: &Path) -> bool {
+    std::fs::read_dir(dir).ok().is_some_and(|rd| {
+        rd.flatten().any(|e| {
+            let p = e.path();
+            p.is_file() && p.extension().and_then(|x| x.to_str()).is_some_and(|x| x.eq_ignore_ascii_case("json"))
+        })
+    })
+}
+
+/// Completes a deferred folder-move cleanup recorded by `pick_data_dir` / `reset_data_dir`, never deleting `location.json`.
+fn process_pending_move_cleanup(default_dir: &Path, target: &Path) {
+    let loc = location_file_in(default_dir);
+    let Ok(raw) = std::fs::read_to_string(&loc) else { return };
+    let Ok(v) = serde_json::from_str::<Value>(&raw) else { return };
+    let Some(old_str) = v.get("cleanupFrom").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()) else { return };
+    let old = PathBuf::from(old_str);
+    if old != target && (target.join("settings.json").is_file() || dir_has_json(target)) {
+        for name in DATA_FILES {
+            let p = old.join(name);
+            if p.is_file() {
+                let _ = std::fs::remove_file(&p);
+            }
+        }
+        if old != default_dir && old.is_dir() {
+            let _ = std::fs::remove_dir(&old); // only succeeds when empty
+        }
+    }
+    let keep_dir = v
+        .get("dataDir")
+        .and_then(Value::as_str)
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .filter(|p| p != default_dir);
+    let _ = write_location_file(default_dir, keep_dir.as_deref(), None);
+}
+
+fn is_tmp_file(name: &str) -> bool {
+    name.ends_with(".tallyo-tmp") || name.ends_with(".noklo-tmp")
+}
+
+fn copy_and_verify_file(src: &Path, dst: &Path) -> Result<(), String> {
+    let src_len = std::fs::metadata(src).map_err(|e| e.to_string())?.len();
+    std::fs::copy(src, dst).map_err(|e| e.to_string())?;
+    let dst_len = std::fs::metadata(dst).map_err(|e| e.to_string())?.len();
+    if dst_len != src_len {
+        let _ = std::fs::remove_file(dst);
+        return Err(format!("Copy size mismatch for {} ({dst_len} != {src_len})", src.display()));
+    }
+    Ok(())
+}
+
+fn newest_file_mtime(dir: &Path) -> Option<std::time::SystemTime> {
+    if let Ok(m) = std::fs::metadata(dir.join("settings.json")).and_then(|m| m.modified()) {
+        return Some(m);
+    }
+    std::fs::read_dir(dir)
+        .ok()?
+        .flatten()
+        .filter_map(|e| {
+            let p = e.path();
+            p.is_file().then(|| std::fs::metadata(&p).ok()?.modified().ok()).flatten()
+        })
+        .max()
+}
+
+fn dir_has_regular_file(dir: &Path) -> bool {
+    std::fs::read_dir(dir).ok().is_some_and(|rd| rd.flatten().any(|e| e.path().is_file()))
+}
+
+/// Copies data files cleanly from `from` to `to` with exact byte-size verification (skips `location.json` and temp files).
+fn move_data_files(from: &Path, to: &Path) -> Result<(), String> {
+    if from == to {
+        return Ok(());
+    }
+    if to.starts_with(from) {
+        return Err("Target folder cannot be inside the current data folder.".into());
+    }
+    collectors::common::ensure_private_dir(to).map_err(|e| e.to_string())?;
+    let Ok(rd) = std::fs::read_dir(from) else { return Ok(()) };
+    for entry in rd.flatten() {
+        let src = entry.path();
+        if !src.is_file() {
+            continue;
+        }
+        let Some(name) = src.file_name().and_then(|n| n.to_str()) else { continue };
+        if name == "location.json" || is_tmp_file(name) {
+            continue;
+        }
+        copy_and_verify_file(&src, &to.join(name))?;
+    }
+    Ok(())
+}
+
+/// Migrates the newest legacy Tallyo/TokenTracker data folder into `target` (only if `target/settings.json` is absent),
+/// verifies every copied file byte-for-byte in size, migrates `claude-statusline*.json` cache files, and only then
+/// removes the legacy folders and portable marker.
+fn migrate_and_cleanup_legacy_in(
+    target: &Path,
+    legacy_data_dirs: &[PathBuf],
+    legacy_parent_dirs: &[PathBuf],
+    portable_marker: Option<&Path>,
+    old_cache: Option<&Path>,
+    new_cache: Option<&Path>,
+) -> Result<(), String> {
+    let candidates: Vec<&PathBuf> = legacy_data_dirs.iter().filter(|d| d.as_path() != target && d.is_dir() && dir_has_regular_file(d)).collect();
+    if !target.join("settings.json").is_file() && !candidates.is_empty() {
+        if let Some(best) = candidates.iter().max_by_key(|d| newest_file_mtime(d)) {
+            collectors::common::ensure_private_dir(target).map_err(|e| e.to_string())?;
+            let rd = std::fs::read_dir(best).map_err(|e| e.to_string())?;
+            for entry in rd.flatten() {
+                let src = entry.path();
+                if !src.is_file() {
+                    continue;
+                }
+                let Some(name) = src.file_name().and_then(|n| n.to_str()) else { continue };
+                if name == "location.json" || is_tmp_file(name) {
+                    continue;
+                }
+                copy_and_verify_file(&src, &target.join(name))?;
+            }
+        }
+    }
+    if let (Some(oc), Some(nc)) = (old_cache, new_cache) {
+        if oc != nc && oc.is_dir() {
+            let mut cache_ok = true;
+            for name in ["claude-statusline.json", "claude-statusline-prev.json"] {
+                let src = oc.join(name);
+                let dst = nc.join(name);
+                if src.is_file()
+                    && !dst.is_file()
+                    && (collectors::common::ensure_private_dir(nc).is_err() || copy_and_verify_file(&src, &dst).is_err())
+                {
+                    cache_ok = false;
+                    break;
+                }
+            }
+            if cache_ok {
+                let _ = std::fs::remove_dir_all(oc);
+            }
+        }
+    }
+    for d in legacy_data_dirs {
+        if d.as_path() != target && d.is_dir() {
+            let _ = std::fs::remove_dir_all(d);
+        }
+    }
+    if let Some(marker) = portable_marker {
+        if marker.is_file() {
+            let _ = std::fs::remove_file(marker);
+        }
+    }
+    for p in legacy_parent_dirs {
+        if !target.starts_with(p) && p.is_dir() {
+            let _ = std::fs::remove_dir_all(p);
+        }
+    }
+    Ok(())
+}
+
+fn migrate_and_cleanup_legacy(target: &Path) {
+    if data_dir_env().is_some() || demo::on() {
+        return;
+    }
+    let mut legacy_data = Vec::new();
+    let mut marker = None;
+    if let Some(exe_dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from)) {
+        legacy_data.push(exe_dir.join("Tallyo-data"));
+        legacy_data.push(exe_dir.join("TokenTracker-data"));
+        let pm = exe_dir.join("portable");
+        if pm.is_file() {
+            marker = Some(pm);
+        }
+    }
+    let mut legacy_parents = Vec::new();
+    if let Some(os_data) = dirs::data_dir() {
+        let tt_parent = os_data.join("io.github.tokentracker");
+        legacy_data.push(tt_parent.join("data"));
+        legacy_parents.push(tt_parent);
+    }
+    let old_cache = dirs::cache_dir().map(|c| c.join("tallyo"));
+    let new_cache = Some(collectors::common::app_cache_dir());
+    let _ = migrate_and_cleanup_legacy_in(target, &legacy_data, &legacy_parents, marker.as_deref(), old_cache.as_deref(), new_cache.as_deref());
+}
+
+fn tray_mark() -> Option<&'static tauri::image::Image<'static>> {
+    static MARK: std::sync::OnceLock<Option<tauri::image::Image<'static>>> = std::sync::OnceLock::new();
+    MARK.get_or_init(|| tauri::image::Image::from_bytes(TRAY_MARK_PNG).ok().map(|i| i.to_owned())).as_ref()
 }
 
 fn money(engine: &Engine, usd: f64) -> String {
@@ -298,7 +538,7 @@ fn update_tray(app: &AppHandle) {
     let (from, to) = day_bounds_offset(0);
     let (tok, cost) = e.totals(from, to);
     let tok_s = if tok >= 1_000_000 { format!("{:.1}M", tok as f64 / 1e6) } else { format!("{}K", tok / 1000) };
-    let mut lines = vec![format!("Tallyo\n{}: {}, {} {}", i18n::t(&l, "tray.today"), money(e, cost), tok_s, i18n::t(&l, "tokens"))];
+    let mut lines = vec![format!("Noklo\n{}: {}, {} {}", i18n::t(&l, "tray.today"), money(e, cost), tok_s, i18n::t(&l, "tokens"))];
     // Tightest limit per visible tool in registry order, e.g. "Claude Code: 96% weekly limit"
     let now = prices::now_ms();
     let lim_map = e.limits.get();
@@ -343,13 +583,14 @@ fn update_tray(app: &AppHandle) {
         let mut last = LAST.lock().unwrap();
         if *last != Some(key) {
             *last = Some(key);
-            if let Some(base) = app.default_window_icon() {
-                let img = if s.tray_ring && (short_p.is_some() || long_p.is_some()) {
-                    tauri::image::Image::new_owned(trayicon::dual_ring(base.rgba(), base.width(), base.height(), 32, short_p, long_p), 32, 32)
-                } else {
-                    base.clone().to_owned()
-                };
-                let _ = tray.set_icon(Some(img));
+            if s.tray_ring && (short_p.is_some() || long_p.is_some()) {
+                let mark = tray_mark().or_else(|| app.default_window_icon());
+                if let Some(base) = mark {
+                    let img = tauri::image::Image::new_owned(trayicon::dual_ring(base.rgba(), base.width(), base.height(), 32, short_p, long_p), 32, 32);
+                    let _ = tray.set_icon(Some(img));
+                }
+            } else if let Some(base) = app.default_window_icon() {
+                let _ = tray.set_icon(Some(base.clone().to_owned()));
             }
         }
         // MacBook Pro Touch Bar Control Strip update (no-op on Windows/Linux/--features mas).
@@ -371,7 +612,7 @@ fn update_tray(app: &AppHandle) {
     check_budgets(app, cost, from);
     check_spike(app, cost, from);
     check_context(app);
-    // status.json for other programs and tallyo-cli
+    // status.json for other programs and noklo-cli
     let mon = {
         use chrono::Datelike;
         -(chrono::Local::now().weekday().num_days_from_monday() as i64)
@@ -715,7 +956,7 @@ fn set_mini(app: &AppHandle, open: bool) {
         let mut b = tauri::WebviewWindowBuilder::new(app, "mini", WebviewUrl::App("index.html".into()))
             .initialization_script("window.__TT_MINI__ = true;")
             .additional_browser_args(BROWSER_ARGS) // must match the main window (shared WebView2 environment)
-            .title("Tallyo")
+            .title("Noklo")
             .inner_size(w, h)
             .resizable(false)
             .decorations(false)
@@ -767,7 +1008,7 @@ fn set_notch(app: &AppHandle, open: bool) {
     let mut b = tauri::WebviewWindowBuilder::new(app, "notch", WebviewUrl::App("index.html".into()))
         .initialization_script("window.__TT_NOTCH__ = true;")
         .additional_browser_args(BROWSER_ARGS)
-        .title("Tallyo Notch")
+        .title("Noklo Notch")
         .inner_size(w, h)
         .resizable(false)
         .decorations(false)
@@ -1076,6 +1317,46 @@ fn claude_login() -> bool {
 fn open_data_dir(app: AppHandle, shell: State<Shell>) {
     let _ = app.opener().open_path(shell.engine.data_dir.to_string_lossy().to_string(), None::<&str>);
 }
+#[tauri::command(async)]
+fn pick_data_dir(app: AppHandle, shell: State<Shell>) -> Result<Option<String>, String> {
+    if demo::on() || std::env::var_os("TT_NO_NOTIFY").is_some() {
+        return Err("Changing the data folder is disabled in demo/test mode.".into());
+    }
+    let l = shell.lang(&app);
+    let picked = app
+        .dialog()
+        .file()
+        .set_title(i18n::t(&l, "dialog.dataDir"))
+        .set_directory(&shell.engine.data_dir)
+        .blocking_pick_folder()
+        .and_then(|p| p.into_path().ok());
+    let Some(picked) = picked else { return Ok(None) };
+    let default_dir = default_data_dir();
+    if picked == shell.engine.data_dir {
+        return Ok(None);
+    }
+    move_data_files(&shell.engine.data_dir, &picked)?;
+    let custom = (picked != default_dir).then_some(picked.as_path());
+    write_location_file(&default_dir, custom, Some(&shell.engine.data_dir))?;
+    Ok(Some(picked.to_string_lossy().to_string()))
+}
+#[tauri::command(async)]
+fn reset_data_dir(shell: State<Shell>) -> Result<Option<String>, String> {
+    if demo::on() || std::env::var_os("TT_NO_NOTIFY").is_some() {
+        return Err("Changing the data folder is disabled in demo/test mode.".into());
+    }
+    let default_dir = default_data_dir();
+    if shell.engine.data_dir == default_dir {
+        return Ok(None);
+    }
+    move_data_files(&shell.engine.data_dir, &default_dir)?;
+    write_location_file(&default_dir, None, Some(&shell.engine.data_dir))?;
+    Ok(Some(default_dir.to_string_lossy().to_string()))
+}
+#[tauri::command]
+fn restart_app(app: AppHandle) {
+    app.restart();
+}
 #[tauri::command]
 fn get_autostart(app: AppHandle) -> bool {
     app.autolaunch().is_enabled().unwrap_or(false)
@@ -1093,8 +1374,8 @@ fn mini(app: AppHandle, open: bool) {
     set_mini(&app, open);
 }
 #[tauri::command]
-fn app_info(app: AppHandle) -> Value {
-    json!({ "version": app.package_info().version.to_string(), "platform": std::env::consts::OS, "demo": demo::on() })
+fn app_info(app: AppHandle, shell: State<Shell>) -> Value {
+    json!({ "version": app.package_info().version.to_string(), "platform": std::env::consts::OS, "demo": demo::on(), "customDataDir": shell.custom_data_dir })
 }
 #[tauri::command]
 fn resize_mini(app: AppHandle, height: f64) {
@@ -1258,7 +1539,7 @@ fn start_workers(app: AppHandle) {
 }
 
 /// Watches every log folder the registry lists. Missing folders (tool not installed) are skipped;
-/// `add_new` picks up the ones that appeared since (a tool installed while Tallyo runs).
+/// `add_new` picks up the ones that appeared since (a tool installed while Noklo runs).
 struct LogWatcher {
     watcher: notify::RecommendedWatcher,
     watched: std::collections::HashSet<PathBuf>,
@@ -1296,7 +1577,7 @@ fn watch_logs(dirty: Arc<std::sync::atomic::AtomicBool>) -> Option<LogWatcher> {
 
 /// `--dump-state <file>`: scan, fetch prices, write the UI state as JSON and exit (used to compare engines).
 fn dump_state(path: &str) {
-    let dir = std::env::var("TT_DATA_DIR").map(PathBuf::from).unwrap_or_else(|_| std::env::temp_dir().join("tallyo-dump"));
+    let dir = data_dir_env().map(PathBuf::from).unwrap_or_else(|| std::env::temp_dir().join("noklo-dump"));
     let e = Engine::new(dir, DEFAULT_RULES, demo::on().then(demo::limit_sources));
     if !demo::on() {
         e.prices.refresh(false);
@@ -1322,9 +1603,9 @@ pub fn run() {
     }
     let start_hidden = args.iter().any(|a| a == "--hidden");
     let mut builder = tauri::Builder::default();
-    // A run with its own data folder (TT_DATA_DIR: stress tests, a second profile; or the demo) is its own instance
+    // A run with its own data folder (NOKLO_DATA_DIR/TT_DATA_DIR: stress tests, a second profile; or the demo) is its own instance
     // and doesn't hand over to the one already open. Give it its own WEBVIEW2_USER_DATA_FOLDER too.
-    if std::env::var_os("TT_DATA_DIR").is_none() && !demo::on() {
+    if data_dir_env().is_none() && !demo::on() {
         builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
             if app.get_webview_window("mini").is_some() {
                 set_mini(app, false);
@@ -1347,7 +1628,7 @@ pub fn run() {
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())
-        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, tool_login, check_update, install_update, clear_archive, pick_sync_dir, pick_profile_dir, statusline_status, statusline_set, export_csv, save_png, save_csv, open_data_dir, get_autostart, set_autostart, mini, resize_mini, resize_notch, app_info, win_action, win_maximized])
+        .invoke_handler(tauri::generate_handler![get_state, get_rules, set_rules, set_settings, refresh_limits, refresh_prices, get_price_history, open_url, claude_login, tool_login, check_update, install_update, clear_archive, pick_sync_dir, pick_profile_dir, statusline_status, statusline_set, export_csv, save_png, save_csv, open_data_dir, pick_data_dir, reset_data_dir, restart_app, get_autostart, set_autostart, mini, resize_mini, resize_notch, app_info, win_action, win_maximized])
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { api, .. } = event {
                 if window.label() != "main" {
@@ -1363,7 +1644,12 @@ pub fn run() {
         })
         .setup(move |app| {
             let handle = app.handle().clone();
-            let dir = data_dir(&handle);
+            let (dir, custom_data_dir) = data_dir();
+            if data_dir_env().is_none() && !demo::on() {
+                let def = default_data_dir();
+                process_pending_move_cleanup(&def, &dir);
+                migrate_and_cleanup_legacy(&dir);
+            }
             let engine = Arc::new(Engine::new(dir.clone(), DEFAULT_RULES, demo::on().then(demo::limit_sources)));
             let prefs_file = dir.join("window.json");
             let prefs = std::fs::read_to_string(&prefs_file).ok().and_then(|s| serde_json::from_str(&s).ok()).filter(Value::is_object).unwrap_or_else(|| json!({}));
@@ -1373,6 +1659,7 @@ pub fn run() {
                 engine,
                 prefs: Mutex::new(prefs),
                 prefs_file,
+                custom_data_dir,
                 update: Mutex::new(Value::Null),
                 approved_sync_dir: Mutex::new((!init_sync.is_empty()).then_some(init_sync)),
                 approved_profile_dirs: Mutex::new(init_profiles),
@@ -1383,7 +1670,7 @@ pub fn run() {
             let menu = build_menu(&handle, &shell)?;
             TrayIconBuilder::with_id("main")
                 .icon(app.default_window_icon().cloned().expect("icon"))
-                .tooltip(if demo::on() { "Tallyo (demo)" } else { "Tallyo" })
+                .tooltip(if demo::on() { "Noklo (demo)" } else { "Noklo" })
                 .menu(&menu)
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, ev| match ev.id.as_ref() {
@@ -1422,7 +1709,7 @@ pub fn run() {
             Ok(())
         })
         .build(tauri::generate_context!())
-        .expect("error while building Tallyo")
+        .expect("error while building Noklo")
         .run(|_app, event| {
             // Closing the last window must not quit: the app lives in the tray. app.exit(n) still quits.
             if let tauri::RunEvent::ExitRequested { api, code: None, .. } = event {
@@ -1487,5 +1774,102 @@ mod shortcut_tests {
         assert!(items.contains(&"7d: $12.50".to_string()));
         assert!(items.contains(&"7d: 4.2M".to_string()));
         assert!(items.contains(&"⚠ /compact".to_string()));
+    }
+
+    #[test]
+    fn legacy_migration_copies_verifies_and_cleans_up() {
+        let root = tempfile::tempdir().unwrap();
+        let target = root.path().join("Noklo");
+        let tallyo_data = root.path().join("Tallyo-data");
+        let tt_data = root.path().join("TokenTracker-data");
+        let tt_parent = root.path().join("io.github.tokentracker");
+        let marker = root.path().join("portable");
+        let old_cache = root.path().join("cache-tallyo");
+        let new_cache = root.path().join("cache-Noklo");
+        std::fs::create_dir_all(&tallyo_data).unwrap();
+        std::fs::create_dir_all(&tt_data).unwrap();
+        std::fs::create_dir_all(tt_parent.join("data")).unwrap();
+        std::fs::create_dir_all(&old_cache).unwrap();
+        std::fs::write(tallyo_data.join("settings.json"), r#"{"currency":"PLN"}"#).unwrap();
+        std::fs::write(tallyo_data.join("archive.json"), r#"{"rows":[1,2,3]}"#).unwrap();
+        std::fs::write(tallyo_data.join("leftover.tallyo-tmp"), "tmp").unwrap();
+        std::fs::write(&marker, "").unwrap();
+        std::fs::write(old_cache.join("claude-statusline.json"), r#"{"at":1}"#).unwrap();
+
+        super::migrate_and_cleanup_legacy_in(
+            &target,
+            &[tallyo_data.clone(), tt_data.clone(), tt_parent.join("data")],
+            std::slice::from_ref(&tt_parent),
+            Some(&marker),
+            Some(&old_cache),
+            Some(&new_cache),
+        )
+        .unwrap();
+
+        assert_eq!(std::fs::read_to_string(target.join("settings.json")).unwrap(), r#"{"currency":"PLN"}"#);
+        assert_eq!(std::fs::read_to_string(target.join("archive.json")).unwrap(), r#"{"rows":[1,2,3]}"#);
+        assert!(!target.join("leftover.tallyo-tmp").exists());
+        assert_eq!(std::fs::read_to_string(new_cache.join("claude-statusline.json")).unwrap(), r#"{"at":1}"#);
+        assert!(!tallyo_data.exists());
+        assert!(!tt_data.exists());
+        assert!(!tt_parent.exists());
+        assert!(!marker.exists());
+        assert!(!old_cache.exists());
+    }
+
+    #[test]
+    fn legacy_migration_picks_newest_and_never_overwrites_existing_target() {
+        let root = tempfile::tempdir().unwrap();
+        let target = root.path().join("Noklo");
+        let older = root.path().join("old");
+        let newer = root.path().join("new");
+        std::fs::create_dir_all(&older).unwrap();
+        std::fs::create_dir_all(&newer).unwrap();
+        std::fs::write(older.join("settings.json"), r#"{"currency":"USD"}"#).unwrap();
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        std::fs::write(newer.join("settings.json"), r#"{"currency":"EUR"}"#).unwrap();
+
+        super::migrate_and_cleanup_legacy_in(&target, &[older.clone(), newer.clone()], &[], None, None, None).unwrap();
+        assert_eq!(std::fs::read_to_string(target.join("settings.json")).unwrap(), r#"{"currency":"EUR"}"#);
+
+        // Existing target settings.json must never be overwritten by a subsequent legacy folder.
+        let late = root.path().join("late");
+        std::fs::create_dir_all(&late).unwrap();
+        std::fs::write(late.join("settings.json"), r#"{"currency":"JPY"}"#).unwrap();
+        super::migrate_and_cleanup_legacy_in(&target, std::slice::from_ref(&late), &[], None, None, None).unwrap();
+        assert_eq!(std::fs::read_to_string(target.join("settings.json")).unwrap(), r#"{"currency":"EUR"}"#);
+        assert!(!late.exists());
+    }
+
+    #[test]
+    fn location_json_custom_dir_and_pending_cleanup_preserve_pointer_file() {
+        let root = tempfile::tempdir().unwrap();
+        let default_dir = root.path().join("Noklo");
+        let custom_dir = root.path().join("CustomNoklo");
+        std::fs::create_dir_all(&default_dir).unwrap();
+        std::fs::write(default_dir.join("settings.json"), r#"{"currency":"PLN"}"#).unwrap();
+        super::move_data_files(&default_dir, &custom_dir).unwrap();
+        super::write_location_file(&default_dir, Some(&custom_dir), Some(&default_dir)).unwrap();
+
+        let (resolved, is_custom) = super::resolve_data_dir_in(&default_dir, None, false);
+        assert_eq!(resolved, custom_dir);
+        assert!(is_custom);
+        assert!(custom_dir.join("settings.json").is_file());
+
+        // Cleanup removes old data files from default_dir but MUST preserve location.json.
+        super::process_pending_move_cleanup(&default_dir, &custom_dir);
+        assert!(!default_dir.join("settings.json").exists());
+        assert!(default_dir.join("location.json").is_file());
+        let ptr: serde_json::Value = serde_json::from_str(&std::fs::read_to_string(default_dir.join("location.json")).unwrap()).unwrap();
+        assert!(ptr.get("cleanupFrom").is_none());
+        assert_eq!(ptr["dataDir"].as_str(), Some(custom_dir.to_string_lossy().as_ref()));
+
+        // Env override and demo mode bypass location.json.
+        let (env_res, env_custom) = super::resolve_data_dir_in(&default_dir, Some("C:/EnvDir"), false);
+        assert_eq!(env_res, std::path::PathBuf::from("C:/EnvDir"));
+        assert!(!env_custom);
+        let (demo_res, demo_custom) = super::resolve_data_dir_in(&default_dir, None, true);
+        assert_eq!(demo_res, default_dir.join("demo-data"));
+        assert!(!demo_custom);
     }
 }

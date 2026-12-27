@@ -22,16 +22,16 @@ pub struct Reading {
     pub seven_day: Option<(f64, i64)>,
 }
 
-fn tallyo_dir() -> PathBuf {
-    crate::collectors::common::tallyo_cache_dir()
+fn app_cache_dir() -> PathBuf {
+    crate::collectors::common::app_cache_dir()
 }
-/// The last reading, written by `tallyo --statusline`.
+/// The last reading, written by `noklo --statusline`.
 pub fn reading_file() -> PathBuf {
-    tallyo_dir().join("claude-statusline.json")
+    app_cache_dir().join("claude-statusline.json")
 }
 /// The status line the user had before installing ours.
 pub fn prev_file() -> PathBuf {
-    tallyo_dir().join("claude-statusline-prev.json")
+    app_cache_dir().join("claude-statusline-prev.json")
 }
 /// `~/.claude/settings.json` (or under `$CLAUDE_CONFIG_DIR`).
 pub fn settings_file() -> PathBuf {
@@ -128,7 +128,10 @@ pub fn command_for(exe: &Path) -> String {
 }
 
 fn is_ours(sl: &Value) -> bool {
-    sl.get("command").and_then(Value::as_str).is_some_and(|c| c.contains("--statusline") && c.to_lowercase().contains("tallyo"))
+    sl.get("command").and_then(Value::as_str).is_some_and(|c| {
+        let low = c.to_lowercase();
+        low.contains("--statusline") && (low.contains("noklo") || low.contains("tallyo"))
+    })
 }
 
 /// Claude settings with our status line in. Returns (new settings, the status line that was there before, if any
@@ -185,7 +188,7 @@ fn write_json(p: &Path, v: &Value) -> Result<(), String> {
     crate::collectors::common::write_private_atomic(p, data.as_bytes()).map_err(|e| e.to_string())
 }
 
-/// Puts our status line into Claude Code's settings (a copy of the file goes to `settings.json.tallyo-backup` first).
+/// Puts our status line into Claude Code's settings (a copy of the file goes to `settings.json.noklo-backup` first).
 pub fn install(exe: &Path) -> Result<(), String> {
     let file = settings_file();
     install_to(&file, &prev_file(), exe)
@@ -196,8 +199,9 @@ fn install_to(file: &Path, pf: &Path, exe: &Path) -> Result<(), String> {
     if file.exists() && !cur.is_object() {
         return Err(format!("{} is not a JSON object", file.display()));
     }
-    let backup = file.with_extension("json.tallyo-backup");
-    if file.exists() && (!backup.exists() || !cur.get("statusLine").is_some_and(is_ours)) {
+    let backup = file.with_extension("json.noklo-backup");
+    let legacy_backup = file.with_extension("json.tallyo-backup");
+    if file.exists() && !legacy_backup.exists() && (!backup.exists() || !cur.get("statusLine").is_some_and(is_ours)) {
         std::fs::copy(file, &backup).map_err(|e| e.to_string())?;
     }
     let (next, prev) = with_ours(&cur, exe);
@@ -388,20 +392,24 @@ mod tests {
 
     #[test]
     fn install_keeps_the_users_status_line_and_remove_puts_it_back() {
-        let exe = Path::new("C:\\Apps\\Tallyo.exe");
+        let exe = Path::new("C:\\Apps\\Noklo.exe");
         let mine = json!({"type": "command", "command": "~/.claude/statusline.sh", "padding": 1});
         let settings = json!({"model": "opus", "statusLine": mine, "hooks": {}});
         let (with, prev) = with_ours(&settings, exe);
         assert_eq!(prev.as_ref(), Some(&mine));
-        assert_eq!(with["statusLine"]["command"], "\"C:/Apps/Tallyo.exe\" --statusline");
+        assert_eq!(with["statusLine"]["command"], "\"C:/Apps/Noklo.exe\" --statusline");
         assert_eq!(with["statusLine"]["padding"], 1, "the user's padding is kept");
         assert_eq!(with["model"], "opus");
         let keys: Vec<&String> = with.as_object().unwrap().keys().collect();
         assert_eq!(keys, ["model", "statusLine", "hooks"], "key order kept");
-        // installing again (another copy of Tallyo) doesn't take ours for the user's
-        let (again, prev2) = with_ours(&with, Path::new("D:/Tallyo.exe"));
+        // installing again (another copy of Noklo or upgrading from Tallyo) doesn't take ours for the user's
+        let (again, prev2) = with_ours(&with, Path::new("D:/Noklo.exe"));
         assert!(prev2.is_none());
-        assert_eq!(again["statusLine"]["command"], "\"D:/Tallyo.exe\" --statusline");
+        assert_eq!(again["statusLine"]["command"], "\"D:/Noklo.exe\" --statusline");
+        let legacy = json!({"statusLine": {"type": "command", "command": "\"C:/Apps/Tallyo.exe\" --statusline"}});
+        let (upgraded, prev_leg) = with_ours(&legacy, exe);
+        assert!(prev_leg.is_none());
+        assert_eq!(upgraded["statusLine"]["command"], "\"C:/Apps/Noklo.exe\" --statusline");
         // remove
         let back = without_ours(&again, prev.as_ref());
         assert_eq!(back, settings);
@@ -413,10 +421,13 @@ mod tests {
 
     #[test]
     fn status_says_what_is_installed() {
-        let exe = Path::new("C:/Apps/Tallyo.exe");
+        let exe = Path::new("C:/Apps/Noklo.exe");
         let (with, _) = with_ours(&json!({}), exe);
         assert_eq!(status(&with, exe, None), json!({"installed": true, "otherCopy": false, "other": null, "readingAt": null}));
-        assert_eq!(status(&with, Path::new("D:/Tallyo.exe"), None)["otherCopy"], true);
+        assert_eq!(status(&with, Path::new("D:/Noklo.exe"), None)["otherCopy"], true);
+        let legacy = json!({"statusLine": {"type": "command", "command": "\"C:/Apps/Tallyo.exe\" --statusline"}});
+        assert_eq!(status(&legacy, exe, None)["installed"], true);
+        assert_eq!(status(&legacy, exe, None)["otherCopy"], true);
         let theirs = json!({"statusLine": {"type": "command", "command": "ccline"}});
         assert_eq!(status(&theirs, exe, None)["other"], "ccline");
         assert_eq!(status(&theirs, exe, None)["installed"], false);
@@ -441,15 +452,15 @@ mod tests {
         let pf = dir.path().join("prev.json");
         let orig = r#"{"statusLine":{"type":"command","command":"myline"}}"#;
         std::fs::write(&file, orig).unwrap();
-        install_to(&file, &pf, Path::new("C:/Apps/Tallyo.exe")).unwrap();
-        let backup = dir.path().join("settings.json.tallyo-backup");
+        install_to(&file, &pf, Path::new("C:/Apps/Noklo.exe")).unwrap();
+        let backup = dir.path().join("settings.json.noklo-backup");
         assert_eq!(std::fs::read_to_string(&backup).unwrap(), orig);
-        // reinstalling from another copy must not overwrite the pre-Tallyo backup
-        install_to(&file, &pf, Path::new("D:/New/Tallyo.exe")).unwrap();
+        // reinstalling from another copy must not overwrite the pre-Noklo backup
+        install_to(&file, &pf, Path::new("D:/New/Noklo.exe")).unwrap();
         assert_eq!(std::fs::read_to_string(&backup).unwrap(), orig);
         // non-object JSON is refused
         let bad = dir.path().join("bad.json");
         std::fs::write(&bad, "[1, 2, 3]").unwrap();
-        assert!(install_to(&bad, &pf, Path::new("C:/Apps/Tallyo.exe")).is_err());
+        assert!(install_to(&bad, &pf, Path::new("C:/Apps/Noklo.exe")).is_err());
     }
 }

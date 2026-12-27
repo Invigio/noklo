@@ -813,7 +813,7 @@ impl Engine {
             .collect()
     }
 
-    /// What `status.json` holds (for other programs and `tallyo-cli`): totals per period, the currency and every
+    /// What `status.json` holds (for other programs and `noklo-cli`): totals per period, the currency and every
     /// live limit window.
     pub fn status_json(&self, periods: &[(&str, i64, i64)], now: i64) -> Value {
         let rate = self.usd_rate();
@@ -1318,7 +1318,7 @@ mod tests {
         pc.scan_with(&[("claude", list_a, parse)]);
         assert_eq!(pc.totals(0, T0 + 10 * HOUR).0, 4 * 1110);
         // a broken file is skipped
-        std::fs::write(shared.path().join("tallyo-0000000000000bad.json"), "{nope").unwrap();
+        std::fs::write(shared.path().join("noklo-0000000000000bad.json"), "{nope").unwrap();
         pc.scan_with(&[("claude", list_a, parse)]);
         assert_eq!(pc.totals(0, T0 + 10 * HOUR).0, 4 * 1110);
         // off: only this computer again, and nothing written

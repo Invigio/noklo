@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Tallyo</title>
+<title>Noklo</title>
 <link rel="icon" href="icon.svg">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
 <div class="shell">
   <nav class="side" aria-label="Main" data-tauri-drag-region>
-    <div class="brand" data-tauri-drag-region><img src="icon.svg" alt="" width="24" height="24"><span>Tallyo</span><span class="beta" title="0.3 beta">beta</span></div>
+    <div class="brand" data-tauri-drag-region><img src="icon.svg" alt="" width="24" height="24"><span>Noklo</span><span class="beta" title="0.3 beta">beta</span></div>
     <div class="nav">
       <a href="#overview" data-view="overview"><svg viewBox="0 0 20 20" aria-hidden="true"><rect x="3" y="11" width="3" height="6" rx="1"/><rect x="8.5" y="7" width="3" height="10" rx="1"/><rect x="14" y="3" width="3" height="14" rx="1"/></svg><span data-i18n="nav.overview">Overview</span></a>
       <a href="#projects" data-view="projects"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M2.5 5.5a1.5 1.5 0 0 1 1.5-1.5h4l2 2h6a1.5 1.5 0 0 1 1.5 1.5v7.5a1.5 1.5 0 0 1-1.5 1.5H4a1.5 1.5 0 0 1-1.5-1.5z"/></svg><span data-i18n="nav.projects">Projects</span></a>
@@ -264,7 +264,7 @@
                   <div class="order-list" id="toolOrder"></div>
                   <button class="link tools-all" id="toolsAll" aria-controls="toolOrder" aria-expanded="false" hidden></button>
                   <span class="note" id="toolsLimNote" hidden></span>
-                  <span class="note" id="toolsBetaNote" hidden><span id="toolsBetaText"></span> <button class="link" id="toolsIssue">github.com/Invigio/tallyo/issues</button></span>
+                  <span class="note" id="toolsBetaNote" hidden><span id="toolsBetaText"></span> <button class="link" id="toolsIssue">github.com/Invigio/noklo/issues</button></span>
                 </div>
               </div>
               <div class="set-stack">
@@ -426,7 +426,7 @@
                 </div>
                 <div class="set-row">
                   <div class="set-label"><b data-i18n="set.folder">Folder</b><span class="note" data-i18n="set.dataNote"></span><code id="dataDir"></code></div>
-                  <button class="ghost" id="openData" data-i18n="set.openData">Open folder</button>
+                  <div class="exp"><button class="ghost" id="openData" data-i18n="set.openData">Open folder</button><button class="ghost" id="changeDataDir" data-i18n="set.changeDataDir">Change folder</button><button class="ghost" id="resetDataDir" data-i18n="set.resetDataDir" hidden>Reset to default</button></div>
                 </div>
                 <label class="set-row switch-row">
                   <div class="set-label"><b data-i18n="set.keep">Keep usage of deleted logs</b><span class="note" data-i18n="set.keepNote"></span></div>
@@ -470,7 +470,7 @@
               <div class="set-card">
                 <h2 data-i18n="set.guard">Agent guard (CLI &amp; MCP)</h2>
                 <div class="set-row">
-                  <div class="set-label"><b data-i18n="set.guardTitle">Let agents see your limits</b><span class="note" data-i18n="set.guardNote"></span><code>tallyo-cli check --max 90</code> · <code>tallyo-cli mcp</code><span class="note ok" id="mcpNote"></span></div>
+                  <div class="set-label"><b data-i18n="set.guardTitle">Let agents see your limits</b><span class="note" data-i18n="set.guardNote"></span><code>noklo-cli check --max 90</code> · <code>noklo-cli mcp</code><span class="note ok" id="mcpNote"></span></div>
                   <button class="ghost" id="mcpCopy" data-i18n="set.mcpCopy">Copy MCP config</button>
                 </div>
               </div>

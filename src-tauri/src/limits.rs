@@ -472,7 +472,7 @@ fn http_fail(e: HttpErr, plan: Option<String>) -> ToolLimits {
 // Tier + project: POST cloudcode-pa.googleapis.com/v1internal:loadCodeAssist {metadata:{ideType:GEMINI_CLI,pluginType:GEMINI}}
 // -> {currentTier{id}, paidTier{name}, cloudaicompanionProject}. Quota: POST .../v1internal:retrieveUserQuota {project}
 // -> {buckets:[{modelId, tokenType, remainingFraction, resetTime}]}; per model the lowest remainingFraction counts,
-// grouped Pro / Flash / Flash Lite, 24 h windows. Unlike CodexBar, Tallyo never refreshes the token (no call to
+// grouped Pro / Flash / Flash Lite, 24 h windows. Unlike CodexBar, Noklo never refreshes the token (no call to
 // oauth2.googleapis.com, no client secret): an expired token shows "expired" and running `gemini` renews it.
 const CODE_ASSIST: &str = "https://cloudcode-pa.googleapis.com/v1internal";
 
@@ -776,7 +776,7 @@ pub fn windsurf() -> ToolLimits {
 // (`storeTokenPlaintext` / `store_token_plaintext`: github/copilot-cli changelog.md, github/CopilotForXcode
 // .agent-plugin/.acp.json) is it in `$COPILOT_HOME|~/.copilot/config.json` under `copilot_tokens` ("<origin>:<login>"
 // -> token). Account selection and key format as vercel/ai packages/harness-github-copilot/src/
-// github-copilot-subscription.ts (which tries the keychain first, then this plain-text map). Tallyo reads only the
+// github-copilot-subscription.ts (which tries the keychain first, then this plain-text map). Noklo reads only the
 // file, never the keychain, and never starts a device sign-in.
 // Only github.com tokens are used, and only sent to api.github.com.
 const GITHUB: &str = "https://github.com";

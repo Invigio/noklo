@@ -4,4 +4,4 @@ SVG files from [Lobe Icons](https://github.com/lobehub/lobe-icons) (`@lobehub/ic
 
 - `zed.svg`: [Simple Icons](https://simpleicons.org) (CC0).
 
-The logos are trademarks of their owners. Tallyo shows them only to name the model or tool next to its usage; it is not affiliated with or endorsed by them.
+The logos are trademarks of their owners. Noklo shows them only to name the model or tool next to its usage; it is not affiliated with or endorsed by them.

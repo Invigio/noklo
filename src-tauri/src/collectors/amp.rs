@@ -12,7 +12,7 @@
 //!   - Without a ledger (newer Amp): every `role == "assistant"` message with `usage {inputTokens, outputTokens,
 //!     cacheCreationInputTokens, cacheReadInputTokens, totalTokens, model, timestamp}` is one call; the usage's own model and
 //!     timestamp win over the message's. A call with no model or no valid timestamp is skipped (ccusage reports it and skips it).
-//! - `total` is only a cross-check (ccusage books a difference as unclassified tokens; Tallyo has no such bucket, so it is dropped).
+//! - `total` is only a cross-check (ccusage books a difference as unclassified tokens; Noklo has no such bucket, so it is dropped).
 //!   There is no reasoning field. Input is uncached input (ccusage adds cache on top).
 //! - Session id = thread `id` (else the file stem); the thread file names no project (ccusage reports none), so project is empty.
 //! - Dedupe: `amp:<thread>:<event id>` for ledger events, `amp:<thread>:msg:<messageId>` for messages (`...:ledger:<n>` / `...:msg:#<n>`

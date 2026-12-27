@@ -20,7 +20,7 @@ pub fn now_ms() -> i64 {
 }
 
 pub fn http() -> ureq::Agent {
-    ureq::AgentBuilder::new().timeout(Duration::from_secs(30)).user_agent("tallyo").build()
+    ureq::AgentBuilder::new().timeout(Duration::from_secs(30)).user_agent("noklo").build()
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]

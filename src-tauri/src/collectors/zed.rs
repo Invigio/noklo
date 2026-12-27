@@ -14,7 +14,7 @@
 //!   the requests are a subset of the cumulative total. Cache write = `cache_creation_input_tokens` (5 minute bucket). No reasoning field.
 //! - Only threads whose `model.provider` is `zed.dev` (Zed-hosted) or `openai-subscribed` (ChatGPT subscription) count, as in tokscale
 //!   ("external ACP agents have their own usage sources"). Neither source says how other providers (own API key, Copilot, Ollama...) split
-//!   input and cache, and other Tallyo readers may already cover them, so they are skipped.
+//!   input and cache, and other Noklo readers may already cover them, so they are skipped.
 //! - One event per thread, at `created_at` (else `updated_at`), so a long thread is dated by its start. Dedupe key `zed:<thread id>`.
 //!   Project = last folder of the chosen `folder_paths` entry; title = thread `title`, else `summary`.
 

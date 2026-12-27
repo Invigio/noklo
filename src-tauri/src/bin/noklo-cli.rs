@@ -1,36 +1,45 @@
-//! `tallyo-cli`: Tallyo's numbers in a terminal, for scripts, tmux, status bars, agent hooks and MCP servers.
+//! `noklo-cli`: Noklo's numbers in a terminal, for scripts, tmux, status bars, agent hooks and MCP servers.
 //! It reads `status.json`, which the running app rewrites whenever usage or limits change.
 //!
-//!   tallyo-cli                         today, this week and this month, and the limits
-//!   tallyo-cli today|week|month|limits one period or the plan limits (add --json)
-//!   tallyo-cli check [--tool <id>] [--warn <pct>] [--max <pct>] [--json]
-//!                                      exit 0 ok, 10 warn, 11 limit hit, 20 no/stale data
-//!   tallyo-cli mcp                     stdio JSON-RPC 2.0 MCP server (get_quota_status, get_usage_summary)
+//!   noklo-cli                         today, this week and this month, and the limits
+//!   noklo-cli today|week|month|limits one period or the plan limits (add --json)
+//!   noklo-cli check [--tool <id>] [--warn <pct>] [--max <pct>] [--json]
+//!                                     exit 0 ok, 10 warn, 11 limit hit, 20 no/stale data
+//!   noklo-cli mcp                     stdio JSON-RPC 2.0 MCP server (get_quota_status, get_usage_summary)
 
 use serde_json::{json, Value};
 use std::io::{BufRead, Write};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
-/// Where the app keeps its data: TT_DATA_DIR, demo-data (TT_DEMO=1), the portable folder next to this program, else the app-data folder.
+fn resolve_data_dir(default_dir: &Path, env_dir: Option<&str>, demo: bool) -> PathBuf {
+    if let Some(trimmed) = env_dir.map(str::trim).filter(|s| !s.is_empty()) {
+        return PathBuf::from(trimmed);
+    }
+    if demo {
+        return default_dir.join("demo-data");
+    }
+    if let Ok(raw) = std::fs::read_to_string(default_dir.join("location.json")) {
+        if let Ok(v) = serde_json::from_str::<Value>(&raw) {
+            if let Some(custom) = v.get("dataDir").and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()) {
+                let p = PathBuf::from(custom);
+                if p.is_absolute() {
+                    return p;
+                }
+            }
+        }
+    }
+    default_dir.to_path_buf()
+}
+
+/// Where the app keeps its data: `NOKLO_DATA_DIR`/`TT_DATA_DIR`, demo-data (`TT_DEMO=1`),
+/// custom folder in `%APPDATA%/Noklo/location.json`, else OS app-data `Noklo`.
 fn data_dir(app_data: PathBuf) -> PathBuf {
-    if let Ok(d) = std::env::var("TT_DATA_DIR") {
-        let trimmed = d.trim();
-        if !trimmed.is_empty() {
-            return PathBuf::from(trimmed);
-        }
-    }
-    if std::env::var_os("TT_DEMO").is_some_and(|v| !v.is_empty() && v != "0") {
-        return app_data.join("io.github.tokentracker").join("demo-data");
-    }
-    if let Some(dir) = std::env::current_exe().ok().and_then(|e| e.parent().map(PathBuf::from)) {
-        if dir.join("TokenTracker-data").is_dir() {
-            return dir.join("TokenTracker-data");
-        }
-        if dir.join("Tallyo-data").is_dir() || dir.join("portable").exists() {
-            return dir.join("Tallyo-data");
-        }
-    }
-    app_data.join("io.github.tokentracker").join("data")
+    let env_dir = std::env::var("NOKLO_DATA_DIR")
+        .ok()
+        .filter(|s| !s.trim().is_empty())
+        .or_else(|| std::env::var("TT_DATA_DIR").ok().filter(|s| !s.trim().is_empty()));
+    let demo = std::env::var_os("TT_DEMO").is_some_and(|v| !v.is_empty() && v != "0");
+    resolve_data_dir(&app_data.join("Noklo"), env_dir.as_deref(), demo)
 }
 
 fn status_path() -> PathBuf {
@@ -100,7 +109,7 @@ fn render(v: &Value, what: Option<&str>, now: i64) -> Result<String, String> {
         Some(x) => return Err(format!("unknown: {x} (use today, week, month, limits, check or mcp)")),
     }
     if let Some(at) = v["updatedAt"].as_i64().filter(|at| now - at > 15 * 60_000) {
-        out.push(format!("(from {} min ago: is Tallyo running?)", (now - at) / 60_000));
+        out.push(format!("(from {} min ago: is Noklo running?)", (now - at) / 60_000));
     }
     Ok(out.join("\n"))
 }
@@ -147,14 +156,14 @@ pub fn handle_mcp_request(req: &Value, status: Option<&Value>, now: i64) -> Opti
         "initialize" => json!({
             "protocolVersion": "2024-11-05",
             "capabilities": { "tools": {} },
-            "serverInfo": { "name": "tallyo", "version": env!("CARGO_PKG_VERSION") }
+            "serverInfo": { "name": "noklo", "version": env!("CARGO_PKG_VERSION") }
         }),
         "ping" => json!({}),
         "tools/list" => json!({
             "tools": [
                 {
                     "name": "get_quota_status",
-                    "description": "Return current AI coding plan limits, throttle status (warn >= 80%, hit >= 95%), and switch advice from Tallyo.",
+                    "description": "Return current AI coding plan limits, throttle status (warn >= 80%, hit >= 95%), and switch advice from Noklo.",
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -164,7 +173,7 @@ pub fn handle_mcp_request(req: &Value, status: Option<&Value>, now: i64) -> Opti
                 },
                 {
                     "name": "get_usage_summary",
-                    "description": "Return token usage and API-equivalent cost summary from Tallyo.",
+                    "description": "Return token usage and API-equivalent cost summary from Noklo.",
                     "inputSchema": {
                         "type": "object",
                         "properties": {
@@ -193,7 +202,7 @@ pub fn handle_mcp_request(req: &Value, status: Option<&Value>, now: i64) -> Opti
                     let body = match status {
                         Some(v) if period == "all" => json!({ "currency": v["currency"], "periods": v["periods"], "updatedAt": v["updatedAt"] }),
                         Some(v) => json!({ "currency": v["currency"], "period": period, "data": v["periods"][period], "updatedAt": v["updatedAt"] }),
-                        None => json!({ "error": "status.json not found; start Tallyo once" }),
+                        None => json!({ "error": "status.json not found; start Noklo once" }),
                     };
                     json!({ "content": [{ "type": "text", "text": body.to_string() }] })
                 }
@@ -243,7 +252,7 @@ fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.iter().any(|a| a == "--help" || a == "-h") {
         println!(
-            "tallyo-cli [today|week|month|limits] [--json]\ntallyo-cli check [--tool <id>] [--warn <pct>] [--max <pct>] [--json]\ntallyo-cli mcp\nReads {}",
+            "noklo-cli [today|week|month|limits] [--json]\nnoklo-cli check [--tool <id>] [--warn <pct>] [--max <pct>] [--json]\nnoklo-cli mcp\nReads {}",
             status_path().display()
         );
         return;
@@ -264,7 +273,7 @@ fn main() {
         if json_flag {
             println!("{payload}");
         } else if code == 20 {
-            println!("no fresh Tallyo status (exit 20)");
+            println!("no fresh Noklo status (exit 20)");
         } else {
             let lbl = match code {
                 11 => "LIMIT HIT",
@@ -284,7 +293,7 @@ fn main() {
     let v: Value = match read_status() {
         Some(v) => v,
         None => {
-            eprintln!("No {} yet: start Tallyo once.", status_path().display());
+            eprintln!("No {} yet: start Noklo once.", status_path().display());
             std::process::exit(1);
         }
     };
@@ -342,7 +351,7 @@ mod tests {
         assert_eq!(render(&v, Some("month"), NOW).unwrap(), "month   1.2B tokens   1840.25 PLN");
         assert_eq!(render(&v, Some("limits"), NOW).unwrap().lines().count(), 2);
         assert!(render(&v, Some("year"), NOW).is_err());
-        assert!(render(&v, Some("today"), NOW + 20 * 60_000).unwrap().ends_with("is Tallyo running?)"), "an old file says so");
+        assert!(render(&v, Some("today"), NOW + 20 * 60_000).unwrap().ends_with("is Noklo running?)"), "an old file says so");
     }
 
     #[test]
@@ -359,7 +368,7 @@ mod tests {
     fn mcp_initialize_list_and_call() {
         let v = status();
         let init = handle_mcp_request(&json!({"jsonrpc":"2.0","id":1,"method":"initialize"}), Some(&v), NOW).unwrap();
-        assert_eq!(init["result"]["serverInfo"]["name"], "tallyo");
+        assert_eq!(init["result"]["serverInfo"]["name"], "noklo");
         let list = handle_mcp_request(&json!({"jsonrpc":"2.0","id":2,"method":"tools/list"}), Some(&v), NOW).unwrap();
         assert_eq!(list["result"]["tools"].as_array().unwrap().len(), 2);
         let call = handle_mcp_request(
@@ -373,5 +382,18 @@ mod tests {
         assert_eq!(body["check"]["tightestPct"], 62.4);
         assert_eq!(body["check"]["shouldThrottle"], false);
         assert!(handle_mcp_request(&json!({"jsonrpc":"2.0","method":"notifications/initialized"}), Some(&v), NOW).is_none());
+    }
+
+    #[test]
+    fn data_dir_follows_location_json_and_env() {
+        let tmp = tempfile::tempdir().unwrap();
+        let def = tmp.path().join("Noklo");
+        let custom = tmp.path().join("CustomNoklo");
+        std::fs::create_dir_all(&def).unwrap();
+        assert_eq!(resolve_data_dir(&def, None, false), def);
+        std::fs::write(def.join("location.json"), json!({"dataDir": custom.to_string_lossy()}).to_string()).unwrap();
+        assert_eq!(resolve_data_dir(&def, None, false), custom);
+        assert_eq!(resolve_data_dir(&def, Some("C:/Override"), false), PathBuf::from("C:/Override"));
+        assert_eq!(resolve_data_dir(&def, None, true), def.join("demo-data"));
     }
 }

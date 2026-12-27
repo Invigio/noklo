@@ -1,15 +1,15 @@
 [package]
-name = "tallyo"
+name = "noklo"
 version = "0.3.0"
-description = "Token usage, API-price cost and plan limits for Claude Code, Codex, Antigravity and 16 more AI coding tools"
-authors = ["Tallyo contributors"]
+description = "Noklo — local token usage and plan limits for AI coding tools"
+authors = ["Noklo contributors"]
 license = "MIT"
 edition = "2021"
 rust-version = "1.89"
-default-run = "tallyo"
+default-run = "noklo"
 
 [lib]
-name = "tallyo_lib"
+name = "noklo_lib"
 crate-type = ["staticlib", "cdylib", "rlib"]
 
 [build-dependencies]

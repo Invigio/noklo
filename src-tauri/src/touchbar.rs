@@ -17,8 +17,8 @@ mod mac {
     use std::sync::Once;
     use tauri::AppHandle;
 
-    const ITEM_ID: &str = "io.github.tokentracker.controlstrip";
-    const BAR_PREFIX: &str = "io.github.tokentracker.tb.";
+    const ITEM_ID: &str = "io.github.noklo.controlstrip";
+    const BAR_PREFIX: &str = "io.github.noklo.tb.";
     const DFR_PATH: &[u8] = b"/System/Library/PrivateFrameworks/DFRFoundation.framework/DFRFoundation\0";
     const NS_UTF8_STRING_ENCODING: usize = 4;
 
@@ -154,8 +154,8 @@ mod mac {
 
     unsafe fn target_class() -> Option<&'static AnyClass> {
         REGISTER_TARGET.call_once(|| {
-            if let Some(mut builder) = ClassBuilder::new(c"TallyoTouchBarTarget", NSObject::class()) {
-                builder.add_method(sel!(tallyoToggleBar:), on_pill_tap as unsafe extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject));
+            if let Some(mut builder) = ClassBuilder::new(c"NokloTouchBarTarget", NSObject::class()) {
+                builder.add_method(sel!(nokloToggleBar:), on_pill_tap as unsafe extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject));
                 builder.add_method(
                     sel!(touchBar:makeItemForIdentifier:),
                     make_item as unsafe extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject, *mut AnyObject) -> *mut AnyObject,
@@ -166,7 +166,7 @@ mod mac {
                 let _ = builder.register();
             }
         });
-        AnyClass::get(c"TallyoTouchBarTarget")
+        AnyClass::get(c"NokloTouchBarTarget")
     }
 
     unsafe fn ensure_state() -> bool {
@@ -193,14 +193,14 @@ mod mac {
             let Some(ident) = ns_string(ITEM_ID) else { return false };
             let Some(item_cls) = AnyClass::get(c"NSCustomTouchBarItem") else { return false };
             let Some(btn_cls) = AnyClass::get(c"NSButton") else { return false };
-            let Some(title) = ns_string("Tallyo") else { return false };
+            let Some(title) = ns_string("Noklo") else { return false };
             let alloc: *mut AnyObject = msg_send![item_cls, alloc];
             let Some(item) = Retained::from_raw(msg_send![alloc, initWithIdentifier: &*ident]) else { return false };
             let btn_raw: *mut AnyObject = msg_send![
                 btn_cls,
                 buttonWithTitle: &*title,
                 target: &*target,
-                action: sel!(tallyoToggleBar:),
+                action: sel!(nokloToggleBar:),
             ];
             let Some(btn) = Retained::from_raw(btn_raw) else { return false };
             let _: () = msg_send![&*item, setView: &*btn];

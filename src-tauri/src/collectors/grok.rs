@@ -8,7 +8,7 @@
 //! - Per-turn usage (newer builds): `params.update.sessionUpdate == "turn_completed"` with `params.update.usage {inputTokens, outputTokens,
 //!   cachedReadTokens, cacheCreationTokens, reasoningTokens, modelUsage{<model>: same fields}}`. Input includes cache reads AND writes
 //!   (ccusage, newer than tokscale which keeps writes on top) and output includes reasoning, so input = input - cached - creation;
-//!   output stays whole and reasoning is the informational subset (Tallyo prices output only). One event per model row (sorted by name), or one for the whole turn in the session model. The log's
+//!   output stays whole and reasoning is the informational subset (Noklo prices output only). One event per model row (sorted by name), or one for the whole turn in the session model. The log's
 //!   `costUsdTicks` is ignored. A turn can be sent again (retransmission): `params.update.promptId` (or `params._meta.promptId`)
 //!   identifies it and the larger copy wins (tokscale; ccusage keys on `eventId`, which tokscale found is reused by old builds).
 //! - Legacy cumulative counter: any record's `params._meta.totalTokens` (or `params.update._meta.totalTokens`, `params.update.totalTokens`,
@@ -132,7 +132,7 @@ fn read_json(p: &Path) -> Option<Value> {
     serde_json::from_slice(&fs::read(p).ok()?).ok()
 }
 
-/// One model row of a turn_completed usage block, split into Tallyo's buckets: (input, output, cache read, cache write, reasoning).
+/// One model row of a turn_completed usage block, split into Noklo's buckets: (input, output, cache read, cache write, reasoning).
 type Buckets = (u64, u64, u64, u64, u64);
 
 fn split(u: &Value) -> Buckets {

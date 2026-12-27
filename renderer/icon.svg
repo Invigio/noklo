@@ -1,10 +1,17 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 140 140" width="1024" height="1024">
-  <!-- Tallyo: a limit ring (track + what's used) around tally bars (usage). Source of every app icon: npx tauri icon src-tauri/icons/tallyo.svg -->
+  <!-- Noklo: geometric owl mark on dark squircle. -->
   <rect width="140" height="140" rx="32" fill="#15181C"/>
-  <circle cx="70" cy="70" r="44" fill="none" stroke="#2C3440" stroke-width="9"/>
-  <path d="M70 26 A44 44 0 0 1 110 88" fill="none" stroke="#2BB38A" stroke-width="9" stroke-linecap="round"/>
-  <rect x="47" y="70" width="8" height="22" rx="4" fill="#EEF1F4"/>
-  <rect x="61" y="60" width="8" height="32" rx="4" fill="#EEF1F4"/>
-  <rect x="75" y="52" width="8" height="40" rx="4" fill="#EEF1F4"/>
-  <rect x="89" y="64" width="8" height="28" rx="4" fill="#E8A33D"/>
+  <!-- Eyebrow crest -->
+  <path d="M25 26 C25 46 37 54 53 56 C61 57 66 61 70 67 C74 61 79 57 87 56 C103 54 115 46 115 26 C101 38 89 37 78 44 C74 47 72 50 70 53 C68 50 66 47 62 44 C51 37 39 38 25 26 Z" fill="#FFFFFF"/>
+  <!-- Left eye -->
+  <path d="M35 49 C29 55 27 64 31 73 C35 81 44 85 53 84 C61 83 65 78 65 72 C65 65 59 61 51 58 C44 55 39 53 35 49 Z" fill="#FFFFFF"/>
+  <circle cx="48" cy="67" r="9.2" fill="#0B0D10"/>
+  <!-- Right eye -->
+  <path d="M105 49 C111 55 113 64 109 73 C105 81 96 85 87 84 C79 83 75 78 75 72 C75 65 81 61 89 58 C96 55 101 53 105 49 Z" fill="#FFFFFF"/>
+  <circle cx="92" cy="67" r="9.2" fill="#0B0D10"/>
+  <!-- Amber diamond beak -->
+  <polygon points="70,74 79.5,88 70,104 60.5,88" fill="#E8A33D"/>
+  <!-- Emerald lower wings -->
+  <path d="M27 81 C32 103 47 117 67 119 C67 104 60 93 49 88 C41 88 33 85 27 81 Z" fill="#1EB385"/>
+  <path d="M113 81 C108 103 93 117 73 119 C73 104 80 93 91 88 C99 88 107 85 113 81 Z" fill="#1EB385"/>
 </svg>
