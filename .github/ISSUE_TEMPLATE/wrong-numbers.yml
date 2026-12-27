@@ -47,7 +47,7 @@ body:
     attributes:
       label: Noklo version
       description: Settings → Updates.
-      placeholder: "0.3.0"
+      placeholder: "0.5.0"
     validations:
       required: true
   - type: dropdown

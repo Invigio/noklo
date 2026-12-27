@@ -204,10 +204,8 @@ mod mac {
             ];
             let Some(btn) = Retained::from_raw(btn_raw) else { return false };
             let _: () = msg_send![&*item, setView: &*btn];
-            if let Some(d) = &dfr {
-                if let Some(sc) = d.shows_close {
-                    sc(true);
-                }
+            if let Some(sc) = dfr.as_ref().and_then(|d| d.shows_close) {
+                sc(true);
             }
             let add_sel = sel!(addSystemTrayItem:);
             let can_add: bool = msg_send![item_cls, respondsToSelector: add_sel];
@@ -239,17 +237,13 @@ mod mac {
                 let Some(st) = guard.as_mut() else { return };
                 let Some(dfr) = &st.dfr else { return };
                 st.items = items;
-                if let (Some(btn), true) = (st.strip_btn.as_ref(), st.last_pill != pill) {
-                    if let Some(t) = ns_string(&pill) {
-                        let _: () = msg_send![&**btn, setTitle: &*t];
-                        st.last_pill = pill;
-                    }
+                if let (Some(btn), Some(t)) = (st.strip_btn.as_ref(), (st.last_pill != pill).then(|| ns_string(&pill)).flatten()) {
+                    let _: () = msg_send![&**btn, setTitle: &*t];
+                    st.last_pill = pill;
                 }
-                if st.present != enabled {
-                    if let Some(ident) = ns_string(ITEM_ID) {
-                        (dfr.set_presence)(&*ident, enabled);
-                        st.present = enabled;
-                    }
+                if let Some(ident) = (st.present != enabled).then(|| ns_string(ITEM_ID)).flatten() {
+                    (dfr.set_presence)(&*ident, enabled);
+                    st.present = enabled;
                 }
             });
         });

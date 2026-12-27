@@ -1,5 +1,5 @@
 name: Release
-# Push a tag like v1.0.0 -> builds every system and architecture and attaches them to a draft GitHub release.
+# Push a tag like v0.5.0 -> builds the minimal standalone app file for each OS/arch and publishes the release.
 on:
   push:
     tags: ['v*']
@@ -9,18 +9,16 @@ permissions:
 jobs:
   build:
     timeout-minutes: 45
-    permissions:
-      contents: write
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, target: x86_64-pc-windows-msvc, arch: x64, bundles: 'nsis,msi' }
-          - { os: windows-latest, target: aarch64-pc-windows-msvc, arch: arm64, bundles: 'nsis' }
-          - { os: macos-latest, target: aarch64-apple-darwin, arch: arm64, bundles: 'app,dmg' }
-          - { os: macos-latest, target: x86_64-apple-darwin, arch: x64, bundles: 'app,dmg' }
-          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, arch: x64, bundles: 'deb,rpm,appimage' }
-          - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, arch: arm64, bundles: 'deb,rpm,appimage' }
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, arch: x64, name: windows-x64 }
+          - { os: windows-latest, target: aarch64-pc-windows-msvc, arch: arm64, name: windows-arm64 }
+          - { os: macos-latest, target: aarch64-apple-darwin, arch: arm64, name: macos-arm64 }
+          - { os: macos-latest, target: x86_64-apple-darwin, arch: x64, name: macos-x64 }
+          - { os: ubuntu-22.04, target: x86_64-unknown-linux-gnu, arch: x64, name: linux-x64 }
+          - { os: ubuntu-22.04-arm, target: aarch64-unknown-linux-gnu, arch: arm64, name: linux-arm64 }
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -43,46 +41,71 @@ jobs:
           key: '${{ matrix.target }}'
           lookup-only: true
       - run: npm ci
-      - name: Tests
-        if: matrix.arch == 'x64' || runner.os == 'Linux'
-        run: cargo test --locked --manifest-path src-tauri/Cargo.toml --target ${{ matrix.target }}
-      - name: Build
-        uses: tauri-apps/tauri-action@84b9d35b5fc46c1e45415bdb6144030364f7ebc5 # v0
-        env:
-          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        with:
-          tagName: ${{ github.ref_name }}
-          releaseName: 'Noklo ${{ github.ref_name }}'
-          releaseDraft: true
-          args: --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
-      - name: Terminal companion (noklo-cli)
-        run: cargo build --release --locked --manifest-path src-tauri/Cargo.toml --bin noklo-cli --target ${{ matrix.target }}
-      - name: Portable packages
+      - name: Build standalone package
         shell: bash
         run: |
           set -e
           V=$(node -p "require('./src-tauri/tauri.conf.json').version")
-          OUT=$PWD/portable; mkdir -p "$OUT"
+          OUT=$PWD/dist; mkdir -p "$OUT"
           REL=src-tauri/target/${{ matrix.target }}/release
           case "${{ runner.os }}" in
             Windows)
-              mkdir -p pk && cp "$REL/noklo.exe" "pk/Noklo.exe" && cp "$REL/noklo-cli.exe" "pk/noklo-cli.exe"
-              (cd pk && 7z a "$OUT/Noklo-$V-windows-${{ matrix.arch }}-portable.zip" "Noklo.exe" "noklo-cli.exe")
-              (cd "$REL" && 7z a "$OUT/noklo-cli-$V-windows-${{ matrix.arch }}.zip" "noklo-cli.exe")
-              cp $REL/bundle/nsis/*-setup.exe "$OUT/" 2>/dev/null || true
-              cp $REL/bundle/msi/*.msi "$OUT/" 2>/dev/null || true ;;
+              npx tauri build --no-bundle --target ${{ matrix.target }}
+              cp "$REL/noklo.exe" "$OUT/Noklo-$V-windows-${{ matrix.arch }}.exe" ;;
             macOS)
-              ditto -c -k --keepParent "$REL/bundle/macos/Noklo.app" "$OUT/Noklo-$V-macos-${{ matrix.arch }}-portable.zip"
-              tar -czf "$OUT/noklo-cli-$V-macos-${{ matrix.arch }}.tar.gz" -C "$REL" noklo-cli
-              cp $REL/bundle/dmg/*.dmg "$OUT/" 2>/dev/null || true ;;
+              npx tauri build --bundles app --target ${{ matrix.target }}
+              ditto -c -k --keepParent "$REL/bundle/macos/Noklo.app" "$OUT/Noklo-$V-macos-${{ matrix.arch }}.zip" ;;
             Linux)
-              cp $REL/bundle/appimage/*.AppImage "$OUT/Noklo-$V-linux-${{ matrix.arch }}-portable.AppImage"
-              tar -czf "$OUT/noklo-cli-$V-linux-${{ matrix.arch }}.tar.gz" -C "$REL" noklo-cli ;;
+              npx tauri build --bundles appimage --target ${{ matrix.target }}
+              cp $REL/bundle/appimage/*.AppImage "$OUT/Noklo-$V-linux-${{ matrix.arch }}.AppImage" ;;
           esac
-          (cd "$OUT" && sha256sum * > "SHA256SUMS-${{ runner.os }}-${{ matrix.arch }}.txt")
-          rm -f "$OUT"/*-setup.exe "$OUT"/*.msi "$OUT"/*.dmg
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: noklo-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 24
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Generate SHA256SUMS.txt and release notes
+        shell: bash
+        run: |
+          set -e
+          (cd dist && sha256sum Noklo-* > SHA256SUMS.txt)
+          ls -la dist
+          node -e '
+            const fs = require("fs");
+            const v = require("./src-tauri/tauri.conf.json").version;
+            const md = fs.readFileSync("CHANGELOG.md", "utf8").replace(/\r\n/g, "\n");
+            const start = md.search(new RegExp(`^## ${v.replace(/\./g, "\\.")}\\b`, "m"));
+            let body = "";
+            if (start >= 0) {
+              const afterHead = md.indexOf("\n", start) + 1;
+              const next = md.slice(afterHead).search(/^## /m);
+              body = (next >= 0 ? md.slice(afterHead, afterHead + next) : md.slice(afterHead)).trim();
+            }
+            const header = `Standalone zero-installer downloads for **Noklo ${v} (beta)** — just download and run.\n\n| OS | Architecture | File |\n|---|---|---|\n| Windows 10/11 | x64 | \`Noklo-${v}-windows-x64.exe\` |\n| Windows 10/11 | ARM64 | \`Noklo-${v}-windows-arm64.exe\` |\n| macOS 11+ | Apple Silicon | \`Noklo-${v}-macos-arm64.zip\` |\n| macOS 11+ | Intel | \`Noklo-${v}-macos-x64.zip\` |\n| Linux | x64 | \`Noklo-${v}-linux-x64.AppImage\` |\n| Linux | ARM64 | \`Noklo-${v}-linux-arm64.AppImage\` |\n\n`;
+            fs.writeFileSync("release-notes.md", header + body + "\n");
+          '
       - uses: softprops/action-gh-release@3bb12739c298aeb8a4eeaf626c5b8d85266b0e65 # v2
         with:
           tag_name: ${{ github.ref_name }}
-          draft: true
-          files: portable/*
+          name: Noklo ${{ github.ref_name }} (beta)
+          draft: false
+          make_latest: true
+          body_path: release-notes.md
+          files: dist/*

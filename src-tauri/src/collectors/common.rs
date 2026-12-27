@@ -100,10 +100,8 @@ pub fn ensure_private_dir(dir: &Path) -> std::io::Result<()> {
         use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
         fs::DirBuilder::new().recursive(true).mode(0o700).create(dir)?;
         let _ = fs::set_permissions(dir, fs::Permissions::from_mode(0o700));
-        if let Some(p) = dir.parent() {
-            if p.file_name().is_some_and(|n| n == "Noklo" || n == "noklo") {
-                let _ = fs::set_permissions(p, fs::Permissions::from_mode(0o700));
-            }
+        if let Some(p) = dir.parent().filter(|p| p.file_name().is_some_and(|n| n == "Noklo" || n == "noklo")) {
+            let _ = fs::set_permissions(p, fs::Permissions::from_mode(0o700));
         }
         Ok(())
     }

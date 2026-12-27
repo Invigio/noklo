@@ -1,6 +1,6 @@
 [package]
 name = "noklo"
-version = "0.3.0"
+version = "0.5.0"
 description = "Noklo — local token usage and plan limits for AI coding tools"
 authors = ["Noklo contributors"]
 license = "MIT"

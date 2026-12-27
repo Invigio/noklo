@@ -1,7 +1,7 @@
 # AI Handoff: Noklo (formerly Tallyo / Token Tracker)
 
 ## 1. Task Goal & Scope
-Noklo v0.3.0 beta (branch `feat/more-tools`): full rebrand from Tallyo → **Noklo** (`io.github.noklo`, `Noklo.exe`, `noklo-cli.exe`) with the user's geometric owl logo (`src-tauri/icons/icon.png` + transparent `src-tauri/icons/tray-mark.png`), clean OS AppData storage (`%APPDATA%\Noklo`) with safe **Migrate-Verify-Delete** of legacy folders (`Tallyo-data`, `TokenTracker-data`, `io.github.tokentracker`, `portable` marker, legacy `tallyo` cache) and custom folder picker (`location.json` shared with `noklo-cli`). 22 AI coding tools, 50 languages, 149 currencies, 6-section Settings redesign, Touch Bar / Notch / Mini customization, one-click updater (`Invigio/noklo`). Core anti-goal preserved: Antigravity, Claude Code, and Codex totals unchanged.
+Noklo v0.5.0 beta (branch `main`, tag `v0.5.0`): full rebrand from Tallyo → **Noklo** (`io.github.noklo`, `Noklo.exe`, `noklo-cli.exe`) with the user's geometric owl logo (`src-tauri/icons/icon.png` + transparent `src-tauri/icons/tray-mark.png`), clean OS AppData storage (`%APPDATA%\Noklo`) with safe **Migrate-Verify-Delete** of legacy folders and custom folder picker (`location.json` shared with `noklo-cli`), minimal zero-installer release downloads (6 standalone files + `SHA256SUMS.txt`), clean README with fresh `docs/overview.png`, and comprehensive `CHANGELOG.md` since `0.2.1`. 22 AI coding tools, 50 languages, 149 currencies, 6-section Settings redesign, Touch Bar / Notch / Mini customization, one-click updater (`Invigio/noklo`). Core anti-goal preserved: Antigravity, Claude Code, and Codex totals unchanged.
 
 ## 2. Current Status & Progress
 - All requested features, Settings redesign, offline SVG flags, continent grouping, smart auto-currency matching, and UI polish fixes are implemented, verified, built (`Tallyo.exe` + `tallyo-cli.exe` in repo root, gitignored), and committed locally on `feat/more-tools` (**not pushed, not tagged, not merged**).
@@ -38,13 +38,12 @@ Tauri 2.13 (Rust 1.89 MSRV) + zero-build vanilla HTML/CSS/JS frontend (`renderer
 - 6 parallel-batched (max 2 concurrent) `i18n-translator` subagents for the 30 new languages.
 
 ## 7. Empirical Verification & Test Results
-- `cargo test --locked --manifest-path src-tauri/Cargo.toml`: **224 passed + 5 (`noklo-cli`), 0 failed, 1 ignored** (`scan_cost_without_new_tools`).
+- `cargo test --locked --manifest-path src-tauri/Cargo.toml`: **225 passed + 5 (`noklo-cli`), 0 failed, 1 ignored** (`scan_cost_without_new_tools`).
 - `cargo clippy --locked --manifest-path src-tauri/Cargo.toml --all-targets -- -D warnings`: **0 errors, 0 warnings**.
 - `node scripts/check-i18n.mjs`: **`i18n OK: 50 languages, 504 en keys`**.
-- `node --check renderer/app.js` & `renderer/bridge.js`: **exit 0**; `oxlint renderer/app.js`: **0 errors, 3 pre-existing warnings**.
-- `npm run build:exe`: **exit 0** (`noklo.exe` 3m36s + `noklo-cli.exe` 1m49s → `Noklo.exe` & `noklo-cli.exe` in repo root).
-- `verify-noklo.mjs` (CDP live audit on `Noklo.exe`): **exit 0**, `title: "Noklo"`, `brand: "Noklo"`, `openBtn: "Otwórz folder"`, `changeBtn: "Zmień folder"`, `resetHidden: true`, `overflowX: false`, **`errors: []`**; screenshots inspected (`noklo-overview.png`, `noklo-settings-data.png`).
-- `stress.mjs --exe Noklo.exe --quick --only "settings|period|view"`: **15/16 passed** (`period` 43 ms, `settings segments` 12.4 ms, `switches` 11.7 ms, `tabs & currency regions` 28.9 ms; 1 cold-start long task spike on `view click -> visible`: p50 19 ms / max 311 ms), **0 JS errors, 0 inconsistencies**.
+- `actionlint .github/workflows/release.yml .github/workflows/ci.yml`: **0 errors, 0 warnings**.
+- `npm run build:exe`: **exit 0** (`noklo.exe` 3m11s + `noklo-cli.exe` 1m33s → `Noklo.exe` & `noklo-cli.exe` in repo root, `0.5.0`).
+- `capture-overview.mjs`: **exit 0**, `errors: []`, fresh English `docs/overview.png` verified visually.
 - `gitleaks`: **0 leaks**.
 
 ## 8. Known Blockers & Remaining Items

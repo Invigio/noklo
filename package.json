@@ -1,7 +1,7 @@
 {
   "name": "noklo",
   "productName": "Noklo",
-  "version": "0.3.0",
+  "version": "0.5.0",
   "description": "See how many tokens you burn and what they would cost in Claude Code, Codex, Antigravity, Gemini CLI, Copilot CLI and 14 more AI coding tools, with live plan limits. Local, private, cross-platform.",
   "author": {
     "name": "Noklo contributors",

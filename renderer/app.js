@@ -3107,7 +3107,7 @@ function syncMaxIcon() {
   }).catch(() => {});
 }
 // ---------------------------------------------------------------- onboarding tour & what's new
-const RELEASE_KEY = '0.3';
+const RELEASE_KEY = '0.5';
 const TOUR_STEPS = [
   { view: 'overview', sel: ['#view-overview .hero'], t: 'tour.s1.t', b: 'tour.s1.b', top0: true },
   { view: 'overview', sel: ['#ov-limits', '#view-overview .sec-head'], t: 'tour.s2.t', b: 'tour.s2.b', block: 'start' },
@@ -3262,7 +3262,7 @@ function openWhatsNew() {
   closePicker();
   const dlg = $('whatsNew'); if (!dlg) return;
   const cards = WN_CARDS.map(c => `<div class="wn-card"><div class="wn-card-h"><span class="wn-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${WN_ICONS[c.icon]}</svg></span><span>${esc(t('wn.c' + c.id + '.t'))}</span></div><p>${esc(t('wn.c' + c.id + '.b'))}</p><button type="button" class="link" data-wn-jump="${c.id}">${esc(t('wn.try'))}</button></div>`).join('');
-  dlg.innerHTML = `<div class="wn-wrap"><div class="wn-head"><div><h1 id="wnTitle">${esc(t('wn.title', { v: RELEASE_KEY }))}<span class="wn-ver">v${esc(tt.version || '0.3.0')}</span></h1><p>${esc(t('wn.sub'))}</p></div><button type="button" class="wn-x" data-wn="close" aria-label="${esc(t('mini.close'))}">×</button></div>` +
+  dlg.innerHTML = `<div class="wn-wrap"><div class="wn-head"><div><h1 id="wnTitle">${esc(t('wn.title', { v: RELEASE_KEY }))}<span class="wn-ver">v${esc(tt.version || '0.5.0')}</span></h1><p>${esc(t('wn.sub'))}</p></div><button type="button" class="wn-x" data-wn="close" aria-label="${esc(t('mini.close'))}">×</button></div>` +
     `<div class="wn-grid">${cards}</div>` +
     `<div class="wn-foot"><div class="wn-links"><button type="button" class="link" data-wn="tour">${esc(t('wn.tour'))}</button><button type="button" class="link" data-wn="changelog">${esc(t('wn.changelog'))}</button></div><button type="button" class="primary" data-wn="close" autofocus>${esc(t('wn.close'))}</button></div></div>`;
   if (!dlg.open) dlg.showModal();

@@ -72,10 +72,8 @@ pub fn detect_install_kind() -> InstallKind {
     #[cfg(target_os = "linux")]
     {
         let _ = exe;
-        if let Some(ai) = std::env::var_os("APPIMAGE").map(PathBuf::from) {
-            if ai.is_file() && ai.parent().is_some_and(dir_is_writable) {
-                return InstallKind::AppImageLinux;
-            }
+        if std::env::var_os("APPIMAGE").map(PathBuf::from).is_some_and(|ai| ai.is_file() && ai.parent().is_some_and(dir_is_writable)) {
+            return InstallKind::AppImageLinux;
         }
         InstallKind::External
     }
@@ -83,10 +81,8 @@ pub fn detect_install_kind() -> InstallKind {
     {
         // .../Parent/Noklo.app/Contents/MacOS/noklo
         let app_dir = exe.parent().and_then(Path::parent).and_then(Path::parent);
-        if let Some(app) = app_dir {
-            if app.extension().and_then(|e| e.to_str()) == Some("app") && app.parent().is_some_and(dir_is_writable) {
-                return InstallKind::MacApp;
-            }
+        if app_dir.is_some_and(|app| app.extension().and_then(|e| e.to_str()) == Some("app") && app.parent().is_some_and(dir_is_writable)) {
+            return InstallKind::MacApp;
         }
         InstallKind::External
     }
@@ -223,25 +219,31 @@ fn resolve_assets(release: &Value, version: &str, kind: InstallKind) -> Option<M
     };
     let (asset_name, asset_url) = match kind {
         InstallKind::PortableWindows => {
-            let exact = format!("Noklo-{v}-windows-{arch}-portable.zip");
-            find(&|n| n.eq_ignore_ascii_case(&exact))?
+            let direct = format!("Noklo-{v}-windows-{arch}.exe");
+            let legacy = format!("Noklo-{v}-windows-{arch}-portable.zip");
+            find(&|n| n.eq_ignore_ascii_case(&direct))
+                .or_else(|| find(&|n| n.eq_ignore_ascii_case(&legacy)))?
         }
         InstallKind::NsisWindows => {
             let suf = format!("_{arch}-setup.exe");
             find(&|n| n.to_lowercase().ends_with(&suf))?
         }
         InstallKind::MacApp => {
-            let exact = format!("Noklo-{v}-macos-{arch}-portable.zip");
-            find(&|n| n.eq_ignore_ascii_case(&exact))?
+            let direct = format!("Noklo-{v}-macos-{arch}.zip");
+            let legacy = format!("Noklo-{v}-macos-{arch}-portable.zip");
+            find(&|n| n.eq_ignore_ascii_case(&direct))
+                .or_else(|| find(&|n| n.eq_ignore_ascii_case(&legacy)))?
         }
         InstallKind::AppImageLinux => {
-            let exact = format!("Noklo-{v}-linux-{arch}-portable.AppImage");
-            find(&|n| n.eq_ignore_ascii_case(&exact))?
+            let direct = format!("Noklo-{v}-linux-{arch}.AppImage");
+            let legacy = format!("Noklo-{v}-linux-{arch}-portable.AppImage");
+            find(&|n| n.eq_ignore_ascii_case(&direct))
+                .or_else(|| find(&|n| n.eq_ignore_ascii_case(&legacy)))?
         }
         InstallKind::External => return None,
     };
-    let sums_name = format!("SHA256SUMS-{}-{arch}.txt", os_label());
-    let (_, sha256_url) = find(&|n| n == sums_name)?;
+    let legacy_sums = format!("SHA256SUMS-{}-{arch}.txt", os_label());
+    let (_, sha256_url) = find(&|n| n == "SHA256SUMS.txt").or_else(|| find(&|n| n == legacy_sums))?;
     let sig_name = format!("{asset_name}.sig");
     let sig_url = find(&|n| n == sig_name).map(|(_, u)| u);
     Some(MatchedAssets { asset_name, asset_url, sha256_url, sig_url })
@@ -501,18 +503,23 @@ pub fn download_and_install(update: &Value, on_progress: impl Fn(&str, u8)) -> R
 }
 
 #[cfg_attr(not(target_os = "windows"), allow(dead_code))]
-fn install_portable_windows(exe: &Path, zip_bytes: &[u8]) -> Result<(), String> {
+fn install_portable_windows(exe: &Path, payload: &[u8]) -> Result<(), String> {
     let dir = exe.parent().ok_or("Missing executable folder")?;
-    let new_main = extract_zip_entry(zip_bytes, "Noklo.exe", MAX_EXTRACTED_BYTES)?;
-    if !new_main.starts_with(b"MZ") {
-        return Err("Extracted Noklo.exe is not a valid Windows executable.".into());
-    }
-    let new_cli = extract_zip_entry(zip_bytes, "noklo-cli.exe", MAX_EXTRACTED_BYTES).ok();
-    if let Some(cli) = &new_cli {
-        if !cli.starts_with(b"MZ") {
-            return Err("Extracted noklo-cli.exe is not a valid Windows executable.".into());
+    let (new_main, new_cli) = if payload.starts_with(b"MZ") {
+        (payload.to_vec(), None)
+    } else {
+        let main = extract_zip_entry(payload, "Noklo.exe", MAX_EXTRACTED_BYTES)?;
+        if !main.starts_with(b"MZ") {
+            return Err("Extracted Noklo.exe is not a valid Windows executable.".into());
         }
-    }
+        let cli = extract_zip_entry(payload, "noklo-cli.exe", MAX_EXTRACTED_BYTES).ok();
+        if let Some(c) = &cli {
+            if !c.starts_with(b"MZ") {
+                return Err("Extracted noklo-cli.exe is not a valid Windows executable.".into());
+            }
+        }
+        (main, cli)
+    };
     let exe_name = exe.file_name().and_then(|n| n.to_str()).unwrap_or("Noklo.exe");
     let main_new = dir.join(format!(".{exe_name}.new"));
     let main_old = dir.join(format!("{exe_name}.old"));
@@ -722,8 +729,28 @@ mod tests {
 
     #[test]
     fn rejects_off_repo_download_urls() {
-        assert!(safe_download_url("https://github.com/Invigio/noklo/releases/download/v0.3.1/Noklo.zip").is_some());
+        assert!(safe_download_url("https://github.com/Invigio/noklo/releases/download/v0.5.0/Noklo-0.5.0-windows-x64.exe").is_some());
         assert!(safe_download_url("https://evil.example/Noklo.zip").is_none());
         assert!(safe_download_url("https://github.com/other/repo/releases/download/v1/Noklo.zip").is_none());
+    }
+
+    #[test]
+    fn resolve_assets_prefers_minimal_standalone_files_and_shared_checksums() {
+        let arch = arch_label();
+        let rel = json!({
+            "assets": [
+                { "name": format!("Noklo-0.5.0-windows-{arch}.exe"), "browser_download_url": format!("https://github.com/Invigio/noklo/releases/download/v0.5.0/Noklo-0.5.0-windows-{arch}.exe") },
+                { "name": format!("Noklo-0.5.0-macos-{arch}.zip"), "browser_download_url": format!("https://github.com/Invigio/noklo/releases/download/v0.5.0/Noklo-0.5.0-macos-{arch}.zip") },
+                { "name": format!("Noklo-0.5.0-linux-{arch}.AppImage"), "browser_download_url": format!("https://github.com/Invigio/noklo/releases/download/v0.5.0/Noklo-0.5.0-linux-{arch}.AppImage") },
+                { "name": "SHA256SUMS.txt", "browser_download_url": "https://github.com/Invigio/noklo/releases/download/v0.5.0/SHA256SUMS.txt" }
+            ]
+        });
+        let win = resolve_assets(&rel, "v0.5.0", InstallKind::PortableWindows).unwrap();
+        assert_eq!(win.asset_name, format!("Noklo-0.5.0-windows-{arch}.exe"));
+        assert!(win.sha256_url.ends_with("/SHA256SUMS.txt"));
+        let mac = resolve_assets(&rel, "0.5.0", InstallKind::MacApp).unwrap();
+        assert_eq!(mac.asset_name, format!("Noklo-0.5.0-macos-{arch}.zip"));
+        let lin = resolve_assets(&rel, "0.5.0", InstallKind::AppImageLinux).unwrap();
+        assert_eq!(lin.asset_name, format!("Noklo-0.5.0-linux-{arch}.AppImage"));
     }
 }
