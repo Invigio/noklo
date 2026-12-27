@@ -10,7 +10,7 @@
 #[cfg(all(target_os = "macos", not(feature = "mas")))]
 mod mac {
     use objc2::rc::Retained;
-    use objc2::runtime::{AnyClass, AnyObject, AnyProtocol, ClassBuilder, NSObject, Sel};
+    use objc2::runtime::{AnyClass, AnyObject, AnyProtocol, NSObject, Sel};
     use objc2::{msg_send, sel, ClassType};
     use std::cell::RefCell;
     use std::ffi::{c_char, c_void};
@@ -92,7 +92,14 @@ mod mac {
         Some(bar)
     }
 
-    unsafe extern "C-unwind" fn on_pill_tap(_this: &AnyObject, _cmd: Sel, _sender: *mut AnyObject) {
+    extern "C" {
+        fn objc_allocateClassPair(superclass: *const AnyClass, name: *const c_char, extra_bytes: usize) -> *mut AnyClass;
+        fn class_addMethod(cls: *mut AnyClass, name: Sel, imp: *const c_void, types: *const c_char) -> i8;
+        fn class_addProtocol(cls: *mut AnyClass, protocol: *const AnyProtocol) -> i8;
+        fn objc_registerClassPair(cls: *mut AnyClass);
+    }
+
+    unsafe extern "C-unwind" fn on_pill_tap(_this: *mut AnyObject, _cmd: Sel, _sender: *mut AnyObject) {
         STATE.with(|cell| {
             let mut guard = cell.borrow_mut();
             let Some(st) = guard.as_mut() else { return };
@@ -116,7 +123,7 @@ mod mac {
     }
 
     unsafe extern "C-unwind" fn make_item(
-        _this: &AnyObject,
+        _this: *mut AnyObject,
         _cmd: Sel,
         _bar: *mut AnyObject,
         identifier: *mut AnyObject,
@@ -154,19 +161,16 @@ mod mac {
 
     unsafe fn target_class() -> Option<&'static AnyClass> {
         REGISTER_TARGET.call_once(|| {
-            if let Some(mut builder) = ClassBuilder::new(c"NokloTouchBarTarget", NSObject::class()) {
-                builder.add_method(
-                    sel!(nokloToggleBar:),
-                    on_pill_tap as for<'a> unsafe extern "C-unwind" fn(&'a AnyObject, Sel, *mut AnyObject),
-                );
-                builder.add_method(
-                    sel!(touchBar:makeItemForIdentifier:),
-                    make_item as for<'a> unsafe extern "C-unwind" fn(&'a AnyObject, Sel, *mut AnyObject, *mut AnyObject) -> *mut AnyObject,
-                );
+            let cls = objc_allocateClassPair(NSObject::class() as *const AnyClass, c"NokloTouchBarTarget".as_ptr(), 0);
+            if !cls.is_null() {
+                let tap_imp: unsafe extern "C-unwind" fn(*mut AnyObject, Sel, *mut AnyObject) = on_pill_tap;
+                let item_imp: unsafe extern "C-unwind" fn(*mut AnyObject, Sel, *mut AnyObject, *mut AnyObject) -> *mut AnyObject = make_item;
+                let _ = class_addMethod(cls, sel!(nokloToggleBar:), tap_imp as *const c_void, c"v@:@".as_ptr());
+                let _ = class_addMethod(cls, sel!(touchBar:makeItemForIdentifier:), item_imp as *const c_void, c"@@:@@".as_ptr());
                 if let Some(proto) = AnyProtocol::get(c"NSTouchBarDelegate") {
-                    builder.add_protocol(proto);
+                    let _ = class_addProtocol(cls, proto as *const AnyProtocol);
                 }
-                let _ = builder.register();
+                objc_registerClassPair(cls);
             }
         });
         AnyClass::get(c"NokloTouchBarTarget")
