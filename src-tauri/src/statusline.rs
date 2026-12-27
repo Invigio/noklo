@@ -397,7 +397,8 @@ mod tests {
         let settings = json!({"model": "opus", "statusLine": mine, "hooks": {}});
         let (with, prev) = with_ours(&settings, exe);
         assert_eq!(prev.as_ref(), Some(&mine));
-        assert_eq!(with["statusLine"]["command"], "\"C:/Apps/Noklo.exe\" --statusline");
+        let expected_cmd = if cfg!(windows) { "\"C:/Apps/Noklo.exe\" --statusline" } else { "'C:\\Apps\\Noklo.exe' --statusline" };
+        assert_eq!(with["statusLine"]["command"], expected_cmd);
         assert_eq!(with["statusLine"]["padding"], 1, "the user's padding is kept");
         assert_eq!(with["model"], "opus");
         let keys: Vec<&String> = with.as_object().unwrap().keys().collect();
