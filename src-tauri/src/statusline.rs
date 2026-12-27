@@ -410,7 +410,7 @@ mod tests {
         let legacy = json!({"statusLine": {"type": "command", "command": "\"C:/Apps/Tallyo.exe\" --statusline"}});
         let (upgraded, prev_leg) = with_ours(&legacy, exe);
         assert!(prev_leg.is_none());
-        assert_eq!(upgraded["statusLine"]["command"], "\"C:/Apps/Noklo.exe\" --statusline");
+        assert_eq!(upgraded["statusLine"]["command"], expected_cmd);
         // remove
         let back = without_ours(&again, prev.as_ref());
         assert_eq!(back, settings);
