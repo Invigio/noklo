@@ -293,8 +293,35 @@ function unitsFor(rg) {
   return memo(`u|${rg.from}|${rg.to}`, () => UNITS.filter(u => { let n = 0; for (let x = alignTo(rg.from, u); x < rg.to && n <= 400; x = bnext(x, u)) n++; return n >= 2 && n <= 400; }));
 }
 state.chartUnit = localStorage.chartUnit || '';
+state.chartBy = localStorage.chartBy === 'machine' ? 'machine' : 'tool';
+state.machine = localStorage.machineFilter || 'all';
 state.compare = localStorage.compare === '1';
 const chartUnit = rg => state.chartUnit && unitsFor(rg).includes(state.chartUnit) ? state.chartUnit : rg.unit;
+// Multi-computer helpers (when shared folder contains 2+ machines)
+const MACHINE_COLORS_LIGHT = ['#2E5BE6', '#0B8A73', '#C7860E', '#9B51E0', '#D9468F', '#0EA5E9', '#EA580C', '#65A30D'];
+const MACHINE_COLORS_DARK = ['#6B8FF5', '#33B596', '#E2A43A', '#B784F2', '#F472B6', '#38BDF8', '#FB923C', '#A3E635'];
+const allMachines = () => state.data?.machines || [];
+const activeMachines = () => allMachines().filter(m => !m.hidden);
+const multiMachine = () => activeMachines().length > 1;
+const thisMachineId = () => allMachines().find(m => m.this)?.id || state.data?.settings?.machineId || '';
+const machineColor = id => {
+  const list = allMachines(), i = list.findIndex(m => m.id === id);
+  const pal = document.documentElement.dataset.theme === 'dark' ? MACHINE_COLORS_DARK : MACHINE_COLORS_LIGHT;
+  return pal[(i < 0 ? 0 : i) % pal.length];
+};
+const machineName = id => { const m = allMachines().find(x => x.id === id); return m ? (m.name || m.id) : id; };
+function validateMachineFilter() {
+  if (state.machine !== 'all' && !activeMachines().some(m => m.id === state.machine)) {
+    state.machine = 'all';
+    localStorage.machineFilter = 'all';
+  }
+}
+function setMachineFilter(id) {
+  state.machine = id || 'all';
+  localStorage.machineFilter = state.machine;
+  render(true);
+}
+const ICON_MONITOR = `<svg class="mach-ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="10" rx="1.8"/><path d="M7 16.5h6M10 13.5v3" stroke-linecap="round"/></svg>`;
 // The period before, for comparing: the day, week, month or year before, or as many days before your range.
 function prevRange(period, rg) {
   const shift = (ts, days, months = 0, years = 0) => { const d = new Date(ts); return +new Date(d.getFullYear() - years, d.getMonth() - months, d.getDate() - days, d.getHours()); };
@@ -364,7 +391,7 @@ const summarize = (from, to, project) => memo(`s|${from}|${to}|${sk(project)}`, 
 const summarizeRows = (from, to, project) => sumRanges([{ from, to }], project)[0];
 // Totals for several periods in one walk over the rows (the numbers of all six periods are needed at once).
 function sumRanges(rgs, project) {
-  const acc = rgs.map(() => ({ total: blank(), apps: {}, models: new Map(), saved: 0 }));
+  const acc = rgs.map(() => ({ total: blank(), apps: {}, machines: {}, models: new Map(), saved: 0 }));
   for (const r of state.data.rows) {
     if (!inScope(r, project)) continue;
     for (let i = 0; i < rgs.length; i++) {
@@ -372,13 +399,14 @@ function sumRanges(rgs, project) {
       const a = acc[i];
       a.saved += r.saved;
       add(a.total, r); add(a.apps[r[1]] ||= blank(), r);
+      if (r.mid) add(a.machines[r.mid] ||= blank(), r);
       let m = a.models.get(r.mk); if (!m) a.models.set(r.mk, m = { app: r[1], model: r[2], ...blank() });
       add(m, r);
     }
   }
-  return acc.map(({ total, apps, models, saved }) => {
+  return acc.map(({ total, apps, machines, models, saved }) => {
     const inAll = total.in + total.cr + total.cw;
-    return { total, apps, models: [...models.values()], saved, hit: inAll ? total.cr / inAll * 100 : 0 };
+    return { total, apps, machines, models: [...models.values()], saved, hit: inAll ? total.cr / inAll * 100 : 0 };
   });
 }
 // Fill the cache for all six periods of a project at once.
@@ -388,22 +416,28 @@ function summarizeAllPeriods(project, list = PERIODS) {
 }
 let minTs = 0, prepared = {};
 function prepare() {
+  validateMachineFilter();
   // Only the tools that are in use and not hidden count anywhere in the UI.
-  const ids = appIds(), key = ids.join(',');
-  if (prepared.rows === state.allRows && prepared.prices === state.data.prices && prepared.hist === state.data.priceHistory && prepared.key === key && state.data.rows) return;
-  prepared = { rows: state.allRows, prices: state.data.prices, hist: state.data.priceHistory, key };
+  const ids = appIds(), key = ids.join(','), mKey = state.machine, ownId = thisMachineId();
+  if (prepared.rows === state.allRows && prepared.prices === state.data.prices && prepared.hist === state.data.priceHistory && prepared.key === key && prepared.machine === mKey && state.data.rows) return;
+  const needBase = prepared.rows !== state.allRows || prepared.prices !== state.data.prices || prepared.hist !== state.data.priceHistory || prepared.key !== key || !state.allVisRows;
+  prepared = { rows: state.allRows, prices: state.data.prices, hist: state.data.priceHistory, key, machine: mKey };
   calcCache.clear();
-  const vis = new Set(ids);
-  minTs = Infinity;
-  state.data.rows = state.allRows.filter(r => vis.has(r[1]));
-  for (const r of state.data.rows) {
-    const p = priceOf(r[2], r[0]);
-    r.cost = (r[3] * p.in + r[4] * p.out + r[5] * p.cacheRead + r[6] * p.cacheWrite5m + r[7] * p.cacheWrite1h) / 1e6;
-    r.saved = r[5] * Math.max(0, p.in - p.cacheRead) / 1e6;
-    r.tok = r[3] + r[4] + r[5] + r[6] + r[7];
-    r.mk = r[1] + '|' + r[2];
-    if (r[0] < minTs) minTs = r[0];
+  if (needBase) {
+    const vis = new Set(ids);
+    state.allVisRows = state.allRows.filter(r => vis.has(r[1]));
+    for (const r of state.allVisRows) {
+      const p = priceOf(r[2], r[0]);
+      r.cost = (r[3] * p.in + r[4] * p.out + r[5] * p.cacheRead + r[6] * p.cacheWrite5m + r[7] * p.cacheWrite1h) / 1e6;
+      r.saved = r[5] * Math.max(0, p.in - p.cacheRead) / 1e6;
+      r.tok = r[3] + r[4] + r[5] + r[6] + r[7];
+      r.mk = r[1] + '|' + r[2];
+      r.mid = r[11] || ownId;
+    }
   }
+  state.data.rows = mKey === 'all' ? state.allVisRows : state.allVisRows.filter(r => r.mid === mKey);
+  minTs = Infinity;
+  for (const r of state.data.rows) if (r[0] < minTs) minTs = r[0];
 }
 
 // ---------------------------------------------------------------- motion
@@ -589,10 +623,38 @@ function renderSwitch() {
   // render() already runs right before a frame: place the thumb now, not one frame later
   const on = sw.querySelector('[aria-selected="true"]');
   if (on && !sw.hidden && on.offsetWidth) { $('thumb').style.width = on.offsetWidth + 'px'; $('thumb').style.transform = `translateX(${on.offsetLeft}px)`; }
+  // Show the machine switcher only when 2+ active computers are synced (and not on Prices).
+  const msBtn = $('machineSwitch');
+  if (msBtn) {
+    const showMs = multiMachine() && state.view !== 'prices';
+    msBtn.hidden = !showMs;
+    if (showMs) {
+      const filtered = state.machine !== 'all';
+      msBtn.classList.toggle('filtered', filtered);
+      const mHtml = filtered
+        ? `<i class="m-dot" style="background:${machineColor(state.machine)}"></i><span>${esc(machineName(state.machine))}</span>${CHEVRON}`
+        : `${ICON_MONITOR}<span>${esc(t('sync.allShort', { n: activeMachines().length }))}</span>${CHEVRON}`;
+      if (msBtn._html !== mHtml) { msBtn.innerHTML = mHtml; msBtn._html = mHtml; }
+      msBtn.title = filtered ? t('sync.showing', { name: machineName(state.machine) }) : t('sync.all');
+    }
+  }
   // Show the currency switch across views that display money (Prices are always USD per 1M tokens).
   $('curSwitch').hidden = state.view === 'prices';
   const c = currency(), html = `${flagHtml(curFlag(c), 'sm')}<b>${esc(curSymbol(c))}</b>${curSymbol(c) === c ? '' : `<span>${c}</span>`}${CHEVRON}`;
   if ($('curSwitch')._html !== html) { $('curSwitch').innerHTML = html; $('curSwitch')._html = html; $('curSwitch').title = curName(c); }
+}
+$('machineSwitch')?.addEventListener('click', () => {
+  const b = $('machineSwitch');
+  openPicker(b, () => [
+    ['all', t('sync.all'), t('sync.count', { n: activeMachines().length })],
+    ...activeMachines().map(m => [m.id, m.name || m.id, (m.this ? t('sync.this') + ' · ' : '') + fmtTok(m.tokens || 0)]),
+  ], state.machine, id => setMachineFilter(id));
+});
+function renderLocalMachineNote(el) {
+  if (!el) return;
+  const show = multiMachine() && state.machine !== 'all' && state.machine !== thisMachineId();
+  el.hidden = !show;
+  if (show) el.textContent = t('sync.localOnly', { name: machineName(thisMachineId()) });
 }
 
 // ---------------------------------------------------------------- render
@@ -631,8 +693,8 @@ function renderNow(animate) {
   const rg = range(state.period, minTs);
   if (state.view === 'overview') renderDashboard('ov', rg, null);
   if (state.view === 'projects') renderProjects(range('all', minTs));
-  if (state.view === 'limits') renderLimits($('limitsFull'), false);
-  if (state.view === 'sessions') renderSessions($('sessionsAll'), null, 30);
+  if (state.view === 'limits') { renderLocalMachineNote($('limLocalNote')); renderLimits($('limitsFull'), false); }
+  if (state.view === 'sessions') { renderLocalMachineNote($('sessLocalNote')); renderSessions($('sessionsAll'), null, 30); }
   if (state.view === 'prices') { renderPrices(); renderPriceHistory(); }
   if (state.view === 'settings') renderSettings();
   runNumbers();
@@ -661,6 +723,7 @@ function renderDashboard(p, rg, project) {
   holdHeroHeight(p, project);
   renderHero(p, s);
   renderSplit($(p + '-split'), s);
+  renderMachineBar($(p + '-machines'), s, p === 'pr');
   if (p === 'ov') { renderAdvice($('ov-advice')); renderLimits($('ov-limits'), true); renderOptimize($('ov-optimize')); }
   renderChart($(p + '-chart'), $(p + '-chartTitle'), rg, project, periodFor(p), p);
   renderNotes(p, rg, project);
@@ -835,17 +898,45 @@ function renderNotes(p, period0, project) {
   });
   box.addEventListener('keydown', e => { if (e.key === 'Escape' && e.target.closest('form')) { e.target.blur(); box._sig = null; render(); } });
 });
+function renderMachineBar(el, s, isProj) {
+  if (!el) return;
+  if (!multiMachine()) { el.hidden = true; return; }
+  if (state.machine !== 'all') {
+    el.hidden = false;
+    el.className = 'mach-bar filtered';
+    el.innerHTML = `<i class="m-dot" style="background:${machineColor(state.machine)}"></i><span>${esc(t('sync.showing', { name: machineName(state.machine) }))}</span><button type="button" class="link" data-mfilter="all">${esc(t('sync.showAll'))}</button>`;
+    return;
+  }
+  const active = activeMachines();
+  const list = active.map(m => ({ m, v: s.machines?.[m.id] || blank() })).filter(x => x.v.calls > 0 || !isProj).sort((a, b) => b.v.cost - a.v.cost || b.v.tokens - a.v.tokens);
+  if (!list.length || (isProj && list.length === 1 && !s.total.calls)) { el.hidden = true; return; }
+  const totalCost = list.reduce((a, x) => a + x.v.cost, 0);
+  const totalTok = list.reduce((a, x) => a + x.v.tokens, 0) || 1;
+  el.hidden = false;
+  el.className = 'mach-bar';
+  const rail = list.filter(x => x.v.tokens > 0).map(x => `<span style="width:${(x.v.tokens / totalTok * 100).toFixed(2)}%;background:${machineColor(x.m.id)}"></span>`).join('');
+  const chips = list.map(({ m, v }) => {
+    const share = totalCost > 0 ? v.cost / totalCost * 100 : (v.tokens / totalTok * 100);
+    return `<button type="button" class="mach-chip" data-mfilter="${esc(m.id)}" title="${esc(fmtTok(v.tokens))}"><i class="m-dot" style="background:${machineColor(m.id)}"></i><span>${esc(m.name || m.id)}${m.this ? ` <small>(${esc(t('sync.this'))})</small>` : ''}</span><b>${fmtMoney(v.cost)}</b><small>${nf(0).format(share)}%</small></button>`;
+  }).join('');
+  el.innerHTML = `<div class="mach-bar-head"><span>${esc(t('sync.breakdown'))}</span><div class="rail">${rail}</div></div><div class="mach-chips">${chips}</div>`;
+}
+document.addEventListener('click', e => {
+  const mf = e.target.closest('[data-mfilter]');
+  if (mf) setMachineFilter(mf.dataset.mfilter);
+});
 function renderChart(el, titleEl, period0, project, period, p) {
   const cost = state.metric === 'cost', fmt = cost ? fmtMoney : fmtTok;
+  const byMachine = multiMachine() && state.machine === 'all' && state.chartBy === 'machine';
   // bars per hour/day/week/month/year as picked; rows still only from the period itself
   const unit = chartUnit(period0), rg = { from: alignTo(period0.from, unit), to: period0.to, lo: period0.from, unit };
-  const { bs, tot } = memo(`c|${rg.from}|${rg.lo}|${rg.to}|${unit}|${sk(project)}|${cost}`, () => chartBuckets(rg, project, cost));
+  const { bs, tot } = memo(`c|${rg.from}|${rg.lo}|${rg.to}|${unit}|${sk(project)}|${cost}|${byMachine ? 'm' : 't'}`, () => chartBuckets(rg, project, cost, byMachine));
   // the period before, drawn as outlines behind the bars (same position = same day of the week, of the month...)
   const before = state.compare ? prevRange(period, period0) : null;
   let prevTot = null;
   if (before) {
     const pg = { from: alignTo(before.from, unit), to: before.to, lo: before.from, unit };
-    prevTot = memo(`c|${pg.from}|${pg.lo}|${pg.to}|${unit}|${sk(project)}|${cost}`, () => chartBuckets(pg, project, cost)).tot;
+    prevTot = memo(`c|${pg.from}|${pg.lo}|${pg.to}|${unit}|${sk(project)}|${cost}|${byMachine ? 'm' : 't'}`, () => chartBuckets(pg, project, cost, byMachine)).tot;
   }
   renderChartTools(p, period0, unit, period);
   const max = Math.max(0, ...tot, ...(prevTot || []));
@@ -856,12 +947,12 @@ function renderChart(el, titleEl, period0, project, period, p) {
   if (W < 200) return; // not laid out yet; the ResizeObserver redraws
   const n = bs.length, slot = (W - L) / n, bw = Math.max(2, Math.min(30, slot * .62));
   const top = niceMax(max), y = v => TP + (H - TP - B) * (1 - v / top);
-  const apps = appIds();
-  const geo = []; // [y, height] per bucket x app, stacked
-  bs.forEach(b => { let acc = 0; for (const k of apps) { const v = b.v[k] || 0, y1 = y(acc + v), h = v ? Math.max(1.5, y(acc) - y1) : 0; geo.push([v ? y1 : y(acc), h]); acc += v; } });
+  const series = byMachine ? activeMachines().map(m => m.id) : appIds();
+  const geo = []; // [y, height] per bucket x series, stacked
+  bs.forEach(b => { let acc = 0; for (const k of series) { const v = b.v[k] || 0, y1 = y(acc + v), h = v ? Math.max(1.5, y(acc) - y1) : 0; geo.push([v ? y1 : y(acc), h]); acc += v; } });
   const notes = notesIn(rg.from, rg.to, project), bNotes = bs.map(b => notes.filter(x => { const ts = noteTs(x); return ts >= b.t && ts < bnext(b.t, rg.unit); }));
-  const sig = [rg.from, rg.unit, n, W, H, project, apps.join(','), !!prevTot, JSON.stringify(notes)].join('|');
-  Object.assign(el, { _bs: bs, _tot: tot, _prev: prevTot, _fmt: fmt, _unit: rg.unit, _notes: bNotes });
+  const sig = [rg.from, rg.unit, n, W, H, project, series.join(','), byMachine ? 'm' : 't', !!prevTot, JSON.stringify(notes)].join('|');
+  Object.assign(el, { _bs: bs, _tot: tot, _prev: prevTot, _fmt: fmt, _unit: rg.unit, _notes: bNotes, _byMachine: byMachine });
   const ghost = i => { const v = prevTot?.[i] || 0; return [y(v), v ? Math.max(1.5, y(0) - y(v)) : 0]; };
   if (el._sig === sig && el.querySelector('svg')) {
     el.querySelectorAll('rect.seg').forEach((r, i) => { r.style.y = geo[i][0] + 'px'; r.style.height = geo[i][1] + 'px'; });
@@ -870,14 +961,14 @@ function renderChart(el, titleEl, period0, project, period, p) {
     return;
   }
   el._sig = sig;
-  const css = getComputedStyle(document.documentElement), col = k => css.getPropertyValue('--' + colorVar(k)).trim();
+  const css = getComputedStyle(document.documentElement), col = k => byMachine ? machineColor(k) : css.getPropertyValue('--' + colorVar(k)).trim();
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(titleEl.textContent)}" class="${motionOn() ? 'grow' : ''}">`;
   for (let i = 1; i <= 3; i++) { const v = top * i / 3; s += `<line class="gl" x1="${L}" x2="${W}" y1="${y(v)}" y2="${y(v)}"/><text class="ax" x="${L - 10}" y="${y(v) + 4}" text-anchor="end">${fmt(v)}</text>`; }
   const every = Math.max(1, Math.ceil(n / Math.floor((W - L) / 34)));
   bs.forEach((b, i) => {
     const x = L + slot * i + (slot - bw) / 2;
     if (prevTot) { const [gy, gh] = ghost(i), gx = Math.max(L, x - Math.min(4, slot * .12)); s += `<rect class="prev" x="${gx}" width="${bw + (x - gx) * 2}" style="y:${gy}px;height:${gh}px"/>`; }
-    s += `<g class="bar" style="--i:${i}">` + apps.map((k, j) => { const [gy, gh] = geo[i * apps.length + j]; return `<rect class="seg" x="${x}" width="${bw}" style="y:${gy}px;height:${gh}px" fill="${col(k)}"/>`; }).join('') + '</g>';
+    s += `<g class="bar" style="--i:${i}">` + series.map((k, j) => { const [gy, gh] = geo[i * series.length + j]; return `<rect class="seg" x="${x}" width="${bw}" style="y:${gy}px;height:${gh}px" fill="${col(k)}"/>`; }).join('') + '</g>';
     if (i % every === 0) s += `<text x="${x + bw / 2}" y="${H - 5}" text-anchor="middle">${blabel(b.t, rg.unit)}</text>`;
     if (bNotes[i].length) s += `<circle class="note-dot" cx="${x + bw / 2}" cy="${H - B}" r="4"/>`;
     s += `<rect class="hit" data-i="${i}" x="${L + slot * i}" y="${TP}" width="${slot}" height="${H - TP - B}"/>`;
@@ -889,8 +980,10 @@ function renderChart(el, titleEl, period0, project, period, p) {
   el.querySelectorAll('.hit').forEach(h => {
     h.onmousemove = e => {
       const i = +h.dataset.i, b = el._bs[i], f = el._fmt;
-      tip.innerHTML = `<div class="h">${blabel(b.t, el._unit, true)}</div>` + appList().filter(([k]) => b.v[k]).map(([k, a]) =>
-        `<div class="r"><span><i style="background:${a.color}"></i>${esc(a.name)}</span><b>${f(b.v[k])}</b></div>`).join('') +
+      const rowsHtml = el._byMachine
+        ? activeMachines().filter(m => b.v[m.id]).map(m => `<div class="r"><span><i style="background:${machineColor(m.id)}"></i>${esc(m.name || m.id)}</span><b>${f(b.v[m.id])}</b></div>`).join('')
+        : appList().filter(([k]) => b.v[k]).map(([k, a]) => `<div class="r"><span><i style="background:${a.color}"></i>${esc(a.name)}</span><b>${f(b.v[k])}</b></div>`).join('');
+      tip.innerHTML = `<div class="h">${blabel(b.t, el._unit, true)}</div>` + rowsHtml +
         (el._tot[i] ? '' : `<div class="r"><span>${t('chart.none')}</span></div>`) +
         (el._prev ? `<div class="r prev-r"><span>${t('chart.prev')}</span><b>${f(el._prev[i] || 0)}</b></div>` : '') +
         (el._notes[i] || []).map(x => `<div class="r note-r"><span>✎ ${esc(x.text)}</span></div>`).join('');
@@ -900,15 +993,15 @@ function renderChart(el, titleEl, period0, project, period, p) {
     h.onmouseleave = () => { tip.hidden = true; };
   });
 }
-function chartBuckets(rg, project, cost) {
+function chartBuckets(rg, project, cost, byMachine = false) {
   const bs = []; for (let x = rg.from; x < rg.to; x = bnext(x, rg.unit)) bs.push({ t: x, v: {} });
   const starts = bs.map(b => b.t), first = rg.lo ?? rg.from;
   for (const r of state.data.rows) {
     if (r[0] < first || r[0] >= rg.to || !inScope(r, project)) continue;
     let lo = 0, hi = starts.length - 1; // last bucket starting at or before the row
     while (lo < hi) { const mid = (lo + hi + 1) >> 1; if (starts[mid] <= r[0]) lo = mid; else hi = mid - 1; }
-    const b = bs[lo];
-    b.v[r[1]] = (b.v[r[1]] || 0) + (cost ? r.cost : r.tok);
+    const b = bs[lo], key = byMachine ? r.mid : r[1];
+    b.v[key] = (b.v[key] || 0) + (cost ? r.cost : r.tok);
   }
   return { bs, tot: bs.map(b => Object.values(b.v).reduce((a, x) => a + x, 0)) };
 }
@@ -916,8 +1009,10 @@ function chartBuckets(rg, project, cost) {
 function renderChartTools(p, period0, unit, period) {
   const units = unitsFor(period0), box = $(p + '-tools');
   const segs = units.length > 1 ? `<div class="seg small" role="group" aria-label="${t('chart.group')}">` + units.map(u => `<button data-unit="${u}" aria-pressed="${u === unit}">${t('grp.' + u)}</button>`).join('') + '</div>' : '';
+  const bySeg = multiMachine() && state.machine === 'all'
+    ? `<div class="seg small" role="group"><button data-chartby="tool" aria-pressed="${state.chartBy !== 'machine'}">${t('chart.byTool')}</button><button data-chartby="machine" aria-pressed="${state.chartBy === 'machine'}">${t('chart.byMachine')}</button></div>` : '';
   const can = !!prevRange(period, period0);
-  const html = segs + `<button class="chip" data-cmp aria-pressed="${state.compare && can}" ${can ? '' : 'disabled'} title="${t(can ? 'chart.compareTip' : 'chart.compareNo')}">${t('chart.compare')}</button>`;
+  const html = bySeg + segs + `<button class="chip" data-cmp aria-pressed="${state.compare && can}" ${can ? '' : 'disabled'} title="${t(can ? 'chart.compareTip' : 'chart.compareNo')}">${t('chart.compare')}</button>`;
   if (box._html !== html) { box.innerHTML = html; box._html = html; }
 }
 // "This period 1.2 bn · before 0.9 bn · +33 %": the period before only up to the same point in time.
@@ -933,6 +1028,8 @@ function renderCompareNote(p, tot, prevTot, bs, unit, fmt) {
   el.innerHTML = t('chart.cmpNote', { a: `<b>${fmt(a)}</b>`, b: `<b>${fmt(b)}</b>` }) + (d == null ? '' : ` <span class="${d > 0 ? 'up' : 'down'}">${d > 0 ? '+' : ''}${nf(0).format(d)}%</span>`);
 }
 document.addEventListener('click', e => {
+  const cb = e.target.closest('[data-chartby]');
+  if (cb) { state.chartBy = localStorage.chartBy = cb.dataset.chartby; render(); return; }
   const u = e.target.closest('[data-unit]');
   if (u) { state.chartUnit = localStorage.chartUnit = u.dataset.unit; render(); return; }
   const c = e.target.closest('[data-cmp]');
@@ -1072,7 +1169,7 @@ function renderModels(el, noteEl, { models, total }) {
   el.innerHTML = '<thead><tr>' + COLS.map((c, i) => `<th data-sort="${c}" class="${i ? 'n' : ''} ${c === k ? 'on' : ''}" aria-sort="${c === k ? 'descending' : 'none'}">${t('col.' + c)}</th>`).join('') + '</tr></thead><tbody>' +
     models.map(m => {
       const p = priceOf(m.model), est = p.source === 'estimate' || p.source === 'none';
-      return `<tr><td class="model" style="--c:${APPS[m.app]?.color || 'var(--graphite)'}" title="${esc(APPS[m.app]?.name || m.app)}">${modelMark(m.model)}${esc(m.model)}</td>
+      return `<tr><td class="model" style="--c:${APPS[m.app]?.color || 'var(--graphite)'}" title="${esc(m.model + ' · ' + (APPS[m.app]?.name || m.app))}">${modelMark(m.model)}${esc(m.model)}</td>
       <td class="n">${fmtTok(m.in)}</td><td class="n">${fmtTok(m.out)}</td><td class="n dim">${fmtTok(m.cr)}</td><td class="n dim">${fmtTok(m.cw)}</td>
       <td class="n dim">${fmtInt(m.calls)}</td><td class="n">${fmtTok(m.tokens)}</td>
       <td class="n money">${money('m-' + el.id + m.app + m.model, m.cost)}${est ? `<span class="src" title="${t('price.estimateTip')}">${t('price.est')}</span>` : ''}</td></tr>`;
@@ -1327,9 +1424,10 @@ function projectListRows(rg) {
   for (const r of state.data.rows) {
     if (r[0] < rg.from || r[0] >= rg.to) continue;
     const k = r[10] || '';
-    let p = map.get(k); if (!p) map.set(k, p = { name: k, apps: {}, tokens: 0, cost: 0, calls: 0, last: 0 });
+    let p = map.get(k); if (!p) map.set(k, p = { name: k, apps: {}, machines: {}, tokens: 0, cost: 0, calls: 0, last: 0 });
     p.tokens += r.tok; p.cost += r.cost; p.calls += r[9]; p.last = Math.max(p.last, r[0]);
     p.apps[r[1]] = (p.apps[r[1]] || 0) + r.cost;
+    if (r.mid) p.machines[r.mid] = (p.machines[r.mid] || 0) + r.cost;
   }
   return [...map.values()].sort((a, b) => b.cost - a.cost);
 }
@@ -1339,10 +1437,11 @@ function projectEntries(rg) {
   for (const g of groups()) {
     const members = g.members.map(m => byName.get(m)).filter(Boolean).sort((a, b) => b.cost - a.cost);
     if (!members.length) continue;
-    const e = { name: G + g.name, group: g.name, size: g.members.length, members, apps: {}, tokens: 0, cost: 0, calls: 0, last: 0 };
+    const e = { name: G + g.name, group: g.name, size: g.members.length, members, apps: {}, machines: {}, tokens: 0, cost: 0, calls: 0, last: 0 };
     for (const m of members) {
       e.tokens += m.tokens; e.cost += m.cost; e.calls += m.calls; e.last = Math.max(e.last, m.last);
       for (const [k, v] of Object.entries(m.apps)) e.apps[k] = (e.apps[k] || 0) + v;
+      for (const [k, v] of Object.entries(m.machines || {})) e.machines[k] = (e.machines[k] || 0) + v;
     }
     folders.push(e);
   }
@@ -1427,11 +1526,13 @@ function renderProjects(rg) {
     const btn = p.group
       ? `<button class="proj-btn proj-tg ${open ? 'open' : ''}" data-tg="${esc(p.group)}" aria-expanded="${open}" title="${t(open ? 'group.collapse' : 'group.expand')}" aria-label="${t(open ? 'group.collapse' : 'group.expand')}: ${esc(p.group)}">${ICON_CHEV}</button>`
       : `<button class="proj-btn proj-act" data-proj="${esc(p.name)}" title="${t('group.menu')}" aria-label="${t('group.menu')}: ${esc(p.name || t('project.none'))}" aria-haspopup="menu">${ICON_MORE}</button>`;
+    const mIds = multiMachine() && state.machine === 'all' ? Object.keys(p.machines || {}).filter(id => activeMachines().some(m => m.id === id)) : [];
+    const mDots = mIds.length ? `<span class="m-dots" title="${esc(mIds.map(machineName).join(', '))}">${mIds.map(id => `<i class="m-dot" style="background:${machineColor(id)}"></i>`).join('')}</span>` : '';
     const kids = p.group && open ? p.members.filter(m => !q || hit(p) || hit(m)) : [];
     return `<div class="proj-row ${child ? 'child' : ''} ${p.group ? 'folder' : ''}" data-kind="${p.group ? 'g' : 'p'}" data-name="${esc(p.group ?? p.name)}" ${inFolder ? `data-in="${esc(inFolder)}"` : ''}>
       <a class="proj ${on ? 'on' : ''} ${p.group ? 'grp' : ''}" href="#projects/${encodeURIComponent(p.name)}" ${on ? 'aria-current="true"' : ''}>
       <span class="pn">${label}</span><b>${money('pl-' + p.name, p.cost)}</b>
-      <div class="psplit">${split}</div><span class="note">${sub}${fmtTok(p.tokens)}, ${nf(0).format(p.cost / total * 100)}%, ${ago(p.last)}</span></a>${btn}</div>` +
+      <div class="psplit">${split}</div><span class="note">${sub}${fmtTok(p.tokens)}, ${nf(0).format(p.cost / total * 100)}%, ${ago(p.last)}${mDots}</span></a>${btn}</div>` +
       (kids.length ? `<div class="proj-kids">${kids.map(m => row(m, true, p.group)).join('')}</div>` : '');
   };
   const fl = folders.filter(p => !q || hit(p) || p.members.some(hit)), sl = singles.filter(p => !q || hit(p));
@@ -2210,7 +2311,8 @@ function placeSetThumb() {
   const active = nav.querySelector('.set-tab[aria-selected="true"]');
   if (!active || th.hidden) return;
   th.style.width = active.offsetWidth + 'px';
-  th.style.transform = `translateX(${active.offsetLeft}px)`;
+  th.style.height = active.offsetHeight + 'px';
+  th.style.transform = `translate(${active.offsetLeft}px, ${active.offsetTop}px)`;
 }
 function applySettingsSearch(q) {
   const query = (q || '').trim().toLowerCase();
@@ -2663,7 +2765,8 @@ function renderOrderList(el, field, items) {
 $('csvBtn').onclick = async () => {
   try {
     const p = state.exportPeriod || state.period, rg = range(p, minTs);
-    const res = await tt.exportCsv(rg.from, rg.to, `noklo-${p}.csv`);
+    const mid = state.machine !== 'all' ? state.machine : null;
+    const res = await tt.exportCsv(rg.from, rg.to, `noklo-${p}.csv`, mid);
     $('csvNote').textContent = res ? t('export.saved', { path: res }) : '';
   } catch (e) { console.error(e); showToast(String(e)); }
 };
@@ -2836,15 +2939,36 @@ $('slBtn').onclick = async () => {
 };
 // Other computers: each Noklo writes its own usage into one shared folder and reads the others'.
 function renderSync(st, focus) {
-  const dir = st.syncDir || '', ms = state.data.machines || [];
+  const dir = st.syncDir || '', ms = state.data.machines || [], activeCount = ms.filter(m => !m.hidden).length;
   $('syncDir').textContent = dir || t('sync.none');
   $('syncOff').hidden = !dir;
   $('syncWarn').hidden = !dir || ms.length > 0;
   $('syncWarn').textContent = t('sync.missing');
   if (focus !== $('syncName')) $('syncName').value = st.machineName || '';
   $('syncRow').hidden = !ms.length;
-  $('syncList').innerHTML = ms.map(m => `<label><span>${esc(m.name || m.id)}${m.this ? ` <span class="note">(${esc(t('sync.this'))})</span>` : ''}</span><span class="note">${fmtTok(m.tokens || 0)}, ${m.updatedAt ? esc(ago(m.updatedAt)) : '—'}</span></label>`).join('');
+  $('syncList').innerHTML = ms.map(m => {
+    const sub = `${fmtTok(m.tokens || 0)} · ${m.updatedAt ? esc(ago(m.updatedAt)) : '—'}`;
+    const onlyBtn = !m.hidden && activeCount > 1 ? `<button type="button" class="link" data-sync-only="${esc(m.id)}">${esc(t('sync.only'))}</button>` : '';
+    const tog = !m.this ? `<input type="checkbox" class="toggle-sw sm" data-sync-toggle="${esc(m.id)}" ${m.hidden ? '' : 'checked'} aria-label="${esc(m.name || m.id)}">` : '';
+    return `<div class="sync-item${m.hidden ? ' off' : ''}"><div class="sync-item-main"><i class="m-dot" style="background:${machineColor(m.id)}"></i><div class="sync-item-txt"><b>${esc(m.name || m.id)}${m.this ? ` <span class="note">(${esc(t('sync.this'))})</span>` : ''}</b><span class="note">${sub}</span></div></div><div class="sync-item-acts">${onlyBtn}${tog}</div></div>`;
+  }).join('');
 }
+$('syncList').addEventListener('click', e => {
+  const b = e.target.closest('[data-sync-only]');
+  if (!b) return;
+  state.machine = localStorage.machineFilter = b.dataset.syncOnly;
+  go('#overview');
+});
+$('syncList').addEventListener('change', e => {
+  const id = e.target.dataset.syncToggle;
+  if (!id) return;
+  const cur = new Set(state.data.settings?.syncHiddenMachines || []);
+  if (e.target.checked) cur.delete(id); else cur.add(id);
+  const next = [...cur];
+  state.data.machines = (state.data.machines || []).map(m => m.id === id ? { ...m, hidden: !e.target.checked } : m);
+  saveSettings({ syncHiddenMachines: next });
+  render();
+});
 $('syncPick').onclick = async () => {
   const b = $('syncPick'); b.disabled = true;
   try { const dir = await tt.pickSyncDir(); if (dir) saveSettings({ syncDir: dir }); } catch (e) { showToast(String(e)); }
@@ -3262,7 +3386,7 @@ function openWhatsNew() {
   closePicker();
   const dlg = $('whatsNew'); if (!dlg) return;
   const cards = WN_CARDS.map(c => `<div class="wn-card"><div class="wn-card-h"><span class="wn-ico" aria-hidden="true"><svg viewBox="0 0 24 24">${WN_ICONS[c.icon]}</svg></span><span>${esc(t('wn.c' + c.id + '.t'))}</span></div><p>${esc(t('wn.c' + c.id + '.b'))}</p><button type="button" class="link" data-wn-jump="${c.id}">${esc(t('wn.try'))}</button></div>`).join('');
-  dlg.innerHTML = `<div class="wn-wrap"><div class="wn-head"><div><h1 id="wnTitle">${esc(t('wn.title', { v: RELEASE_KEY }))}<span class="wn-ver">v${esc(tt.version || '0.5.0')}</span></h1><p>${esc(t('wn.sub'))}</p></div><button type="button" class="wn-x" data-wn="close" aria-label="${esc(t('mini.close'))}">×</button></div>` +
+  dlg.innerHTML = `<div class="wn-wrap"><div class="wn-head"><div><h1 id="wnTitle">${esc(t('wn.title', { v: RELEASE_KEY }))}<span class="wn-ver">v${esc(tt.version || '0.5.1')}</span></h1><p>${esc(t('wn.sub'))}</p></div><button type="button" class="wn-x" data-wn="close" aria-label="${esc(t('mini.close'))}">×</button></div>` +
     `<div class="wn-grid">${cards}</div>` +
     `<div class="wn-foot"><div class="wn-links"><button type="button" class="link" data-wn="tour">${esc(t('wn.tour'))}</button><button type="button" class="link" data-wn="changelog">${esc(t('wn.changelog'))}</button></div><button type="button" class="primary" data-wn="close" autofocus>${esc(t('wn.close'))}</button></div></div>`;
   if (!dlg.open) dlg.showModal();
@@ -3296,6 +3420,10 @@ $('openTour')?.addEventListener('click', () => startTour(0, $('openTour')));
 let rz, lastW = 0;
 new ResizeObserver(() => {
   syncMaxIcon();
+  if (state.data) {
+    const sw = $('periods'), on = sw?.querySelector('[aria-selected="true"]');
+    if (on && !sw.hidden && on.offsetWidth) { $('thumb').style.width = on.offsetWidth + 'px'; $('thumb').style.transform = `translateX(${on.offsetLeft}px)`; }
+  }
   if (state.view === 'settings') placeSetThumb();
   if (tourIdx >= 0) placeTour();
   const w = innerWidth; if (w === lastW) return; lastW = w; clearTimeout(rz); rz = setTimeout(render, 60);

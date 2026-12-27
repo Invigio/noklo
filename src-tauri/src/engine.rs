@@ -45,6 +45,47 @@ fn first_changed_hour(old: &[Row], new: &[Row]) -> Option<i64> {
     }
     min
 }
+    /// Earliest hour whose rows differ between two tagged snapshots (or None).
+fn first_changed_hour_tagged(old_rows: &[Row], old_tagged: &[(Row, String)], new_rows: &[Row], new_tagged: &[(Row, String)]) -> Option<i64> {
+    if old_tagged.is_empty() && new_tagged.is_empty() {
+        return first_changed_hour(old_rows, new_rows);
+    }
+    let key = |r: &Row, mid: &str| (r.0, r.1.clone(), r.2.clone(), r.10.clone(), mid.to_string());
+    let old_iter: Vec<(&Row, &str)> = if old_tagged.is_empty() {
+        old_rows.iter().map(|r| (r, "")).collect()
+    } else {
+        old_tagged.iter().map(|(r, m)| (r, m.as_str())).collect()
+    };
+    let new_iter: Vec<(&Row, &str)> = if new_tagged.is_empty() {
+        new_rows.iter().map(|r| (r, "")).collect()
+    } else {
+        new_tagged.iter().map(|(r, m)| (r, m.as_str())).collect()
+    };
+    let before: HashMap<_, &Row> = old_iter.iter().map(|&(r, m)| (key(r, m), r)).collect();
+    let mut min: Option<i64> = None;
+    let mut low = |h: i64| min = Some(min.map_or(h, |m: i64| m.min(h)));
+    // Switching between tagged (12-elem) and untagged (11-elem) shapes must refresh every row from hour 0.
+    if old_tagged.is_empty() != new_tagged.is_empty() {
+        return Some(i64::MIN);
+    }
+    let mut matched = 0;
+    for &(r, m) in &new_iter {
+        match before.get(&key(r, m)) {
+            Some(o) if *o == r => matched += 1,
+            Some(_) => { matched += 1; low(r.0) }
+            None => low(r.0),
+        }
+    }
+    if matched < old_iter.len() {
+        let now: HashSet<_> = new_iter.iter().map(|&(r, m)| key(r, m)).collect();
+        for &(r, m) in &old_iter {
+            if !now.contains(&key(r, m)) {
+                low(r.0);
+            }
+        }
+    }
+    min
+}
 const CACHE_VERSION: u32 = 4;
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
@@ -111,6 +152,8 @@ pub struct Settings {
     pub machine_name: String,
     /// This install's id (made once, never changed by the UI).
     pub machine_id: String,
+    /// Remote machine IDs excluded from merged totals and views (shared folder).
+    pub sync_hidden_machines: Vec<String>,
     /// Show live quota pill on MacBook Pro Touch Bar Control Strip (macOS only).
     pub touch_bar: bool,
     /// Show compact quota + spend text beside the tray icon (macOS menu bar).
@@ -274,6 +317,7 @@ impl Default for Settings {
             sync_dir: String::new(),
             machine_name: String::new(),
             machine_id: String::new(),
+            sync_hidden_machines: Vec::new(),
             touch_bar: true,
             tray_text: false,
             notch_bar: false,
@@ -352,6 +396,8 @@ pub struct Row(pub i64, pub String, pub String, pub u64, pub u64, pub u64, pub u
 #[derive(Default)]
 struct Snapshot {
     rows: Vec<Row>,
+    /// Per-machine rows when `sync_dir` has remote machines (empty when single-machine).
+    tagged_rows: Vec<(Row, String)>,
     sessions: Vec<Value>,
     codex_limits: Option<Value>,
     scanned_at: i64,
@@ -582,16 +628,20 @@ impl Engine {
                 *ex = (now, false);
             }
             let remotes = self.remotes.lock().unwrap();
-            snap.machines = std::iter::once(json!({ "id": s.machine_id, "name": s.machine_name, "this": true, "updatedAt": (ex.0 > 0).then_some(ex.0), "tokens": crate::sync::tokens(&snap.rows) }))
-                .chain(remotes.machines().into_iter().map(|m| json!({ "id": m.id, "name": m.name, "this": false, "updatedAt": m.updated_at, "tokens": crate::sync::tokens(&m.rows) })))
+            let remote_list = remotes.machines();
+            snap.machines = std::iter::once(json!({ "id": s.machine_id, "name": s.machine_name, "this": true, "hidden": false, "updatedAt": (ex.0 > 0).then_some(ex.0), "tokens": crate::sync::tokens(&snap.rows) }))
+                .chain(remote_list.iter().map(|m| json!({ "id": m.id, "name": m.name, "this": false, "hidden": s.sync_hidden_machines.iter().any(|h| h == &m.id), "updatedAt": m.updated_at, "tokens": crate::sync::tokens(&m.rows) })))
                 .collect();
-            snap.rows = crate::sync::merge(std::mem::take(&mut snap.rows), &remotes);
+            if !remote_list.is_empty() {
+                snap.tagged_rows = crate::sync::collect_tagged(&snap.rows, &s.machine_id, &remotes, &s.sync_hidden_machines);
+            }
+            snap.rows = crate::sync::merge_filtered(std::mem::take(&mut snap.rows), &remotes, &s.sync_hidden_machines);
         }
         snap.scanned_at = now_ms();
         snap.scan_ms = snap.scanned_at - t0;
         snap.errors = errors;
         let mut cur = self.snapshot.write().unwrap();
-        if let Some(h) = first_changed_hour(&cur.rows, &snap.rows) {
+        if let Some(h) = first_changed_hour_tagged(&cur.rows, &cur.tagged_rows, &snap.rows, &snap.tagged_rows) {
             let mut log = self.rows_log.lock().unwrap();
             log.version += 1;
             let v = log.version;
@@ -911,9 +961,18 @@ impl Engine {
             now,
             &|r, h, cur| self.cost_of(r, h, cur),
         );
-        let rows: Vec<&Row> = match from {
-            Some(h) => snap.rows.iter().filter(|r| r.0 >= h).collect(),
-            None => snap.rows.iter().collect(),
+        let rows: Vec<Value> = if !snap.tagged_rows.is_empty() {
+            snap.tagged_rows
+                .iter()
+                .filter(|(r, _)| from.is_none_or(|h| r.0 >= h))
+                .map(|(r, mid)| json!([r.0, r.1, r.2, r.3, r.4, r.5, r.6, r.7, r.8, r.9, r.10, mid]))
+                .collect()
+        } else {
+            snap.rows
+                .iter()
+                .filter(|r| from.is_none_or(|h| r.0 >= h))
+                .map(|r| serde_json::to_value(r).unwrap_or(Value::Null))
+                .collect()
         };
         json!({
             "rows": rows,
@@ -943,7 +1002,12 @@ impl Engine {
         })
     }
 
+    #[cfg(test)]
     pub fn export_csv(&self, from: i64, to: i64) -> String {
+        self.export_csv_for(from, to, None)
+    }
+
+    pub fn export_csv_for(&self, from: i64, to: i64, machine: Option<&str>) -> String {
         let (t, _) = self.price_table();
         let hist = self.effective_history(&t);
         let s = self.settings();
@@ -953,22 +1017,68 @@ impl Engine {
             if safe.contains([',', ';', '"', '\n', '\r']) { format!("\"{}\"", safe.replace('"', "\"\"")) } else { safe }
         };
         let num = |v: f64| format!("{v:.4}").replace('.', ",");
-        let mut head = vec!["date", "hour", "tool", "model", "project", "input", "output", "cache_read", "cache_write", "reasoning", "calls", "cost_usd"].into_iter().map(String::from).collect::<Vec<_>>();
+        let snap = self.snapshot.read().unwrap();
+        let tagged = !snap.tagged_rows.is_empty();
+        let mut head = vec!["date", "hour", "tool", "model", "project"];
+        if tagged {
+            head.push("machine");
+        }
+        head.extend(["input", "output", "cache_read", "cache_write", "reasoning", "calls", "cost_usd"]);
+        let mut head: Vec<String> = head.into_iter().map(String::from).collect();
         if rate.is_some() {
             head.push(format!("cost_{}", s.currency.to_lowercase()));
         }
         let mut lines = vec![head.join(";")];
-        let snap = self.snapshot.read().unwrap();
-        let mut rows: Vec<&Row> = snap.rows.iter().filter(|r| r.0 >= from && r.0 < to).collect();
-        rows.sort_by_key(|r| r.0);
-        for r in rows {
-            let d = chrono::DateTime::from_timestamp_millis(r.0).map(|d| d.with_timezone(&chrono::Local)).unwrap_or_default();
-            let cost = self.cost_of(r, &hist, &t);
-            let mut cells = vec![d.format("%Y-%m-%d").to_string(), d.format("%-H:00").to_string(), r.1.clone(), q(&r.2), q(&r.10), r.3.to_string(), r.4.to_string(), r.5.to_string(), (r.6 + r.7).to_string(), r.8.to_string(), r.9.to_string(), num(cost)];
-            if let Some(k) = rate {
-                cells.push(num(cost * k));
+        if tagged {
+            let names: HashMap<&str, &str> = snap
+                .machines
+                .iter()
+                .filter_map(|m| Some((m.get("id")?.as_str()?, m.get("name")?.as_str()?)))
+                .collect();
+            let filter_mid = machine.map(str::trim).filter(|m| !m.is_empty() && *m != "all");
+            let mut rows: Vec<(&Row, &str)> = snap
+                .tagged_rows
+                .iter()
+                .filter(|(r, mid)| r.0 >= from && r.0 < to && filter_mid.is_none_or(|fm| fm == mid))
+                .map(|(r, mid)| (r, mid.as_str()))
+                .collect();
+            rows.sort_by_key(|(r, mid)| (r.0, *mid));
+            for (r, mid) in rows {
+                let d = chrono::DateTime::from_timestamp_millis(r.0).map(|d| d.with_timezone(&chrono::Local)).unwrap_or_default();
+                let cost = self.cost_of(r, &hist, &t);
+                let mname = names.get(mid).copied().unwrap_or(mid);
+                let mut cells = vec![
+                    d.format("%Y-%m-%d").to_string(),
+                    d.format("%-H:00").to_string(),
+                    r.1.clone(),
+                    q(&r.2),
+                    q(&r.10),
+                    q(mname),
+                    r.3.to_string(),
+                    r.4.to_string(),
+                    r.5.to_string(),
+                    (r.6 + r.7).to_string(),
+                    r.8.to_string(),
+                    r.9.to_string(),
+                    num(cost),
+                ];
+                if let Some(k) = rate {
+                    cells.push(num(cost * k));
+                }
+                lines.push(cells.join(";"));
             }
-            lines.push(cells.join(";"));
+        } else {
+            let mut rows: Vec<&Row> = snap.rows.iter().filter(|r| r.0 >= from && r.0 < to).collect();
+            rows.sort_by_key(|r| r.0);
+            for r in rows {
+                let d = chrono::DateTime::from_timestamp_millis(r.0).map(|d| d.with_timezone(&chrono::Local)).unwrap_or_default();
+                let cost = self.cost_of(r, &hist, &t);
+                let mut cells = vec![d.format("%Y-%m-%d").to_string(), d.format("%-H:00").to_string(), r.1.clone(), q(&r.2), q(&r.10), r.3.to_string(), r.4.to_string(), r.5.to_string(), (r.6 + r.7).to_string(), r.8.to_string(), r.9.to_string(), num(cost)];
+                if let Some(k) = rate {
+                    cells.push(num(cost * k));
+                }
+                lines.push(cells.join(";"));
+            }
         }
         format!("\u{feff}{}", lines.join("\r\n")) // BOM so Excel reads UTF-8
     }
@@ -1028,6 +1138,13 @@ fn merge_settings(base: &Settings, patch: &Value) -> Settings {
         s.machine_name = crate::sync::host_name();
     }
     s.sync_dir = s.sync_dir.trim().to_string();
+    let mut seen_mid = HashSet::new();
+    s.sync_hidden_machines = s
+        .sync_hidden_machines
+        .into_iter()
+        .map(|id| id.trim().chars().take(64).collect::<String>())
+        .filter(|id| !id.is_empty() && id != &s.machine_id && seen_mid.insert(id.clone()))
+        .collect();
     // plan prices: known tools, a price above 0
     s.plans.retain(|id, v| crate::tools::get(id).is_some() && v.is_finite() && *v > 0.0);
     s.plan_currencies = s
@@ -1326,6 +1443,47 @@ mod tests {
         pc.scan_with(&[("claude", list_a, parse)]);
         assert_eq!(pc.totals(0, T0 + 10 * HOUR).0, 2 * 1110);
         assert_eq!(pc.state()["machines"].as_array().unwrap().len(), 0);
+        assert_eq!(pc.state()["rows"][0].as_array().unwrap().len(), 11, "single machine uses 11-tuple rows");
+    }
+
+    #[test]
+    fn tagged_rows_hidden_machines_and_csv_machine_column() {
+        let (d1, d2, shared) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+        let folder = shared.path().to_string_lossy().to_string();
+        let pc = new_engine(d1.path());
+        let laptop = new_engine(d2.path());
+        pc.set_settings(&json!({"syncDir": folder, "machineName": "PC"}));
+        laptop.set_settings(&json!({"syncDir": folder, "machineName": "Laptop"}));
+        pc.scan_with(&[("claude", list_a, parse)]);
+        laptop.scan_with(&[("claude", list_b, parse)]);
+        pc.scan_with(&[("claude", list_a, parse)]);
+        let pc_id = pc.settings().machine_id;
+        let lap_id = laptop.settings().machine_id;
+
+        // 12-element tagged rows present when 2+ machines exist
+        let st = pc.state();
+        let rows = st["rows"].as_array().unwrap();
+        assert!(!rows.is_empty());
+        assert!(rows.iter().all(|r| r.as_array().unwrap().len() == 12));
+        assert!(rows.iter().any(|r| r[11] == pc_id));
+        assert!(rows.iter().any(|r| r[11] == lap_id));
+
+        // CSV includes machine column and filters cleanly by machine id
+        let csv_all = pc.export_csv_for(0, T0 + 10 * HOUR, None);
+        assert!(csv_all.contains("project;machine;input"));
+        assert!(csv_all.contains(";PC;") && csv_all.contains(";Laptop;"));
+        let csv_lap = pc.export_csv_for(0, T0 + 10 * HOUR, Some(&lap_id));
+        assert!(csv_lap.contains(";Laptop;") && !csv_lap.contains(";PC;"));
+
+        // Hiding remote machine excludes it from rows & totals while keeping it listed with hidden:true
+        pc.set_settings(&json!({"syncHiddenMachines": [lap_id.clone(), pc_id.clone()]}));
+        assert!(!pc.settings().sync_hidden_machines.contains(&pc_id), "own machine cannot be hidden");
+        pc.scan_with(&[("claude", list_a, parse)]);
+        assert_eq!(pc.totals(0, T0 + 10 * HOUR).0, 2 * 1110);
+        let st2 = pc.state();
+        let lap_meta = st2["machines"].as_array().unwrap().iter().find(|m| m["id"] == lap_id).unwrap();
+        assert_eq!(lap_meta["hidden"], true);
+        assert!(st2["rows"].as_array().unwrap().iter().all(|r| r[11] == pc_id));
     }
 
     #[test]

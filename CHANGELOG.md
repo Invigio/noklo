@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.5.1 beta (2026-12-27)
+
+Responsive layout polish and hybrid multi-computer filtering & attribution across **50 languages**.
+
+### Multi-Computer Filtering & Attribution
+- **Global computer switcher.** When 2+ synced computers share a folder, a top-bar switcher lets you view **All (N)** or focus on a single machine across **Overview** and **Projects** (with clear local-only notices on **Limits** and **Sessions**).
+- **Per-computer breakdown & chart grouping.** Added a proportional breakdown bar with clickable machine filter chips in **Overview** and **Projects**, a **Tools / Computers** toggle on charts, and machine color dots on project rows.
+- **Settings controls & CSV export.** Added per-machine color dots, **View only** shortcuts, and include/exclude toggles (`syncHiddenMachines`) under **Settings → Data → Other computers**. CSV export now adds a `machine` column and filters to the selected machine when active while keeping `noklo-*.json` v1 files 100% backwards-compatible.
+- **Full localization.** Added 10 new multi-computer & chart keys across all 50 languages (`514` UI keys).
+
+### Responsive UI & Layout Fixes
+- **Zero top-bar collisions (`760–1920 px`).** Replaced the rigid top-bar grid with a container-responsive flex/grid layout that cleanly wraps period tabs onto a second row on narrow windows, hides verbose update text below `1180 px` (keeping the status dot), and prevents overlapping currency/period buttons.
+- **Models table & single-column order.** Tightened `Models` cell spacing so all 8 columns including **Cost** fit cleanly at `≥ 1360 px` with full tooltips for truncated names, and placed **Models** above *All periods* / *When you work* in single-column mode.
+- **No horizontal blowouts.** Fixed `minmax(0, 1fr)` grid tracks in **Projects** and **Overview**, added wrapping to **Sessions** filter chips, made **Price history** and project period tiles container-responsive, and added keyboard-focusable scroll regions (`role="region" tabindex="0"`).
+- **Narrow sidebar & Settings tabs.** Kept **Mini**, **?**, and **Update** banners accessible as compact icon buttons at `≤ 1000 px`, and updated the Settings tab indicator thumb for 2D `translate(x, y)` positioning when tabs wrap.
+
 ## 0.5.0 beta (2026-12-27)
 
 Massive release consolidating everything built since `0.2.1 beta` — **22 AI coding tools**, **50 languages**, **149 currencies**, **MacBook Touch Bar / Notch HUD / dual-ring tray**, **clean OS AppData storage**, **minimal zero-installer downloads**, and **Noklo's new geometric owl identity**.

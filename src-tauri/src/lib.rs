@@ -1151,7 +1151,7 @@ fn set_settings(app: AppHandle, shell: State<Shell>, patch: Value) -> Value {
         let a = app.clone();
         std::thread::spawn(move || update_tray(&a)); // totals over all rows: not on the caller's time
     }
-    if (&s.sync_dir, &s.machine_name, &s.profiles) != (&before.sync_dir, &before.machine_name, &before.profiles) {
+    if (&s.sync_dir, &s.machine_name, &s.sync_hidden_machines, &s.profiles) != (&before.sync_dir, &before.machine_name, &before.sync_hidden_machines, &before.profiles) {
         let a = app.clone();
         std::thread::spawn(move || {
             a.state::<Shell>().engine.scan(); // reads the other computers and writes ours
@@ -1205,7 +1205,7 @@ fn refresh_prices(shell: State<Shell>) -> Value {
     shell.engine.price_table().1
 }
 #[tauri::command(async)]
-fn export_csv(app: AppHandle, shell: State<Shell>, from: i64, to: i64, name: String) -> Option<String> {
+fn export_csv(app: AppHandle, shell: State<Shell>, from: i64, to: i64, name: String, machine: Option<String>) -> Option<String> {
     let l = shell.lang(&app);
     let safe: String = name.chars().map(|c| if c.is_ascii_alphanumeric() || c == '.' || c == '-' || c == '_' { c } else { '_' }).collect();
     let mut d = app.dialog().file().set_title(i18n::t(&l, "dialog.saveCsv")).set_file_name(&safe).add_filter("CSV", &["csv"]);
@@ -1213,7 +1213,7 @@ fn export_csv(app: AppHandle, shell: State<Shell>, from: i64, to: i64, name: Str
         d = d.set_directory(dl);
     }
     let path = d.blocking_save_file()?.into_path().ok()?;
-    std::fs::write(&path, shell.engine.export_csv(from, to)).ok()?;
+    std::fs::write(&path, shell.engine.export_csv_for(from, to, machine.as_deref())).ok()?;
     Some(path.to_string_lossy().into())
 }
 /// Saves a CSV the UI wrote (the client report of one project) where the user picks. None when cancelled.

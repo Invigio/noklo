@@ -296,6 +296,8 @@
   Object.assign(pl, {"set.notchShow":"Pokazuj na pasku","set.mini":"Okno Mini","set.miniNote":"Wybierz elementy i narzędzia widoczne w pływającym oknie Mini.","hud.short":"Limit 5h","hud.long":"Limit 7d / 30d","hud.compact":"Alert /compact","hud.pctUsed":"% zużyte","hud.pctLeft":"% zostało","hud.hideZero":"Ukryj 0 w okresie","hud.limits":"Paski limitów","hud.subMetric":"Druga wartość","hud.customize":"Dostosuj Mini"});
   Object.assign(en, {"hud.tool":"Tool icon","hud.source":"Data source","hud.preview":"Preview"});
   Object.assign(pl, {"hud.tool":"Ikona narzędzia","hud.source":"Źródło danych","hud.preview":"Podgląd"});
+  Object.assign(en, {"sync.all":"All computers","sync.allShort":"All ({n})","sync.count":"{n} computers","sync.breakdown":"By computer","sync.showing":"Showing only {name}","sync.showAll":"Show all","sync.only":"View only","sync.localOnly":"Limits and sessions are read only from this computer ({name}).","chart.byTool":"Tools","chart.byMachine":"Computers"});
+  Object.assign(pl, {"sync.all":"Wszystkie komputery","sync.allShort":"Wszystkie ({n})","sync.count":"{n} komputery","sync.breakdown":"Wg komputerów","sync.showing":"Tylko komputer: {name}","sync.showAll":"Pokaż wszystkie","sync.only":"Pokaż tylko","sync.localOnly":"Limity i sesje pochodzą tylko z tego komputera ({name}).","chart.byTool":"Narzędzia","chart.byMachine":"Komputery"});
   const I18N = { en, pl };
   if (typeof module !== 'undefined' && module.exports) module.exports = I18N; else root.I18N = I18N;
 })(typeof window !== 'undefined' ? window : globalThis);

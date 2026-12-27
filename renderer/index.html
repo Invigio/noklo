@@ -22,7 +22,7 @@
     <div class="side-foot">
       <button class="upd-banner" id="updBanner" hidden></button>
       <div class="side-btns">
-        <button class="ghost" id="miniBtn" data-i18n="mini.open" data-i18n-title="mini.title">Mini</button>
+        <button class="ghost" id="miniBtn" data-i18n-title="mini.title" aria-label="Mini"><svg class="mini-ico" viewBox="0 0 20 20" aria-hidden="true"><rect x="2.5" y="3.5" width="15" height="13" rx="2" fill="none" stroke="currentColor" stroke-width="1.8"/><rect x="9.5" y="8.5" width="5.5" height="5" rx="1" fill="currentColor"/></svg><span data-i18n="mini.open">Mini</span></button>
         <button class="ghost help-btn" id="helpBtn" aria-haspopup="menu" aria-expanded="false" data-i18n-title="help.title" aria-label="Help">?</button>
       </div>
     </div>
@@ -38,6 +38,7 @@
       </div>
       <div class="bar-right">
         <span class="live" id="live" data-i18n-title="live.title"><i></i><span id="liveText"></span></span>
+        <button class="cur-btn mach-btn" id="machineSwitch" aria-haspopup="menu" aria-expanded="false" hidden></button>
         <button class="cur-btn" id="curSwitch" aria-haspopup="menu" aria-expanded="false" aria-label="Currency"></button>
       </div>
       <div class="winctl" id="winctl" hidden>
@@ -54,6 +55,7 @@
           <div><p class="lead" id="ov-lead"></p><div id="ov-hero"></div><div id="ov-extra"></div></div>
           <div class="split" id="ov-split"></div>
         </div>
+        <div class="mach-bar" id="ov-machines" hidden></div>
         <div class="sec-head"><h2 data-i18n="sec.limits">Plan limits</h2><a class="link" href="#limits" data-i18n="nav.limits">Limits</a></div>
         <p class="advice" id="ov-advice" hidden></p>
         <div class="limit-cols compact" id="ov-limits"></div>
@@ -66,7 +68,7 @@
           <div class="notes" id="ov-notes"></div>
         </section>
         <div class="cols">
-          <section><div class="sec-head"><h2 data-i18n="sec.models">Models</h2><span class="note" id="ov-modelNote"></span></div><div class="scroll"><table class="models" id="ov-models"></table></div></section>
+          <section><div class="sec-head"><h2 data-i18n="sec.models">Models</h2><span class="note" id="ov-modelNote"></span></div><div class="scroll" tabindex="0" role="region" aria-labelledby="ov-models-lbl"><span id="ov-models-lbl" class="sr-only" data-i18n="sec.models">Models</span><table class="models" id="ov-models"></table></div></section>
           <aside>
             <div class="sec-head"><h2 data-i18n="sec.periods">All periods</h2></div><table class="ledger" id="ov-ledger"></table>
             <div class="sec-head gap"><h2 data-i18n="sec.rhythm">When you work</h2><span class="note" data-i18n="sec.rhythmNote"></span></div><div id="ov-rhythm"></div>
@@ -94,6 +96,7 @@
               <div><p class="lead" id="pr-lead"></p><div id="pr-hero"></div><div id="pr-extra"></div></div>
               <div class="split" id="pr-split"></div>
             </div>
+            <div class="mach-bar" id="pr-machines" hidden></div>
             <div class="sec-head gap"><h2 data-i18n="sec.periods">All periods</h2><span class="note ok" id="prReportNote"></span><button class="ghost small" id="prReport" data-i18n="report.btn">Client report (CSV)</button></div>
             <table class="ledger strip" id="pr-ledger"></table>
             <section class="card chart-card">
@@ -104,7 +107,7 @@
           <div class="notes" id="pr-notes"></div>
             </section>
             <div class="cols">
-              <section><div class="sec-head"><h2 data-i18n="sec.models">Models</h2><span class="note" id="pr-modelNote"></span></div><div class="scroll"><table class="models" id="pr-models"></table></div></section>
+              <section><div class="sec-head"><h2 data-i18n="sec.models">Models</h2><span class="note" id="pr-modelNote"></span></div><div class="scroll" tabindex="0" role="region" aria-labelledby="pr-models-lbl"><span id="pr-models-lbl" class="sr-only" data-i18n="sec.models">Models</span><table class="models" id="pr-models"></table></div></section>
             </div>
             <div class="sec-head gap"><h2 data-i18n="sec.sessions">Sessions</h2></div>
             <div class="sessions" id="pr-sessions"></div>
@@ -114,12 +117,14 @@
 
       <!-- Limits -->
       <section id="view-limits" class="view" hidden>
+        <p class="note mach-local" id="limLocalNote" hidden></p>
         <div class="sec-head"><div><p class="note wide" data-i18n="limits.source"></p><p class="note wide" data-i18n="limits.pinHint"></p></div><button class="link" id="limitsRefresh" data-i18n="limit.check">Check now</button></div>
         <div class="limit-cols" id="limitsFull"></div>
       </section>
 
       <!-- Sessions -->
       <section id="view-sessions" class="view" hidden>
+        <p class="note mach-local" id="sessLocalNote" hidden></p>
         <div class="sess-bar"><div class="chips" id="sessFilter"></div><div class="toggle" id="sessSort"><button data-s="recent" aria-pressed="true" data-i18n="sessions.recent">Recent</button><button data-s="cost" aria-pressed="false" data-i18n="sessions.costly">Most expensive</button></div></div>
         <p class="note" id="sessSummary" hidden></p>
         <p class="note" id="sessBranches" hidden></p>
@@ -129,7 +134,7 @@
       <!-- Prices -->
       <section id="view-prices" class="view" hidden>
         <div class="sec-head"><div><p class="note wide" data-i18n="prices.note"></p><p class="note" id="pricesInfo"></p></div><button class="ghost" id="fetchPrices" data-i18n="prices.fetch">Download prices now</button></div>
-        <div class="scroll"><table class="models price-table" id="priceTable"></table></div>
+        <div class="scroll" tabindex="0" role="region" aria-label="Prices"><table class="models price-table" id="priceTable"></table></div>
         <section class="price-hist" id="priceHist"></section>
       </section>
 
@@ -450,7 +455,7 @@
                 </div>
                 <div class="set-row" id="syncRow" hidden>
                   <div class="set-label"><b data-i18n="sync.list">Computers in the folder</b></div>
-                  <div class="plans" id="syncList"></div>
+                  <div class="sync-list" id="syncList"></div>
                 </div>
               </div>
             </div>

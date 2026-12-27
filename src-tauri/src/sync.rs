@@ -113,9 +113,9 @@ impl Remotes {
     }
 }
 
-/// Local rows plus every other computer's, summed per (hour, tool, model, project).
-pub fn merge(local: Vec<Row>, remotes: &Remotes) -> Vec<Row> {
-    let machines = remotes.unique_machines();
+/// Local rows plus every other computer's (excluding `hidden_ids`), summed per (hour, tool, model, project).
+pub fn merge_filtered(local: Vec<Row>, remotes: &Remotes, hidden_ids: &[String]) -> Vec<Row> {
+    let machines: Vec<&MachineFile> = remotes.unique_machines().into_iter().filter(|m| !hidden_ids.iter().any(|h| h == &m.id)).collect();
     if machines.is_empty() {
         return local;
     }
@@ -137,6 +137,34 @@ pub fn merge(local: Vec<Row>, remotes: &Remotes) -> Vec<Row> {
         }
     }
     by.into_values().collect()
+}
+
+/// Local rows plus every other computer's, summed per (hour, tool, model, project).
+#[cfg(test)]
+pub fn merge(local: Vec<Row>, remotes: &Remotes) -> Vec<Row> {
+    merge_filtered(local, remotes, &[])
+}
+
+/// Rows tagged with their originating machine id (local + non-hidden remotes).
+/// Empty when there are no remote machines in the folder (zero overhead for single-machine users).
+pub fn collect_tagged(local: &[Row], own_id: &str, remotes: &Remotes, hidden_ids: &[String]) -> Vec<(Row, String)> {
+    let all = remotes.unique_machines();
+    if all.is_empty() {
+        return Vec::new();
+    }
+    let mut out = Vec::with_capacity(local.len());
+    for r in local {
+        out.push((r.clone(), own_id.to_string()));
+    }
+    for m in all {
+        if hidden_ids.iter().any(|h| h == &m.id) {
+            continue;
+        }
+        for r in &m.rows {
+            out.push((r.clone(), m.id.clone()));
+        }
+    }
+    out
 }
 
 pub fn tokens(rows: &[Row]) -> u64 {
@@ -197,6 +225,32 @@ mod tests {
         assert_eq!(merged[0].3, u64::MAX);
         assert_eq!(merged[0].9, u64::MAX);
         assert_eq!(tokens(&merged), u64::MAX);
+    }
+
+    #[test]
+    fn merge_filtered_and_collect_tagged_respect_hidden_ids() {
+        let dir = tempfile::tempdir().unwrap();
+        let local = vec![Row(1_000, "claude".into(), "m".into(), 10, 0, 0, 0, 0, 0, 1, "p".into())];
+        let r1 = MachineFile { v: 1, id: "aaaa000000000001".into(), name: "A".into(), updated_at: 100, rows: vec![Row(1_000, "claude".into(), "m".into(), 20, 0, 0, 0, 0, 0, 1, "p".into())] };
+        let r2 = MachineFile { v: 1, id: "bbbb000000000002".into(), name: "B".into(), updated_at: 100, rows: vec![Row(1_000, "claude".into(), "m".into(), 40, 0, 0, 0, 0, 0, 1, "p".into())] };
+        std::fs::write(dir.path().join("noklo-aaaa000000000001.json"), serde_json::to_vec(&r1).unwrap()).unwrap();
+        std::fs::write(dir.path().join("noklo-bbbb000000000002.json"), serde_json::to_vec(&r2).unwrap()).unwrap();
+
+        let mut remotes = Remotes::default();
+        assert!(remotes.refresh(Some(dir.path()), "own0000000000000"));
+        let hidden = vec!["bbbb000000000002".to_string()];
+
+        let merged = merge_filtered(local.clone(), &remotes, &hidden);
+        assert_eq!(tokens(&merged), 30);
+
+        let tagged = collect_tagged(&local, "own0000000000000", &remotes, &hidden);
+        assert_eq!(tagged.len(), 2);
+        assert!(tagged.iter().any(|(r, id)| id == "own0000000000000" && r.3 == 10));
+        assert!(tagged.iter().any(|(r, id)| id == "aaaa000000000001" && r.3 == 20));
+        assert!(!tagged.iter().any(|(_, id)| id == "bbbb000000000002"));
+
+        let empty_remotes = Remotes::default();
+        assert!(collect_tagged(&local, "own0000000000000", &empty_remotes, &[]).is_empty());
     }
 
     fn dir_dummy() -> PathBuf {

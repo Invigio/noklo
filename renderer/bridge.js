@@ -25,7 +25,7 @@
       onUpdateProgress: fn => { const un = T.event.listen('tt:update-progress', e => fn(e.payload)); return () => un.then(f => f()); },
       pickProfileDir: () => call('pick_profile_dir'),
       copyText: text => (navigator.clipboard?.writeText ? navigator.clipboard.writeText(text) : Promise.reject(new Error('no clipboard'))),
-      exportCsv: (from, to, name) => call('export_csv', { from: Math.round(from), to: Math.round(to), name }),
+      exportCsv: (from, to, name, machine) => call('export_csv', { from: Math.round(from), to: Math.round(to), name, machine: machine || null }),
       savePng: (name, bytes) => call('save_png', { name, bytes: Array.from(bytes) }),
       saveCsv: (name, text) => call('save_csv', { name, text }),
       openDataDir: () => call('open_data_dir'),
