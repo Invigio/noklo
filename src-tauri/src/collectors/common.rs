@@ -119,6 +119,7 @@ pub fn write_private_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     if let Some(parent) = path.parent() {
         fs::create_dir_all(parent)?;
     }
+    #[cfg(unix)]
     let existing_perms = fs::symlink_metadata(path).ok().map(|m| m.permissions());
     let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("file");
     let seq = SEQ.fetch_add(1, Ordering::Relaxed);
@@ -139,7 +140,6 @@ pub fn write_private_atomic(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
         if let Some(perms) = existing_perms {
             let _ = fs::set_permissions(&tmp, perms);
         }
-        let _ = &existing_perms;
         fs::rename(&tmp, path)
     })();
     if write_res.is_err() {

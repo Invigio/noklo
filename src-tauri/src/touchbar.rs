@@ -155,10 +155,13 @@ mod mac {
     unsafe fn target_class() -> Option<&'static AnyClass> {
         REGISTER_TARGET.call_once(|| {
             if let Some(mut builder) = ClassBuilder::new(c"NokloTouchBarTarget", NSObject::class()) {
-                builder.add_method(sel!(nokloToggleBar:), on_pill_tap as unsafe extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject));
+                builder.add_method(
+                    sel!(nokloToggleBar:),
+                    on_pill_tap as for<'a> unsafe extern "C-unwind" fn(&'a AnyObject, Sel, *mut AnyObject),
+                );
                 builder.add_method(
                     sel!(touchBar:makeItemForIdentifier:),
-                    make_item as unsafe extern "C-unwind" fn(&AnyObject, Sel, *mut AnyObject, *mut AnyObject) -> *mut AnyObject,
+                    make_item as for<'a> unsafe extern "C-unwind" fn(&'a AnyObject, Sel, *mut AnyObject, *mut AnyObject) -> *mut AnyObject,
                 );
                 if let Some(proto) = AnyProtocol::get(c"NSTouchBarDelegate") {
                     builder.add_protocol(proto);
