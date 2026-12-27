@@ -33,7 +33,7 @@ mod mac {
     struct TbState {
         dfr: Option<DfrApi>,
         target: Option<Retained<AnyObject>>,
-        strip_item: Option<Retained<AnyObject>>,
+        _strip_item: Option<Retained<AnyObject>>,
         strip_btn: Option<Retained<AnyObject>>,
         modal_bar: Option<Retained<AnyObject>>,
         items: Vec<String>,
@@ -73,7 +73,11 @@ mod mac {
         }
         let close_sym = libc::dlsym(handle, c"DFRSystemModalShowsCloseBoxWhenFrontMost".as_ptr());
         let set_presence: SetPresenceFn = std::mem::transmute(sym);
-        let shows_close: Option<ShowsCloseFn> = if close_sym.is_null() { None } else { Some(std::mem::transmute(close_sym)) };
+        let shows_close: Option<ShowsCloseFn> = if close_sym.is_null() {
+            None
+        } else {
+            Some(std::mem::transmute::<*mut c_void, ShowsCloseFn>(close_sym))
+        };
         Some(DfrApi { set_presence, shows_close })
     }
 
@@ -186,7 +190,7 @@ mod mac {
                 *cell.borrow_mut() = Some(TbState {
                     dfr: None,
                     target: None,
-                    strip_item: None,
+                    _strip_item: None,
                     strip_btn: None,
                     modal_bar: None,
                     items: Vec::new(),
@@ -223,7 +227,7 @@ mod mac {
             *cell.borrow_mut() = Some(TbState {
                 dfr,
                 target: Some(target),
-                strip_item: Some(item),
+                _strip_item: Some(item),
                 strip_btn: Some(btn),
                 modal_bar: None,
                 items: Vec::new(),
